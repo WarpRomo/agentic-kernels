@@ -31,8 +31,8 @@ def compiled(source: Path, defines=()):
         out = torch.empty_like(v)
         final = torch.empty(batch, heads, d, d, device=v.device)
         chunks = (tokens + CHUNK - 1) // CHUNK
-        size = batch * heads * chunks * 2 * CHUNK * CHUNK
-        prepared = torch.empty(size, dtype=v.dtype, device=v.device)
+        size = batch * heads * chunks * (4 * CHUNK * CHUNK + 4 * CHUNK)  # bytes, enough for all
+        prepared = torch.empty(size, dtype=torch.uint8, device=v.device)
         pointers = (q, k, v, gate, beta, state, out, final, prepared)
         code = function(
             *(None if x is None else x.data_ptr() for x in pointers),
