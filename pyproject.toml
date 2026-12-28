@@ -1,0 +1,13 @@
+[project]
+name = "agent-kernels"
+version = "0.0.1"
+description = "GPU kernels for LLM inference on AMD MI300X, written and tuned by AI agents"
+requires-python = ">=3.10"
+dependencies = ["numpy", "torch", "triton"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["agent_kernels"]

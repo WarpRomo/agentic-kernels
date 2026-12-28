@@ -1,0 +1,74 @@
+"""Compile a HIP kernel into a shared library: hipcc on AMD, nvcc on NVIDIA."""
+
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = Path(os.environ.get("AGENT_KERNELS_BUILD", ROOT / "build"))
+
+
+def find_nvcc() -> str:
+    if path := shutil.which("nvcc"):
+        return path
+    try:  # pip install nvidia-cuda-nvcc
+        import nvidia
+    except ImportError:
+        nvidia = None
+    for base in list(nvidia.__path__) if nvidia else []:
+        for path in sorted(Path(base).glob("cu*/bin/nvcc")):
+            return str(path)
+    raise RuntimeError("nvcc not found")
+
+
+def command(source: Path, target: Path, arch: str) -> list[str]:
+    """arch: gfx942 for MI300X, gfx950 for MI355X, sm_120 for an RTX 5060."""
+    out = ["-O3", "-std=c++17", "-shared", "-o", str(target), str(source)]
+    if arch.startswith("gfx"):
+        hipcc = shutil.which("hipcc") or "/opt/rocm/bin/hipcc"
+        return [hipcc, "-x", "hip", f"--offload-arch={arch}", "-fPIC", *out]
+    number = arch.removeprefix("sm_")
+    nvcc = find_nvcc()
+    flags = ["-x", "cu", f"-arch=sm_{number}", "-Xcompiler", "-fPIC"]
+    # The pip packages have libcudart.so.13 but no plain libcudart.so to link with.
+    runtime = sorted(Path(nvcc).parent.parent.glob("lib/libcudart.so.*"))
+    if runtime:
+        flags += ["-cudart", "none", "-Xlinker", str(runtime[0])]
+    else:
+        flags += ["-cudart", "shared"]
+    return [nvcc, *flags, *out]
+
+
+def build(source: Path, arch: str) -> Path:
+    """The library, compiled again only when a source, the arch or the command changes."""
+    digest = hashlib.sha256()
+    for path in sorted(source.parent.glob("*.h")) + [source]:
+        digest.update(path.read_bytes())
+    digest.update(" ".join(command(source, Path("out"), arch)).encode())
+    target = BUILD / f"{source.stem}-{arch}-{digest.hexdigest()[:12]}.so"
+    if not target.exists():
+        BUILD.mkdir(parents=True, exist_ok=True)
+        partial = target.with_suffix(f".{os.getpid()}.tmp")
+        subprocess.run(command(source, partial, arch), check=True)
+        partial.replace(target)
+    return target
+
+
+def device_arch() -> str:
+    import torch
+
+    props = torch.cuda.get_device_properties(0)
+    if torch.version.hip:
+        return props.gcnArchName.split(":")[0]
+    return f"sm_{props.major}{props.minor}"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--arch", required=True)
+    args = parser.parse_args()
+    print(build(args.source.resolve(), args.arch))
