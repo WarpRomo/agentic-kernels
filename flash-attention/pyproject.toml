@@ -1,0 +1,13 @@
+[project]
+name = "flash-attention-agents"
+version = "0.0.1"
+description = "Flash Attention in CUDA, written and tuned by AI agents"
+requires-python = ">=3.10"
+dependencies = ["numpy", "torch"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

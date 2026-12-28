@@ -1,0 +1,67 @@
+"""Every implementation as a function (q, k, v, causal) -> out."""
+
+import ctypes
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from torch.nn.attention import SDPBackend, sdpa_kernel
+
+from attention.build import ROOT, build, device_arch
+
+KERNELS = ROOT / "kernels" / "nvidia"
+
+
+def compiled(source: Path, defines=()):
+    function = None
+
+    def run(q, k, v, causal=False):
+        nonlocal function
+        if function is None:
+            function = ctypes.CDLL(str(build(source, device_arch(), defines))).attention
+            function.argtypes = [ctypes.c_void_p] * 4 + [ctypes.c_int] * 6
+            function.argtypes += [ctypes.c_void_p]
+        batch, heads, q_length, d = q.shape
+        kv_length = k.shape[2]
+        assert k.shape == v.shape == (batch, heads, kv_length, d) and d in (64, 128)
+        assert q.dtype == k.dtype == v.dtype and q.dtype in (torch.bfloat16, torch.float16)
+        q, k, v = q.contiguous(), k.contiguous(), v.contiguous()
+        out = torch.empty_like(q)
+        code = function(
+            *(x.data_ptr() for x in (q, k, v, out)),
+            *(batch * heads, q_length, kv_length, d, q.dtype == torch.bfloat16, causal),
+            torch.cuda.current_stream().cuda_stream,
+        )
+        if code:
+            raise RuntimeError(f"CUDA error {code}")
+        return out
+
+    return run
+
+
+def pytorch(backend):
+    def run(q, k, v, causal=False):
+        with sdpa_kernel(backend):
+            return F.scaled_dot_product_attention(q, k, v, is_causal=causal)
+
+    return run
+
+
+IMPLEMENTATIONS = {
+    "naive": pytorch(SDPBackend.MATH),
+    "pytorch-flash": pytorch(SDPBackend.FLASH_ATTENTION),
+    "pytorch-cudnn": pytorch(SDPBackend.CUDNN_ATTENTION),
+}
+for path in sorted(KERNELS.glob("v*.cu")):
+    IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
+
+
+def get(name):
+    """Look up "v2". Two ways to vary it:
+    "v2:again" is the same kernel under another name, which shows the timing noise.
+    "v2:N=32,WARPS=8" compiles it with -DTUNE_N=32 -DTUNE_WARPS=8."""
+    base, _, options = name.partition(":")
+    if "=" not in options:
+        return IMPLEMENTATIONS[base]
+    source = next(KERNELS.glob(f"{base}_*.cu"))
+    return compiled(source, [f"TUNE_{option}" for option in options.split(",")])
