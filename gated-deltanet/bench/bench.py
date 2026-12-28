@@ -11,6 +11,7 @@ import argparse
 import json
 import platform
 import random
+import shutil
 import subprocess
 import sys
 import time
@@ -33,6 +34,8 @@ CASES = {  # name: (batch, tokens, heads)
 
 
 def smi(fields):
+    if not shutil.which("nvidia-smi"):
+        return "nvidia-smi not found"
     query = ["nvidia-smi", f"--query-gpu={fields}", "--format=csv,noheader"]
     return subprocess.run(query, capture_output=True, text=True).stdout.strip()
 
