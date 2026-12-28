@@ -61,11 +61,20 @@ python -m agent_kernels.build kernels/topk_topp/v0_radix.hip --arch gfx942
 
 Microseconds per call, median of 20. Lower is better. 154,880 tokens, as in GLM-5.3.
 
-RESULTS_TABLE
+| Input and settings | Rows | Our v0 | vLLM | v0 is slower by |
+|---|---:|---:|---:|---:|
+| Peaked, top-p 0.95 | 8 | 1,214 | 48 | 25.2x |
+| Peaked, top-p 0.95 | 256 | 12,144 | 1,027 | 11.8x |
+| Peaked, top-k 20 and top-p 0.95 | 8 | 156 | 43 | 3.6x |
+| Peaked, top-k 20 and top-p 0.95 | 256 | 1,596 | 1,005 | 1.6x |
+| Zipf, top-p 0.9 | 8 | 4,282 | 99 | 43.4x |
+| Zipf, top-p 0.9 | 256 | 42,871 | 2,197 | 19.5x |
+| Zipf, top-k 50 | 8 | 89 | 42 | 2.1x |
+| Zipf, top-k 50 | 256 | 1,167 | 991 | 1.2x |
 
 v0 is slower in every case here. That is expected: it reads each row many times and gives a
-whole row to one group of threads. Timing vLLM's kernel against itself gave medians within
-0.3% of each other, so the timer can resolve small differences on this machine.
+whole row to one group of threads. As a check on the timer, vLLM's kernel was also timed
+against itself: the two medians differed by at most 1.8%.
 
 Hardware: NVIDIA RTX 5060 Laptop (8 GB) under WSL2. Software: PyTorch 2.16.0+cu132,
 Triton 3.9.0. Raw data, versions and the exact command are in `results/`.
