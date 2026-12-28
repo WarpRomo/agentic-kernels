@@ -1,7 +1,7 @@
 [project]
-name = "agent-kernels"
+name = "sampler-kernels"
 version = "0.0.1"
-description = "GPU kernels for LLM inference on AMD MI300X, written and tuned by AI agents"
+description = "Top-k/top-p masking on GPUs, written and tuned by an AI agent"
 requires-python = ">=3.10"
 dependencies = ["numpy", "torch", "triton"]
 

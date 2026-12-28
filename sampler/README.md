@@ -1,88 +1,99 @@
-# agent-kernels
+# Top-k / top-p on a GPU, written by an AI agent
 
-AI agents write a GPU kernel for AMD's MI300X, and we measure it against the best one
-people use today.
+When a language model picks its next token, it has a score for every token it knows, often
+150,000 or more. **Top-k** keeps the k best. **Top-p** keeps the smallest group of best tokens whose
+probabilities add up to p. This kernel does both, written and tuned by Claude Code and raced
+against the one in vLLM, a widely used LLM server.
 
-**Status, Dec 28, 2026: the setup works. There is no fast kernel yet, and nothing has run
-on an MI300X.** The numbers below are from a laptop GPU and only show that the pipeline runs.
+**Result on an RTX 5060 Laptop GPU:**
+- **When top-p keeps many tokens** (about 17,000), ours is **1.2 to 1.7x faster**.
+- **When few tokens are kept**, which is the usual case for a confident model, ours is **up to 18% slower**
+  in most tests, and about the same for a single row.
+- **When one token is forced** with a huge score, ours is 4 to 9x slower. See the limits below.
 
-## The kernel
+## The idea
 
-Each time a language model writes a token, it gives a score (a logit) to every token it
-knows, often 150,000 to 250,000 of them. **Top-k** keeps the k best. **Top-p** keeps the
-smallest group of best tokens whose probabilities add up to p. Everything else is set to
-minus infinity so that it can't be picked. This runs on every step for models whose default
-settings use it, such as GLM-5.3 (top-p 0.95) and Qwen3.8 (top-k 20, top-p 0.95).
+Sorting 150,000 numbers is slow, and so is reading them more than once. So:
 
-**The one to beat** is the kernel in vLLM, a widely used LLM server. It is written in
-Triton, shares one design across NVIDIA and AMD, and was rewritten in December 2026.
+1. **Read once.** Drop every score into one of 2,048 buckets while reading, and add up the
+   probability in each. That shows which few buckets hold the cutoff.
+2. **Guess where the buckets start.** They depend on the largest score, which isn't known until the end.
+   A sample of 1,024 scores gives a good enough guess.
+3. **Blank the rest without looking.** The first pass notes the largest score in every group of
+   512. If that's below the cutoff, the whole group is erased without being read again.
+4. **Finish exactly.** Only the scores in the cutoff buckets are compared one by one.
 
-**Why there may be room on AMD.** Finding the cut means counting tokens into buckets.
-vLLM's authors note that Triton's bucket counting is slow on AMD, so there they use 128
-coarse buckets and more passes, instead of the 8192 used on NVIDIA. A kernel written in HIP,
-AMD's own GPU language, can use the chip's fast on-chip counters directly.
+The answer is exact, not approximate: ties go to the lowest token number. Also, a row gets the
+same answer whatever else is in the batch, which vLLM's kernel
+[doesn't promise](https://github.com/vllm-project/vllm/issues/71701).
 
-## What is here
+## Results
 
-| | |
-|---|---|
-| `kernels/topk_topp/v0_radix.hip` | Our starting kernel: simple, exact and slow |
-| `baselines/vllm_triton/` | vLLM's kernel, unmodified |
-| `agent_kernels/reference.py` | The exact answer in 64-bit PyTorch, and a checker |
-| `tests/` | Ties, extreme values, odd sizes, mixed settings, random problems |
-| `bench/bench.py` | Times every kernel the same way |
-| `docs/candidates.md` | Why this kernel and not another |
-| `PLAN.md` | Next steps and cost |
+Microseconds per call, lower is better. Median of 30, on 154,880 tokens.
 
-The same `.hip` file compiles for MI300X with `hipcc` and for NVIDIA with `nvcc`, so
-correctness can be checked on a laptop first.
+| Scores | Setting | Rows | Tokens kept | Ours | vLLM | Ours vs vLLM |
+|---|---|---:|---:|---:|---:|---|
+| Spread out | top-p 0.9 | 1 | 16,673 | 49 | 61 | **1.24x faster** |
+| Spread out | top-p 0.9 | 8 | 16,673 | 78 | 98 | **1.26x faster** |
+| Spread out | top-p 0.9 | 64 | 16,673 | 340 | 560 | **1.65x faster** |
+| Spread out | top-p 0.9 | 256 | 16,673 | 1,282 | 2,213 | **1.73x faster** |
+| Confident | top-p 0.95 | 1 | 3 | 31 | 32 | about the same |
+| Confident | top-p 0.95 | 8 | 3 | 55 | 51 | 8% slower |
+| Confident | top-p 0.95 | 64 | 3 | 278 | 268 | 4% slower |
+| Confident | top-p 0.95 | 256 | 3 | 1,077 | 1,031 | 4% slower |
+| Confident | top-k 20, top-p 0.95 | 1 | 3 | 31 | 29 | 7% slower |
+| Confident | top-k 20, top-p 0.95 | 8 | 3 | 55 | 47 | 17% slower |
+| Confident | top-k 20, top-p 0.95 | 64 | 3 | 280 | 262 | 7% slower |
+| Confident | top-k 20, top-p 0.95 | 256 | 3 | 1,085 | 1,011 | 7% slower |
+| Spread out | top-k 50 | 1 | 50 | 31 | 27 | 15% slower |
+| Spread out | top-k 50 | 8 | 50 | 55 | 47 | 17% slower |
+| Spread out | top-k 50 | 64 | 50 | 268 | 256 | 5% slower |
+| Spread out | top-k 50 | 256 | 50 | 1,063 | 991 | 7% slower |
 
-## Run it
+- **Noise:** the same kernel timed under two names differed by at most 2.4%.
+- **With 248,320 tokens:** 1.2 to 1.6x faster with many tokens kept, 10 to 22% slower with few.
+- **Against sorting the row in PyTorch:** 9 to 14x faster with 8 rows.
+- **Why few tokens is hard to win:** vLLM's kernel then already runs close to the speed of the GPU's memory.
 
-You need Linux, a GPU, PyTorch and Triton. On AMD you also need ROCm's `hipcc`. On NVIDIA,
-`nvcc` must match your PyTorch's CUDA version. For CUDA 13.2:
+The scores are made up, not from a real model. "Spread out" is the pattern vLLM's own benchmark
+uses. "Confident" puts 8 scores well above the rest.
+
+Machine: RTX 5060 Laptop (8 GB), plugged in, also driving the display. WSL2, driver 617.71,
+PyTorch 2.16.0+cu132, Triton 3.9.0, CUDA 13.2. Every timing, the versions and the exact commands
+are in `results/`.
+
+## Limits
+
+- **Slow path.** If one score is far above the sampled guess, or over 16,384 scores land in the cutoff
+  buckets, the row goes through a slower exact search. With a forced token at 8 rows that took 426 µs
+  against vLLM's 48. With all scores equal it was the other way round: 489 µs against 3,075.
+- **One GPU.** v1 and v2 are CUDA only, tuned and timed on this laptop. v0 also compiles for AMD
+  but has never run there.
+- **One stream.** Two streams can't call it at the same time, because they'd share its workspace.
+- **Small part of the total.** In one test by vLLM's developers on an AMD chip, this step was about 1.4%
+  of the time per token.
+
+## Try it
+
+You need Linux or WSL2 and an NVIDIA GPU.
 
 ```
-pip install torch triton numpy pytest "nvidia-cuda-nvcc==13.2.*" "nvidia-nvvm==13.2.*"
-```
-
-```
+pip install triton numpy pytest "nvidia-cuda-nvcc==13.2.*" "nvidia-nvvm==13.2.*"
+pip install torch --index-url https://download.pytorch.org/whl/cu132
 python -m pytest
 python -m bench.bench
 ```
 
-To check that a kernel compiles for MI300X without owning one:
+## Files
 
-```
-python -m agent_kernels.build kernels/topk_topp/v0_radix.hip --arch gfx942
-```
-
-## Laptop results
-
-Microseconds per call, median of 20. Lower is better. 154,880 tokens, as in GLM-5.3.
-
-| Input and settings | Rows | Our v0 | vLLM | v0 is slower by |
-|---|---:|---:|---:|---:|
-| Peaked, top-p 0.95 | 8 | 1,214 | 48 | 25.2x |
-| Peaked, top-p 0.95 | 256 | 12,144 | 1,027 | 11.8x |
-| Peaked, top-k 20 and top-p 0.95 | 8 | 156 | 43 | 3.6x |
-| Peaked, top-k 20 and top-p 0.95 | 256 | 1,596 | 1,005 | 1.6x |
-| Zipf, top-p 0.9 | 8 | 4,282 | 99 | 43.4x |
-| Zipf, top-p 0.9 | 256 | 42,871 | 2,197 | 19.5x |
-| Zipf, top-k 50 | 8 | 89 | 42 | 2.1x |
-| Zipf, top-k 50 | 256 | 1,167 | 991 | 1.2x |
-
-v0 is slower in every case here. That is expected: it reads each row many times and gives a
-whole row to one group of threads. As a check on the timer, vLLM's kernel was also timed
-against itself: the two medians differed by at most 1.8%.
-
-Hardware: NVIDIA RTX 5060 Laptop (8 GB) under WSL2. Software: PyTorch 2.16.0+cu132,
-Triton 3.9.0. Raw data, versions and the exact command are in `results/`.
-
-**What these numbers can't tell you:** how either kernel does on an MI300X. The inputs are
-also synthetic. "Peaked" imitates a confident model. "Zipf" makes top-p keep over ten
-thousand tokens, which is a worst case.
-
-## License
+| | |
+|---|---|
+| `kernels/topk_topp/v2_skip_reads.cu` | The best kernel |
+| `kernels/topk_topp/v0_radix.hip` | The simplest one. Read this first |
+| `LOG.md` | Every attempt, and what was learned |
+| `baselines/vllm_triton/` | vLLM's kernel, unmodified |
+| `agent_kernels/reference.py` | The exact answer in 64-bit floats |
+| `tests/`, `bench/` | Correctness and timing |
+| `docs/` | An earlier plan for AMD's MI300X |
 
 Apache-2.0.

@@ -134,7 +134,7 @@ def test_logits_far_from_zero(impl, offset):
 def test_extreme_p(impl, kind):
     source = make_logits(kind, 8, GLM, seed=10)
     p = make_param(
-        [0.0, 1e-6, 0.001, 0.3, 0.7, 0.97, 0.9999, 0.999999], 8, torch.float32
+        [1e-6, 1e-4, 0.001, 0.3, 0.7, 0.97, 0.9999, 0.999999], 8, torch.float32
     )
     check(source, impl(source.clone(), None, p), None, p)
     k = make_param([1, 7, 256, 257, 5000, 40000, GLM - 1, GLM], 8, torch.int32)

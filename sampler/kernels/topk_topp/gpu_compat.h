@@ -1,6 +1,5 @@
-// The kernels here are written in HIP, AMD's GPU language. HIP and CUDA are close enough
-// that these few names let nvcc compile the same file, so correctness can be checked on
-// an NVIDIA laptop before paying for an MI300X.
+// v0 is written in HIP, AMD's GPU language. HIP and CUDA are close enough that these few
+// names let one file run on both AMD and NVIDIA GPUs.
 #pragma once
 #include <cstdint>
 
