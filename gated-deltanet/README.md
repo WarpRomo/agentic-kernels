@@ -1,6 +1,6 @@
 # Gated DeltaNet, written by AI agents
 
-Normal attention keeps every past token in memory. Gated DeltaNet, used in Qwen3-Next, keeps one fixed-size
+Normal attention keeps every past token in memory. Gated DeltaNet, used in Qwen3-Next and Qwen3.5, keeps one fixed-size
 memory instead. This is a CUDA kernel for it, built by AI agents. On a laptop RTX 5060 it's 1.5 to 2.5x faster than
 flash-linear-attention's own kernels, and up to 1.24x faster than FlashQLA, the fastest public one found.
 
@@ -97,7 +97,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 ## Where it's slower, and what it can't do
 
-- With 32 heads and one long text, the lead over FlashQLA shrinks to 2 to 4%.
+- With 32 heads and one long text, the lead over FlashQLA can shrink to 2 to 4%.
 - It only runs the model forward, and all texts in a batch must be equally long. The public kernels also do
   training and mixed lengths.
 - Head size 128 only, with BF16 inputs.

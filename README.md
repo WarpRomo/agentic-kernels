@@ -39,9 +39,9 @@ don't depend on the chip.
 
 ## What's next
 
+- **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
 - **Do notes from one chip help on the next?** Repeat the Intel run without the NVIDIA kernel and notes, and compare.
 - **A third, very different chip,** such as a Google TPU.
-- **Whole models,** not just one kernel at a time.
 
 ## Credit
 

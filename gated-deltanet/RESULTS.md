@@ -22,6 +22,8 @@ timed under two names once differed by up to 3.0%. For v5 it was at most 1.9%.
 | 16 | 1,024 | 16 | 1.993 | 2.113 | 2.289 | 4.874 | 1.15x faster | 2.44x faster |
 | 16 | 1,024 | 32 | 4.043 | 4.252 | 4.594 | 9.890 | 1.14x faster | 2.45x faster |
 
+- **Timed twice:** a second full race, after a restart and from a fresh install, gave v5 a lead of 5 to 26% over FlashQLA and
+  3 to 18% over v4 (`results/rtx5060-laptop-v5-repeat.json`). The table shows the first race.
 - **FLA** is flash-linear-attention's own Triton kernels. If FlashQLA is installed, FLA uses it by default, so that
   was switched off here.
 - **v4 on its own** was about level with FlashQLA: 5% slower to 8% faster in its first full race (`results/rtx5060-laptop.json`).
