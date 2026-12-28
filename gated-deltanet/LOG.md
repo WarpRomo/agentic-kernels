@@ -20,6 +20,17 @@ Milliseconds, from `results/rtx5060-laptop-versions.json` (15 rounds).
 - **A lead that wasn't one.** At first v4 looked ahead of FlashQLA in every test. Part of that was the time
   Python needs to start FlashQLA's separate steps. The benchmark now lines all the work up first.
 
+## The agent loop
+
+v5 came from [a run of the agent loop](runs/first/) that started from v4. Its best quick timing was 1.041x, and the full race
+gave 1.03x to 1.17x. The main lessons:
+
+- **Keeping the state in registers** gave only 1% by itself, but it made room for what came next.
+- **16-bit sums are faster with few blocks per SM and slower with many.** So v5 has both and picks one.
+- **One pass instead of two steps lost every time** (0.72x and 0.78x), though it reads K and Q only once.
+- **Working in windows that fit the L2 cache lost too** (0.80x and 0.85x).
+- **Nobody timed the two steps separately,** so most explanations are guesses. Three agents asked for that.
+
 ## Next
 
 - Step 1 reads Q only to compute Mix. Doing that in step 2 would save memory traffic but add math.

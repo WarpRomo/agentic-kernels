@@ -1,18 +1,30 @@
-# Gated DeltaNet, written by an AI agent
+# Gated DeltaNet, written by AI agents
 
 Normal attention keeps every past token in memory. Gated DeltaNet, used in Qwen3-Next, keeps one fixed-size
-memory instead. This is a CUDA kernel for it, written from scratch by Claude Code. On a laptop RTX 5060 it's 1.2
-to 2.3x faster than flash-linear-attention's own kernels, and level with or slightly ahead of FlashQLA, the
-fastest public one I found.
+memory instead. This is a CUDA kernel for it, built by AI agents. On a laptop RTX 5060 it's 1.5 to 2.5x faster than
+flash-linear-attention's own kernels, and up to 1.24x faster than FlashQLA, the fastest public one I found.
 
 ![Speed compared with the public kernels](results/chart.svg)
 
 | Compared with | Faster | About the same (within 3%) | Slower |
 |---|---:|---:|---:|
 | flash-linear-attention's own kernels | 12 | 0 | 0 |
-| FlashQLA, by the Qwen team | 8 | 3 | 1 |
+| FlashQLA, by the Qwen team | 11 | 1 | 0 |
 
-The lead over FlashQLA is 8% at most, and in two shorter runs the two were level.
+## How the agents built it
+
+| Versions | Written by | Result |
+|---|---|---|
+| v1 to v4 | Claude Code, directly in one session | v4 is about level with FlashQLA |
+| **v5, the best** | [The agent loop](../loop/): three agents, two rounds, 24 attempts | 3 to 17% faster than v4 in all 12 tests |
+
+![Speed of every attempt, compared with v4](runs/first/attempts.svg)
+
+Most ideas didn't work: 5 attempts failed the tests and 13 were slower than v4. The ones that did:
+- **Keep the memory table in registers** the whole time (round 1).
+- **Use faster 16-bit math when the GPU isn't full** (round 2, built on the first).
+
+[Every attempt, with its idea and code](runs/first/), is saved.
 
 ## The idea
 
@@ -52,6 +64,7 @@ Step 2 still goes in order, but each stop is now a few big matrix multiplies, wh
 method isn't new: it's how the public kernels work too.
 
 **What made ours fast,** from [LOG.md](LOG.md):
+- Keep the table in registers, so it never has to be written out and read back.
 - Move as much work as possible from step 2 into step 1.
 - Load the next chunk while working on this one.
 - Use smaller chunks (32 tokens, not 64), so two chunks fit in the GPU's 48 KB of fast memory.
@@ -84,7 +97,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 ## Where it's slower, and what it can't do
 
-- 5% slower than FlashQLA in the largest single-text test (32,768 tokens, 32 heads).
+- With 32 heads and one long text, the lead over FlashQLA shrinks to 2 to 4%.
 - It only runs the model forward, and all texts in a batch must be equally long. The public kernels also do
   training and mixed lengths.
 - Head size 128 only, with BF16 inputs.
@@ -96,7 +109,9 @@ Every number is in [RESULTS.md](RESULTS.md).
 | | |
 |---|---|
 | `gdn/reference.py` | The exact method in about 10 lines. Read this first |
-| `kernels/nvidia/v4_wide_slices.cu` | The best kernel, with the math explained at the top |
+| `kernels/nvidia/v4_wide_slices.cu` | The best kernel written by hand, simpler to read. The math is at the top |
+| `kernels/nvidia/v5_agent_loop.cu` | The best kernel, from the agent loop |
+| `runs/first/` | Everything the agents tried |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, including what didn't help |
 | `tests/`, `bench/` | Correctness and timing |

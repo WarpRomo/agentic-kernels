@@ -48,25 +48,27 @@ PyTorch 2.16.0+cu132, CUDA 13.2. Every timing, the versions and the exact comman
 
 Milliseconds, lower is better. Median of 12 rounds, FP16, same shapes and inputs as above.
 
-| Tokens | Head size | Causal | Ours | PyTorch | |
-|---:|---:|---|---:|---:|---|
-| 512 | 64 | no | 5.1 | 7.2 | 1.40x faster |
-| 1,024 | 64 | no | 16.3 | 25.8 | 1.58x faster |
-| 2,048 | 64 | no | 56.9 | 100.9 | 1.77x faster |
-| 4,096 | 64 | no | 224.8 | 398.0 | 1.77x faster |
-| 512 | 64 | yes | 3.4 | 4.2 | 1.24x faster |
-| 1,024 | 64 | yes | 9.8 | 14.7 | 1.51x faster |
-| 2,048 | 64 | yes | 30.8 | 53.1 | 1.72x faster |
-| 4,096 | 64 | yes | 110.9 | 203.7 | 1.84x faster |
-| 512 | 128 | no | 7.0 | 5.5 | 29% slower |
-| 1,024 | 128 | no | 20.3 | 19.9 | 2% slower |
-| 2,048 | 128 | no | 74.1 | 70.4 | 5% slower |
-| 4,096 | 128 | no | 275.7 | 297.8 | 1.08x faster |
-| 512 | 128 | yes | 4.5 | 3.3 | 38% slower |
-| 1,024 | 128 | yes | 12.7 | 11.7 | 9% slower |
-| 2,048 | 128 | yes | 35.0 | 39.3 | 1.12x faster |
-| 4,096 | 128 | yes | 121.0 | 151.3 | 1.25x faster |
+| Tokens | Head size | Causal | v3 (loop) | v2 (by hand) | PyTorch | v3 vs PyTorch |
+|---:|---:|---|---:|---:|---:|---|
+| 512 | 64 | no | 3.6 | 5.1 | 7.2 | 1.99x faster |
+| 1,024 | 64 | no | 13.1 | 16.3 | 25.8 | 1.97x faster |
+| 2,048 | 64 | no | 50.3 | 57.0 | 99.4 | 1.98x faster |
+| 4,096 | 64 | no | 199.3 | 227.5 | 394.4 | 1.98x faster |
+| 512 | 64 | yes | 2.0 | 3.4 | 4.0 | 1.95x faster |
+| 1,024 | 64 | yes | 6.9 | 9.8 | 14.2 | 2.04x faster |
+| 2,048 | 64 | yes | 25.6 | 31.0 | 53.0 | 2.07x faster |
+| 4,096 | 64 | yes | 98.5 | 110.7 | 202.4 | 2.06x faster |
+| 512 | 128 | no | 3.8 | 7.0 | 4.8 | 1.26x faster |
+| 1,024 | 128 | no | 13.5 | 20.4 | 18.1 | 1.34x faster |
+| 2,048 | 128 | no | 51.5 | 74.1 | 69.8 | 1.36x faster |
+| 4,096 | 128 | no | 204.8 | 286.3 | 280.0 | 1.37x faster |
+| 512 | 128 | yes | 2.2 | 4.5 | 3.0 | 1.38x faster |
+| 1,024 | 128 | yes | 7.2 | 12.6 | 10.7 | 1.48x faster |
+| 2,048 | 128 | yes | 26.2 | 35.0 | 39.2 | 1.50x faster |
+| 4,096 | 128 | yes | 101.2 | 121.1 | 149.8 | 1.48x faster |
 
+- **Noise:** v3 timed under two names differed by at most 1.3%.
+- **v2** had lost to PyTorch in 4 of these tests, by up to 38% (`results/intel-laptop-gpu.json`).
 - **The rival** is what PyTorch uses for attention on Intel GPUs, built on Intel's oneDNN library. This
   laptop's chip isn't on PyTorch's list of tested hardware, so it may not be tuned for it.
 - **Our times** include reordering K, which the kernel needs. Copies to and from the CPU aren't counted

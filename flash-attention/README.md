@@ -1,8 +1,8 @@
-# Flash Attention, written by an AI agent
+# Flash Attention, written by AI agents
 
-This is attention, the core step of every transformer, written from scratch by Claude Code for two
-different chips. On an NVIDIA GPU it keeps up with PyTorch's best kernels, and on an Intel laptop GPU
-it's up to 1.84x faster than PyTorch.
+This is attention, the core step of every transformer, written from scratch by Claude Code for two different
+chips. On an NVIDIA GPU it keeps up with PyTorch's best kernels. On an Intel laptop GPU it's 1.3 to 2.1x faster
+than PyTorch.
 
 ![Speed compared with PyTorch](results/chart.svg)
 
@@ -10,7 +10,22 @@ it's up to 1.84x faster than PyTorch.
 |---|---|---:|---:|---:|
 | NVIDIA RTX 5060 Laptop | PyTorch's Flash Attention | 9 | 9 | 2 |
 | NVIDIA RTX 5060 Laptop | PyTorch's cuDNN kernel | 10 | 7 | 3 |
-| Intel GPU in the same laptop | PyTorch | 11 | 1 | 4 |
+| Intel GPU in the same laptop | PyTorch | 16 | 0 | 0 |
+
+## Who wrote what
+
+| Kernel | Written by |
+|---|---|
+| NVIDIA v1 to v4, Intel v1 and v2 | Claude Code, directly in one session |
+| **Intel v3, the best** | [The agent loop](../loop/): three agents, two rounds, 24 attempts |
+
+Intel v2 lost to PyTorch in 4 of 16 tests. So three agents got that kernel, the finished NVIDIA one and the lessons from
+both, and were asked to fix the slow cases:
+
+![Speed of every attempt, compared with v2](runs/intel/attempts.svg)
+
+The big win was simple: ask memory for 512 bytes at a time, not 32. Fitting more rows into each thread helped at first,
+but not once the reads were fixed. [Every attempt](runs/intel/) is saved, with its idea and code.
 
 ## The idea
 
@@ -70,8 +85,8 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 - **NVIDIA:** up to 4% slower than PyTorch in 5 of the 40 comparisons. PyTorch is already at about 90% of
   what this GPU can do, so nobody can win by much.
-- **Intel:** 5 to 38% slower in 4 of 16 tests, all with a head size of 128 and at most 2,048 tokens. PyTorch may not
-  be tuned for this chip, so the wins could shrink on other Intel GPUs.
+- **Intel:** not slower in any of the 16 tests. But PyTorch may not be tuned for this chip, so the lead could shrink on
+  other Intel GPUs.
 - **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on Intel.
 - Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on Intel). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
@@ -83,7 +98,8 @@ Every number is in [RESULTS.md](RESULTS.md).
 |---|---|
 | `kernels/nvidia/v1_textbook.cu` | The usual method. Read this first |
 | `kernels/nvidia/v3_less_waiting.cu` | The best NVIDIA kernel |
-| `kernels/intel/v2_short_q.cl` | The best Intel kernel |
+| `kernels/intel/v3_agent_loop.cl` | The best Intel kernel, from the agent loop |
+| `runs/intel/` | Everything the agents tried |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, including what failed |
 | `attention/reference.py` | The exact answer in 64-bit floats |

@@ -68,26 +68,26 @@ def chart(path, title, rows, end):
 
 def main():
     folder = "flash-attention/results/"
-    nvidia, intel = folder + "rtx5060-laptop.json", folder + "intel-laptop-gpu.json"
+    nvidia, intel = folder + "rtx5060-laptop.json", folder + "intel-laptop-gpu-v3.json"
     chart(
         folder + "chart.svg",
         "Speed compared with PyTorch. Each dot is one test.",
         [
             ("NVIDIA RTX 5060", "vs PyTorch's Flash kernel", speeds(nvidia, "v3", "pytorch-flash")),
             ("NVIDIA RTX 5060", "vs PyTorch's cuDNN kernel", speeds(nvidia, "v3", "pytorch-cudnn")),
-            ("Intel laptop GPU", "vs PyTorch", speeds(intel, "v2", "pytorch-onednn")),
+            ("Intel laptop GPU", "vs PyTorch", speeds(intel, "v3", "pytorch-onednn")),
         ],
-        end=2,
+        end=2.5,
     )
     folder = "gated-deltanet/results/"
-    file = folder + "rtx5060-laptop.json"
+    file = folder + "rtx5060-laptop-v5.json"
     if (ROOT / file).exists():
         chart(
             folder + "chart.svg",
             "Speed compared with the public kernels. Each dot is one test.",
             [
-                ("flash-linear-attention", "its own Triton kernels", speeds(file, "v4", "fla")),
-                ("FlashQLA", "by the Qwen team", speeds(file, "v4", "flashqla")),
+                ("flash-linear-attention", "its own Triton kernels", speeds(file, "v5", "fla")),
+                ("FlashQLA", "by the Qwen team", speeds(file, "v5", "flashqla")),
             ],
             end=3,
         )

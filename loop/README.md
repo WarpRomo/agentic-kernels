@@ -11,6 +11,16 @@ tests before it's timed, and the best kernels and lessons go into the next round
    agent 3: less math ───────────┘    (one kernel at a time on the GPU)
 ```
 
+## What it found so far
+
+| Run | Started from | Attempts | Best kernel, timed again in full |
+|---|---|---|---|
+| [Gated DeltaNet on an RTX 5060](../gated-deltanet/runs/first/) | v4, written by hand | 24, 5 failed the tests | 1.03 to 1.17x faster than v4 |
+| [Flash Attention on an Intel GPU](../flash-attention/runs/intel/) | v2, written by hand | 24, 1 failed the tests | 1.12 to 2.05x faster than v2 |
+
+Each run had 3 agents, 2 rounds and 4 tries per agent. The agents were Claude Code subagents, started by hand with `--agent wait`.
+They used about 650,000 and 450,000 tokens, as the app counts them.
+
 ## Run it
 
 ```
@@ -43,8 +53,15 @@ again afterwards, because the best of many tries is partly luck.
 
 - **Another kernel or chip:** add a `task.toml` to the project, like [this one](../gated-deltanet/task.toml). It says what the
   goal is, which kernel to start from, and how to test and time it.
-- **Another agent:** add a line to `AGENTS` in `improve.py`. There's one for Codex, but I haven't tried it.
+- **Another agent:** add a line to `AGENTS` in `improve.py`. There's one for Codex.
 - **Your own agents:** with `--agent wait`, the loop writes each agent's `prompt.md` and waits until its `lesson.md` appears.
+
+## What isn't tested yet
+
+- **Starting Claude Code directly** (`--agent claude`). I only tested that path with a stand-in script, because it needs
+  Claude Code signed in at a terminal, and here it wasn't.
+- **Codex.**
+- **Picking up an interrupted run.** The loop can't do that by itself.
 
 ## Safety
 
