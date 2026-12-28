@@ -6,7 +6,7 @@ against an exact answer, race it against the best public version, and improve it
 | Project | What it does | Result so far |
 |---|---|---|
 | [flash-attention](flash-attention/) | The core step of every transformer | **NVIDIA:** keeps up with PyTorch's best kernels. **Intel:** 1.3 to 2.1x faster than PyTorch |
-| [gated-deltanet](gated-deltanet/) | Attention with a memory that never grows | **NVIDIA:** 1.5 to 2.5x faster than flash-linear-attention's own kernels, up to 1.24x faster than FlashQLA |
+| [gated-deltanet](gated-deltanet/) | Attention with a memory that never grows | **NVIDIA:** 1.5 to 2.5x faster than flash-linear-attention's own kernels, 11% faster than FlashQLA on average |
 | [sampler](sampler/) | Picks which tokens a model may choose next | **NVIDIA:** 1.2 to 1.7x faster than vLLM when many tokens are kept, usually up to 18% slower when few are |
 
 New here? Start with [flash-attention](flash-attention/). Each README explains its idea without assuming you know
@@ -39,6 +39,7 @@ don't depend on the chip.
 
 ## What's next
 
+- **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
 - **Do notes from one chip help on the next?** Repeat the Intel run without the NVIDIA kernel and notes, and compare.
 - **A third, very different chip,** such as a Google TPU.

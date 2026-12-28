@@ -26,13 +26,15 @@ v5 came from [a run of the agent loop](runs/first/) that started from v4. Its be
 gave 1.03x to 1.17x. The main lessons:
 
 - **Keeping the state in registers** gave only 1% by itself, but it made room for what came next.
-- **16-bit sums are faster with few blocks per SM and slower with many.** So v5 has both and picks one.
+- **16-bit sums looked slower with many blocks per SM,** so v5 has both and picks one. That turned out wrong for v5's own code: 16-bit
+  is faster everywhere there. The version the agent had measured needed 171 registers per thread, and v5 needs 168.
 - **One pass instead of two steps lost every time** (0.72x and 0.78x), though it reads K and Q only once.
 - **Working in windows that fit the L2 cache lost too** (0.80x and 0.85x).
 - **Nobody timed the two steps separately,** so most explanations are guesses. Three agents asked for that.
 
 ## Next
 
+- Always use 16-bit sums, and race that in full.
 - Step 1 reads Q only to compute Mix. Doing that in step 2 would save memory traffic but add math.
 - Texts of different lengths in one batch.
 - A second chip.

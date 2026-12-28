@@ -22,12 +22,12 @@ timed under two names once differed by up to 3.0%. For v5 it was at most 1.9%.
 | 16 | 1,024 | 16 | 1.993 | 2.113 | 2.289 | 4.874 | 1.15x faster | 2.44x faster |
 | 16 | 1,024 | 32 | 4.043 | 4.252 | 4.594 | 9.890 | 1.14x faster | 2.45x faster |
 
-- **Timed twice:** a second full race, after a restart and from a fresh install, gave v5 a lead of 5 to 26% over FlashQLA and
-  3 to 18% over v4 (`results/rtx5060-laptop-v5-repeat.json`). The table shows the first race.
+- **Repeated races:** on average v5 is 11% faster than FlashQLA. The table shows the first race. A second one in the same setup,
+  after a restart, gave nearly the same (2 to 24%, average 12%). A fresh install gave slightly more (5 to 26%, average 13%), with the same
+  versions. All of them are in [results/](results/), under `rtx5060-laptop-v5`.
 - **FLA** is flash-linear-attention's own Triton kernels. If FlashQLA is installed, FLA uses it by default, so that
   was switched off here.
 - **v4 on its own** was about level with FlashQLA: 5% slower to 8% faster in its first full race (`results/rtx5060-laptop.json`).
-  v5 beats v4 in all 12 tests, by 3 to 17%.
 - **Only GPU work is timed.** The public kernels are several launches from Python. A dummy job runs first, so all
   launches are already waiting in line and Python's own time doesn't count.
 - **Heat:** the GPU was at 81 to 91 °C and had lowered its clocks. The kernels take turns in random order, so this
@@ -38,6 +38,30 @@ timed under two names once differed by up to 3.0%. For v5 it was at most 1.9%.
 - **Memory that fades fast** (`results/rtx5060-laptop-short-memory.json`): FlashQLA can split a text into parts
   when the memory fades fast. That didn't change the picture: v4 was 1 to 7% faster in three tests. v5 wasn't tried there.
 - **One failure outside ours:** FlashQLA couldn't build a kernel for 3 texts of 130 tokens with 5 heads.
+
+### Where v5's lead comes from
+
+FlashQLA didn't get slower: within a few percent, it took the same time in every race. The lead is two smaller ones multiplied:
+
+| | Average | Range |
+|---|---:|---:|
+| v4 vs FlashQLA | 4% faster | 2% slower to 8% faster |
+| v5 vs v4 | 7% faster | 3 to 17% faster |
+| **v5 vs FlashQLA** | **11% faster** | **2 to 24% faster** |
+
+v5 with its 16-bit math switched off or always on, compared with v4 (`rtx5060-laptop-v5-parts.json`):
+
+| | v5, 16-bit off | v5 as it is | v5, 16-bit always |
+|---|---:|---:|---:|
+| 1 text, 16 heads | 0 to 3% faster | 13 to 18% faster | 12 to 18% faster |
+| 1 text, 32 heads | 4 to 6% faster | 4 to 7% faster | **23 to 27% faster** |
+| 4 or 16 texts | 3 to 5% faster | 3 to 6% faster | **10 to 13% faster** |
+
+- **Keeping the table in registers** gives a few percent everywhere.
+- **16-bit math** gives the rest, but v5 only uses it with 16 heads and one text. That's where its biggest leads are.
+- **v5 switches it off too early.** The agent decided that from an earlier version, which needed 171 registers per thread and was slow with
+  32 heads. v5 needs 168. That likely lets three blocks fit on each SM instead of two. So there's more speed left here, but it hasn't had
+  a full race against every rival yet.
 
 Machine: RTX 5060 Laptop (8 GB), plugged in, also driving the display. WSL2, driver 617.71, PyTorch
 2.16.0+cu132, CUDA 13.2, Triton 3.9.0, TileLang 0.1.16, FlashQLA 0.1.4, flash-linear-attention `5f3f99b`. Every

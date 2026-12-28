@@ -15,7 +15,7 @@ tests before it's timed, and the best kernels and lessons go into the next round
 
 | Run | Started from | Attempts | Best kernel, timed again in full |
 |---|---|---|---|
-| [Gated DeltaNet on an RTX 5060](../gated-deltanet/runs/first/) | v4, written by hand | 24, 5 failed the tests | 1.03 to 1.17x faster than v4 |
+| [Gated DeltaNet on an RTX 5060](../gated-deltanet/runs/first/) | v4, written by hand | 24, 5 failed the tests | 1.03 to 1.17x faster than v4, 1.07x on average |
 | [Flash Attention on an Intel GPU](../flash-attention/runs/intel/) | v2, written by hand | 24, 1 failed the tests | 1.12 to 2.05x faster than v2 |
 
 Each run had 3 agents, 2 rounds and 4 tries per agent. The agents were Claude Code subagents, started by hand with `--agent wait`.
@@ -47,7 +47,8 @@ and deletes the agents' work folders. It keeps every attempt and lesson.
    loop doesn't put everything on one idea.
 
 **Why the timings can steer it:** old and new kernels take turns, and each new timing is compared with the old one from the
-same round. On the RTX 5060 an unchanged kernel scored 0.997x to 1.001x. The best kernel still has to be timed
+same round. On the RTX 5060 an unchanged kernel scored 0.997x to 1.001x.
+But the quick score of the best Gated DeltaNet kernel was 1.04x during the run, and 1.05x to 1.07x when repeated later. The best kernel still has to be timed
 again afterwards, because the best of many tries is partly luck.
 
 ## Use it for something else

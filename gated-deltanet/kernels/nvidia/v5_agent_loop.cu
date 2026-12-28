@@ -34,7 +34,8 @@
 //   BF16 inputs, 32-bit sums. No preparation needed. Used when there are many blocks per SM.
 //   FP16 inputs, 16-bit sums. Extra instructions to scale and convert. Used when there are few
 //                             blocks per SM. On an RTX 5060 Laptop it was 11% faster with 32
-//                             blocks, and 1% to 12% slower with 64 or more.
+//                             blocks, and 1% to 12% slower with 64 or more. (Added later: that
+//                             was an earlier version. In this one FP16 is faster there too.)
 // FP16 is finer than BF16 but has a small range, so everything is first scaled by powers of two,
 // which is exact: each key and query to a length of 1 to 2 (step 1 finds the scales), and each
 // column of S and X to a largest value of 1 to 2. Sums then stay below 128, whatever the input.
