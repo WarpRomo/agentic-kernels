@@ -1,17 +1,17 @@
-"""Compare with 64-bit attention, and with PyTorch's Flash backend as the yardstick."""
+"""Compare with 64-bit attention. The same tests run on every chip."""
 
 import pytest
 import torch
 
-from attention.implementations import IMPLEMENTATIONS
+from attention.implementations import DEVICE, TYPES, YARDSTICK
 from attention.reference import errors, reference
 
-TYPES = {"bf16": torch.bfloat16, "fp16": torch.float16}
+DEFAULT = next(iter(TYPES.values()))
 
 
-def make(batch, heads, q_length, kv_length, d, dtype=torch.bfloat16, size=1.0):
+def make(batch, heads, q_length, kv_length, d, dtype=DEFAULT, size=1.0):
     def random(length):
-        return torch.randn(batch, heads, length, d, device="cuda", dtype=torch.float32)
+        return torch.randn(batch, heads, length, d, device=DEVICE, dtype=torch.float32)
 
     return (
         (random(q_length) * size).to(dtype),
@@ -21,13 +21,13 @@ def make(batch, heads, q_length, kv_length, d, dtype=torch.bfloat16, size=1.0):
 
 
 def check(run, q, k, v, causal=False):
-    """No worse than 1.5x the error of PyTorch's Flash backend on the same input."""
+    """No worse than 1.5x the error of a trusted 16-bit version on the same input."""
     out = run(q, k, v, causal)
     assert out.shape == q.shape and out.dtype == q.dtype
     assert out.isfinite().all()
     exact = reference(q, k, v, causal)
     typical, worst = errors(out, exact)
-    yardstick = IMPLEMENTATIONS["pytorch-flash"](q, k, v, causal)
+    yardstick = YARDSTICK(q, k, v, causal)
     typical_limit, worst_limit = errors(yardstick, exact)
     assert typical <= 1.5 * typical_limit + 1e-6
     assert worst <= 2 * worst_limit + 1e-6
@@ -70,11 +70,11 @@ def test_flat_and_sharp_scores(run, size, dtype):
 def test_moving_maximum(run, order, dtype, causal):
     """The row maximum grows all the way, shrinks all the way, or jumps once."""
     q, k, v = make(1, 2, 1024, 1024, 64, TYPES[dtype])
-    ramp = torch.linspace(-6, 6, 1024, device="cuda")
+    ramp = torch.linspace(-6, 6, 1024, device=DEVICE)
     if order == "falling":
         ramp = -ramp
     if "spike" in order:
-        ramp = torch.zeros(1024, device="cuda")
+        ramp = torch.zeros(1024, device=DEVICE)
         ramp[1000 if order == "late spike" else 3] = 12
     q = q * 0.1 + 1
     k = (k * 0.1 + ramp[:, None]).to(q.dtype)
@@ -91,7 +91,7 @@ def test_same_scores_give_the_average(run):
 def test_padding_is_never_read(run, causal):
     """Values just past the end of each head are NaN and must not leak in."""
     q, k, v = make(1, 1, 70, 70, 64)
-    big = [torch.full((1, 1, 256, 64), float("nan"), dtype=q.dtype, device="cuda") for _ in "qkv"]
+    big = [torch.full((1, 1, 256, 64), float("nan"), dtype=q.dtype, device=DEVICE) for _ in "qkv"]
     for full, part in zip(big, (q, k, v)):
         full[:, :, :70] = part
     out = run(*(full[:, :, :70] for full in big), causal)

@@ -43,11 +43,18 @@ def timed(function, inputs, causal, calls):
     return start.elapsed_time(end) / calls
 
 
-def environment():
-    git = ["git", "-C", str(ROOT)]
+def git_state(root):
+    git = ["git", "-C", str(root)]
     commit = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)
     status = [*git, "status", "--porcelain", "--", "."]
     changes = subprocess.run(status, capture_output=True, text=True)
+    return {
+        "commit": commit.stdout.strip() or None,
+        "uncommitted_changes": bool(changes.stdout.strip()),
+    }
+
+
+def environment():
     return {
         "gpu": torch.cuda.get_device_name(0),
         "arch": device_arch(),
@@ -57,8 +64,7 @@ def environment():
         "cudnn": torch.backends.cudnn.version(),
         "python": platform.python_version(),
         "system": platform.platform(),
-        "commit": commit.stdout.strip() or None,
-        "uncommitted_changes": bool(changes.stdout.strip()),
+        **git_state(ROOT),
         "command": " ".join(["python", "-m", "bench.bench", *sys.argv[1:]]),
         "time": time.strftime("%Y-%m-%d %H:%M:%S %z"),
     }

@@ -47,13 +47,45 @@ def pytorch(backend):
     return run
 
 
-IMPLEMENTATIONS = {
-    "naive": pytorch(SDPBackend.MATH),
-    "pytorch-flash": pytorch(SDPBackend.FLASH_ATTENTION),
-    "pytorch-cudnn": pytorch(SDPBackend.CUDNN_ATTENTION),
-}
-for path in sorted(KERNELS.glob("v*.cu")):
-    IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
+def pytorch_intel(backend):
+    """PyTorch on an Intel GPU. Copies the inputs over and the result back."""
+
+    def run(q, k, v, causal=False):
+        with sdpa_kernel(backend):
+            q, k, v = (x.to("xpu") for x in (q, k, v))
+            return F.scaled_dot_product_attention(q, k, v, is_causal=causal).cpu()
+
+    return run
+
+
+def rounded(q, k, v, causal=False):
+    """32-bit attention on the CPU, rounded to 16 bits: about as exact as 16-bit output gets."""
+    with sdpa_kernel(SDPBackend.MATH):
+        out = F.scaled_dot_product_attention(q.float(), k.float(), v.float(), is_causal=causal)
+    return out.to(q.dtype)
+
+
+if torch.cuda.is_available():
+    DEVICE, TYPES = "cuda", {"bf16": torch.bfloat16, "fp16": torch.float16}
+    IMPLEMENTATIONS = {
+        "naive": pytorch(SDPBackend.MATH),
+        "pytorch-flash": pytorch(SDPBackend.FLASH_ATTENTION),
+        "pytorch-cudnn": pytorch(SDPBackend.CUDNN_ATTENTION),
+    }
+    YARDSTICK = IMPLEMENTATIONS["pytorch-flash"]  # the accuracy to match
+    for path in sorted(KERNELS.glob("v*.cu")):
+        IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
+else:
+    from attention import intel
+
+    DEVICE, TYPES = "cpu", {"fp16": torch.float16}  # the kernels copy to the GPU themselves
+    YARDSTICK = rounded
+    IMPLEMENTATIONS = {
+        path.stem.split("_")[0]: intel.Kernel(path) for path in sorted(intel.KERNELS.glob("v*.cl"))
+    }
+    if torch.xpu.is_available():
+        IMPLEMENTATIONS["naive"] = pytorch_intel(SDPBackend.MATH)
+        IMPLEMENTATIONS["pytorch-onednn"] = pytorch_intel(SDPBackend.OVERRIDEABLE)
 
 
 def get(name):
