@@ -1,0 +1,16 @@
+[project]
+name = "gated-deltanet-agents"
+version = "0.0.1"
+description = "A Gated DeltaNet kernel in CUDA, written and tuned by AI agents"
+requires-python = ">=3.10"
+dependencies = ["numpy", "torch"]
+
+[project.optional-dependencies]
+rivals = ["einops", "flash-qla", "transformers", "triton"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
