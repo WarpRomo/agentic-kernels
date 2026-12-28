@@ -1,0 +1,5 @@
+- Two changes made together gave 1.61x at D 128 (1.41x at 2,048 tokens, 1.75x at 512): K and V read 256 bytes per message (`read_us8`) instead of 32, and `pack` turning whole blocks. They were never timed apart. The gain is largest on short inputs, which fits `pack` having been costly there.
+- Block reads don't compile with sub-groups of 32. `pack` uses ordinary 4-byte loads there, with one working sub-group per 64x16 work-group; the rest stop at once. `reqd_work_group_size` works with the fixed launch.
+- 6 rows at D 128 is still slower than 5 with the merged reads (1.26x against 1.61x). The cause wasn't checked; running out of registers is only a guess.
+- Widening Q to FP32 16 channels at a time, instead of one number per multiply, made no real difference (1.617x against 1.609x), so the simpler version was kept.
+- D 64 passed the tests, but the benchmark only timed D 128. Time D 64 before adopting this: it uses the same new reads and `pack`. Its row count (7) wasn't retuned.

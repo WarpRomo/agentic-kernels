@@ -114,6 +114,8 @@ def main():
     page = f"# What the agents tried\n\n{len(log)} attempts, {len(log) - len(passed)} failed. "
     page += "Speeds are compared with the kernel the run started from, in quick timings.\n\n"
     page += f"![Speed of every attempt](attempts.svg)\n\n{table(log)}\n"
+    if (run / "interruptions.md").exists():
+        page += (run / "interruptions.md").read_text(encoding="utf-8") + "\n"
     page += "The agents' own lessons are at the end of [notes.md](notes.md).\n"
     (run / "README.md").write_text(page, encoding="utf-8")
     print(f"{run}: {len(log)} attempts, best {max([a['speed'] for a in passed], default=1):.3f}x")

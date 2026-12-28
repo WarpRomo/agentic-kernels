@@ -1,0 +1,5 @@
+- **No try beat the parent (1.617x in round 1), so `kernel.cl` is the parent, unchanged.** All four tries passed the tests and landed at 1.52x to 1.57x. One run each, and the parent wasn't timed again in this round, so gaps of a few percent may be noise.
+- **More rows of Q no longer help at D 128.** With 256-byte reads of K and V, 10 rows with Q reread per tile gave 1.518x, and 7 rows with Q kept as FP16 and widened late gave 1.527x. Both also kept each row's total as one number instead of one per lane, to save registers; that wasn't timed apart.
+- **512-byte reads (`intel_sub_group_block_read_us16`) work but don't clearly help:** 1.573x with 6 rows and 1.533x with 5, both with late widening. 6 rows was the best of this round.
+- **Guess, not checked:** very different row counts give nearly the same speed, so the limit may be the multiply-adds themselves (256 per row of Q per tile), not reading K and V. Look there next, rather than at registers. No compiler output was seen, so spilling isn't ruled out either.
+- D 64 passed the tests in every try but was never timed.

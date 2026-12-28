@@ -1,0 +1,1 @@
+The laptop was shut down during round 2, on Dec 28, 2026 at about 6:02. Agent 2 had finished its 4 tries and only had its lessons left to write. Agent 3 had finished 2 of 4, and did the other 2 after the restart. No attempt was lost or repeated, and none is counted as failed because of it.

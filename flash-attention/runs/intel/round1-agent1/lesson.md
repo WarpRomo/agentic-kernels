@@ -1,0 +1,5 @@
+- At D 128, reading Q again for every tile instead of keeping it in registers allows more rows: 8 rows gave 1.18x, 9 gave 1.26x, 10 gave 1.28x (one run each, so 9 and 10 are close).
+- Likely reason FP16 Q did nothing in v2: the compiler can move the FP32 conversion out of the loop. The row index adds `t >> 30` (always 0) to stop it moving the reads out too. Neither was checked in the compiled code.
+- By a hand count, 10 rows needs about 225 of 256 registers during Q K^T, and 11 would need about 245 before temporaries. 11 was not tried.
+- Reading a whole row of V (8 blocks) in one message didn't help on top of 10 rows: 1.26x against 1.28x, slower at 512 tokens and about 1% faster at 2,048 without a mask.
+- D 64 is not timed by attempt.py. It still uses 7 rows with Q in registers, but its loop code changed slightly (Q is converted once per block), so time it before merging.

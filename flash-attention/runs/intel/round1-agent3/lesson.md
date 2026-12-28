@@ -1,0 +1,5 @@
+- **Read K and V 256 bytes per request (`block_read_us8`), not 32: 1.37x at D 128, 5 rows.** Best result, and the version left in `kernel.cl`. The same change also put unroll hints on every loop over registers; the two weren't timed apart. D 64 uses the new reads too, but the loop printed no D 64 timings, so check it.
+- **6 rows at D 128 is still slow (1.11x) if you only change the row count.** Likely cause (not confirmed, no compiler output seen): the compiler widens all of Q to FP32 before the loop, so FP16 Q saves no registers.
+- **Hiding that from the compiler fixes 6 rows, but only ties with 5 (1.36x).** Q was XORed with a value that is always 0 (`t >> 30`), then widened 16 channels at a time. More rows no longer buy much once the reads are big.
+- **Reading Q again for every tile to fit 8 rows was slower (1.28x).** Causal was as good as the best, unmasked was worse. The many 32-byte reads of Q may be why; bigger ones weren't tried.
+- **Not tried:** 512-byte reads (`us16`), 7 rows with the late widening, and a cheaper `pack` for short inputs.

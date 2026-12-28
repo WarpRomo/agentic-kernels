@@ -59,7 +59,7 @@ def pytorch(name, inputs, causal):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--impl", nargs="+", default=["naive", "pytorch-onednn", "v2"])
+    parser.add_argument("--impl", nargs="+", default=["naive", "pytorch-onednn", "v3"])
     parser.add_argument("--case", nargs="+", default=[c for c in CASES if CASES[c][2] <= 4096])
     parser.add_argument("--rounds", type=int, default=15)
     parser.add_argument("--output", type=Path)

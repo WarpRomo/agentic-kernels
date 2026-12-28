@@ -1,0 +1,5 @@
+- Nothing beat the starting kernel (about 1.62x), so `kernel.cl` is that kernel, unchanged. Each idea ran once and the start wasn't rerun, so 1.56x against 1.62x may be partly noise.
+- Requesting each 256-byte block of K and V while multiplying the previous one: 1.558x. This suggests waiting for reads is no longer the main limit.
+- Fetching 16 channels of Q for all rows in one gather message per tile works, and lets more rows fit: 8 rows gave 1.501x, 7 rows 1.563x. 8 rows did best on causal at 512 tokens (1.90x, against 1.74-1.81x for the other three tries) but worst without a mask. Running out of registers at 8 is a guess; the compiler output wasn't checked.
+- Keeping K and V as pairs of channels in 32-bit words, to make widening to FP32 cheaper: 1.565x, no gain. Whether it removed any instructions wasn't checked.
+- Reading less, reading earlier and changing the layout all landed at 1.50-1.57x, so more work on reads looks unpromising. Look at the compiled code (spills, conversions) before the next idea. The cost of `pack` was never timed alone, and D 64 passed the tests but wasn't timed.

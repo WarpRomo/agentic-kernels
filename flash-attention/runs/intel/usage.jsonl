@@ -1,0 +1,6 @@
+{"folder": "round1-agent1", "tokens": 68760, "tool_calls": 8, "seconds": 149}
+{"folder": "round1-agent3", "tokens": 74735, "tool_calls": 7, "seconds": 191}
+{"folder": "round1-agent2", "tokens": 74834, "tool_calls": 7, "seconds": 207}
+{"folder": "round2-agent1", "tokens": 72404, "tool_calls": 8, "seconds": 194}
+{"folder": "round2-agent2", "tokens": 79762, "note": "interrupted by a shutdown after all 4 tries; resumed only to write its lessons"}
+{"folder": "round2-agent3", "tokens": 80392, "note": "interrupted by a shutdown after 2 tries; resumed for the other 2"}

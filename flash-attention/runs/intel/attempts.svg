@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="760" height="360" fill="#ffffff"/>
+<text x="16.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Speed of every attempt, compared with the start</text>
+<line x1="60" x2="650" y1="264.3" y2="264.3" stroke="#e7e7e7"/>
+<text x="52.0" y="268.3" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.50x</text>
+<line x1="60" x2="650" y1="188.6" y2="188.6" stroke="#666666"/>
+<text x="52.0" y="192.6" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1.00x</text>
+<line x1="60" x2="650" y1="112.9" y2="112.9" stroke="#e7e7e7"/>
+<text x="52.0" y="116.9" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1.50x</text>
+<text x="52.0" y="300.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">failed</text>
+<text x="207.5" y="330.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Round 1</text>
+<text x="502.5" y="330.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Round 2</text>
+<line x1="355.0" x2="355.0" y1="60" y2="316" stroke="#c2c2c2" stroke-dasharray="3 3"/>
+<text x="355.0" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Attempts, in order</text>
+<path d="M60 188.6 H72.3 V161.1 H96.9 V132.1 H121.5 H146.0 H170.6 H195.2 H219.8 V96.4 H244.4 H269.0 H293.5 H318.1 H342.7 V95.1 H367.3 H391.9 H416.5 H441.0 V80.1 H465.6 H490.2 H514.8 H539.4 H564.0 H588.5 H613.1 H637.7 H650" fill="none" stroke="#257de0" stroke-width="2"/>
+<text x="658.0" y="78.1" font-size="12" fill="#191919" text-anchor="start" font-weight="600">best so far</text>
+<text x="658.0" y="94.1" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.72x</text>
+<circle cx="72.3" cy="161.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Reload Q for every tile, so more rows fit in registers: 1.181x</title></circle>
+<circle cx="96.9" cy="132.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Read K and V in 256-byte blocks instead of 32-byte ones: 1.373x</title></circle>
+<circle cx="121.5" cy="148.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Reload Q per tile at 128 channels, with 9 rows: 1.263x</title></circle>
+<circle cx="146.0" cy="171.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>256-byte reads, plus 6 rows of Q for 128 channels: 1.113x</title></circle>
+<path d="M166.6 292 l8 8 m0 -8 l-8 8" stroke="#9a9a9a" stroke-width="2"><title>Read K and V 256 bytes per message; transpose K in blocks: failed</title></path>
+<circle cx="195.2" cy="145.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Reload Q per tile at 128 channels, with 10 rows: 1.284x</title></circle>
+<circle cx="219.8" cy="96.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Read K and V 256 bytes per message; transpose K in blocks: 1.609x</title></circle>
+<circle cx="244.4" cy="148.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>10 rows, and read a whole row of V at once: 1.262x</title></circle>
+<circle cx="269.0" cy="146.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>256-byte reads; reread Q per tile to fit 8 rows: 1.276x</title></circle>
+<circle cx="293.5" cy="148.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Six rows per sub-group at 128 channels, now that reads are merged: 1.263x</title></circle>
+<circle cx="318.1" cy="133.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>256-byte reads; widen FP16 Q late to fit 6 rows: 1.363x</title></circle>
+<circle cx="342.7" cy="95.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Merged reads, block transpose, and widening Q 16 channels at once: 1.617x</title></circle>
+<circle cx="367.3" cy="110.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Reread Q per tile, one total per row, 10 rows at 128 channels: 1.518x</title></circle>
+<circle cx="391.9" cy="104.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Request each block of K and V while multiplying the previous one: 1.558x</title></circle>
+<circle cx="416.5" cy="108.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Keep FP16 Q, widen late, one total per row, 7 rows: 1.527x</title></circle>
+<circle cx="441.0" cy="80.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>512-byte reads of K and V, and block-wise packing: 1.716x</title></circle>
+<circle cx="465.6" cy="112.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Fetch Q per tile in one message, so 8 rows fit: 1.501x</title></circle>
+<circle cx="490.2" cy="101.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>512-byte reads of K and V, late widening of Q, 6 rows: 1.573x</title></circle>
+<circle cx="514.8" cy="103.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Fetch Q per tile in one message, with 7 rows: 1.563x</title></circle>
+<circle cx="539.4" cy="247.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Q and output take turns in registers, so 9 rows fit: 0.609x</title></circle>
+<circle cx="564.0" cy="107.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>512-byte reads of K and V, late widening of Q, 5 rows: 1.533x</title></circle>
+<circle cx="588.5" cy="103.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Keep K and V as channel pairs, so widening to FP32 is cheaper: 1.565x</title></circle>
+<circle cx="613.1" cy="222.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Request each block of K and V one step early: 0.777x</title></circle>
+<circle cx="637.7" cy="85.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Read one step early, with Q kept FP16 to free registers: 1.679x</title></circle>
+</svg>
