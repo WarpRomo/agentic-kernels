@@ -18,7 +18,7 @@ from pathlib import Path
 import torch
 
 from agent_kernels.build import ROOT, device_arch
-from agent_kernels.implementations import IMPLEMENTATIONS
+from agent_kernels.implementations import get
 from agent_kernels.inputs import make_logits, make_param
 from agent_kernels.reference import check
 
@@ -87,7 +87,7 @@ def environment():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--impl", nargs="+", default=["v0", "vllm"])
+    parser.add_argument("--impl", nargs="+", default=["vllm", "v1"])
     parser.add_argument("--rows", nargs="+", type=int, default=[8, 64, 256])
     parser.add_argument("--vocab", nargs="+", type=int, default=[154880])
     parser.add_argument("--scenario", nargs="+", default=list(SCENARIOS))
@@ -97,7 +97,7 @@ def main():
     args = parser.parse_args()
 
     # "vllm vllm:again" times one kernel twice, which shows how small a gap is real.
-    functions = {name: IMPLEMENTATIONS[name.split(":")[0]] for name in args.impl}
+    functions = {name: get(name) for name in args.impl}
     info = environment()
     print(json.dumps(info, indent=1))
     header = f"{'scenario':28}{'vocab':>8}{'rows':>6}"

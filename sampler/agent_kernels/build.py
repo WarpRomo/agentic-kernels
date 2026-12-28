@@ -1,4 +1,4 @@
-"""Compile a HIP kernel into a shared library: hipcc on AMD, nvcc on NVIDIA."""
+"""Compile a kernel into a shared library: nvcc for NVIDIA, hipcc for AMD."""
 
 import argparse
 import hashlib
@@ -24,9 +24,17 @@ def find_nvcc() -> str:
     raise RuntimeError("nvcc not found")
 
 
-def command(source: Path, target: Path, arch: str) -> list[str]:
-    """arch: gfx942 for MI300X, gfx950 for MI355X, sm_120 for an RTX 5060."""
-    out = ["-O3", "-std=c++17", "-shared", "-o", str(target), str(source)]
+def command(source: Path, target: Path, arch: str, defines=()) -> list[str]:
+    """arch: sm_120 for an RTX 5060, gfx942 for an MI300X."""
+    out = [
+        *(f"-D{d}" for d in defines),
+        "-O3",
+        "-std=c++17",
+        "-shared",
+        "-o",
+        str(target),
+        str(source),
+    ]
     if arch.startswith("gfx"):
         hipcc = shutil.which("hipcc") or "/opt/rocm/bin/hipcc"
         return [hipcc, "-x", "hip", f"--offload-arch={arch}", "-fPIC", *out]
@@ -42,17 +50,17 @@ def command(source: Path, target: Path, arch: str) -> list[str]:
     return [nvcc, *flags, *out]
 
 
-def build(source: Path, arch: str) -> Path:
+def build(source: Path, arch: str, defines=()) -> Path:
     """The library, compiled again only when a source, the arch or the command changes."""
     digest = hashlib.sha256()
     for path in sorted(source.parent.glob("*.h")) + [source]:
         digest.update(path.read_bytes())
-    digest.update(" ".join(command(source, Path("out"), arch)).encode())
+    digest.update(" ".join(command(source, Path("out"), arch, defines)).encode())
     target = BUILD / f"{source.stem}-{arch}-{digest.hexdigest()[:12]}.so"
     if not target.exists():
         BUILD.mkdir(parents=True, exist_ok=True)
         partial = target.with_suffix(f".{os.getpid()}.tmp")
-        subprocess.run(command(source, partial, arch), check=True)
+        subprocess.run(command(source, partial, arch, defines), check=True)
         partial.replace(target)
     return target
 

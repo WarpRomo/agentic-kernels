@@ -16,17 +16,17 @@ from agent_kernels.build import ROOT, build, device_arch
 
 
 @functools.cache
-def _library(name: str):
-    source = ROOT / "kernels" / "topk_topp" / f"{name}.hip"
-    function = ctypes.CDLL(str(build(source, device_arch()))).topk_topp
+def _library(name: str, defines=()):
+    source = next((ROOT / "kernels" / "topk_topp").glob(f"{name}.*"))
+    function = ctypes.CDLL(str(build(source, device_arch(), defines))).topk_topp
     pointer = ctypes.c_void_p
     function.argtypes = [pointer] * 3 + [ctypes.c_int] * 2 + [ctypes.c_int64, pointer]
     function.restype = ctypes.c_int
     return function
 
 
-def native(name: str):
-    """A kernel from kernels/topk_topp/<name>.hip."""
+def native(name: str, defines=()):
+    """A kernel from kernels/topk_topp/."""
 
     def run(logits, k, p):
         assert logits.dtype == torch.float32 and logits.stride(1) == 1
@@ -34,7 +34,7 @@ def native(name: str):
         assert p is None or (p.dtype == torch.float32 and p.is_contiguous())
         if (k is None and p is None) or logits.shape[0] == 0:
             return logits
-        error = _library(name)(
+        error = _library(name, defines)(
             logits.data_ptr(),
             None if k is None else k.data_ptr(),
             None if p is None else p.data_ptr(),
@@ -113,6 +113,18 @@ def pytorch_sort(logits, k, p):
 
 IMPLEMENTATIONS = {
     "v0": native("v0_radix"),
+    "v1": native("v1_one_read"),
     "vllm": vllm_triton,
     "pytorch": pytorch_sort,
 }
+
+
+def get(name):
+    """Look up "v1". Two ways to vary it:
+    "v1:again" is the same kernel under another name, which shows the timing noise.
+    "v1:CACHE=16" compiles it with -DTUNE_CACHE=16."""
+    base, _, options = name.partition(":")
+    if "=" not in options:
+        return IMPLEMENTATIONS[base]
+    source = next((ROOT / "kernels" / "topk_topp").glob(f"{base}_*"))
+    return native(source.stem, tuple(f"TUNE_{x}" for x in options.split(",")))
