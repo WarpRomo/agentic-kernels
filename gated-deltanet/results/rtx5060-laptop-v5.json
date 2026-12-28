@@ -13,7 +13,7 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "commit": "2f8036808f9f26df3cc1aa7b1cb62008f45660f0",
   "uncommitted_changes": false,
-  "command": "python -m bench.bench --rounds 30 --impl fla flashqla v4 v5 v5:again --output /home/dev/ak/res6/rtx5060-laptop.json",
+  "command": "python -m bench.bench --rounds 30 --impl fla flashqla v4 v5 v5:again --output results/rtx5060-laptop-v5.json",
   "time": "2026-12-28 05:51:51 -0800"
  },
  "results": [

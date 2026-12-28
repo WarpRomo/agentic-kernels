@@ -1,1 +1,0 @@
-Reload Q per tile at 128 channels, with 10 rows

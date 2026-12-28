@@ -3,8 +3,8 @@
 import pytest
 import torch
 
-from agent_kernels.inputs import make_logits, make_param
-from agent_kernels.reference import check
+from topk_topp.inputs import make_logits, make_param
+from topk_topp.reference import check
 
 GLM, QWEN = 154880, 248320  # vocab sizes of GLM-5.3 and Qwen3.8
 
@@ -143,7 +143,7 @@ def test_extreme_p(impl, kind):
 
 def test_p_of_zero_keeps_the_best_token():
     """Only for the kernels here: vLLM requires p above 0."""
-    from agent_kernels.implementations import IMPLEMENTATIONS
+    from topk_topp.implementations import IMPLEMENTATIONS
 
     source = make_logits("normal", 4, GLM, seed=11)
     p = make_param(0.0, 4, torch.float32)

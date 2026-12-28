@@ -1,4 +1,7 @@
-"""Compile a kernel into a shared library: nvcc for NVIDIA, hipcc for AMD."""
+"""Compile a kernel into a shared library: nvcc for NVIDIA, hipcc for AMD.
+
+The same file is in every project, so that each folder works on its own.
+"""
 
 import argparse
 import hashlib

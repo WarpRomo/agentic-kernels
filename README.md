@@ -37,4 +37,16 @@ Everything was written by Claude Code, in two ways:
 Everything so far ran on one laptop, which has both an NVIDIA RTX 5060 and a small Intel GPU. The references and tests
 don't depend on the chip.
 
-[IDEAS.md](IDEAS.md) has what else is worth building, and [STATUS.md](STATUS.md) has where things stand.
+## What's next
+
+- **Do notes from one chip help on the next?** Repeat the Intel run without the NVIDIA kernel and notes, and compare.
+- **A third, very different chip,** such as a Google TPU.
+- **Whole models,** not just one kernel at a time.
+
+## Credit
+
+- `sampler/baselines/vllm_triton/` is an unmodified copy of [vLLM](https://github.com/vllm-project/vllm)'s kernel, under Apache-2.0.
+  [Where it came from](sampler/baselines/vllm_triton/PROVENANCE.md).
+- Everything else was written here. Each README lists the papers and code it learned from.
+
+[Apache-2.0](LICENSE).

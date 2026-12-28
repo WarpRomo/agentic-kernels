@@ -1,1 +1,0 @@
-Keep K and V as channel pairs, so widening to FP32 is cheaper

@@ -39,7 +39,8 @@ def run(command, folder, seconds=240, **names):
         done = subprocess.run(words, cwd=folder, capture_output=True, text=True, timeout=seconds)
     except subprocess.TimeoutExpired:
         return False, f"stopped after {seconds} seconds"
-    return done.returncode == 0, "\n".join((done.stdout + done.stderr).splitlines()[-25:])
+    output = (done.stdout + done.stderr).replace(f"{ROOT}/", "").replace(f"{sys.prefix}/", "")
+    return done.returncode == 0, "\n".join(output.splitlines()[-25:])
 
 
 def speed(results, new, old):

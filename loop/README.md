@@ -25,11 +25,12 @@ They used about 650,000 and 450,000 tokens, as the app counts them.
 
 ```
 python loop/improve.py gated-deltanet rtx5060 --name my-run --agent claude
-python loop/report.py gated-deltanet/runs/my-run
+python loop/report.py gated-deltanet/runs/my-run --tidy
 ```
 
 You need Linux or WSL2, Python 3.11 or newer, the setup from the project's own README, and
-[Claude Code](https://claude.com/claude-code), signed in. The second command draws the chart and the table.
+[Claude Code](https://claude.com/claude-code), signed in. The second command draws the chart and the table,
+and deletes the agents' work folders. It keeps every attempt and lesson.
 
 **It uses your Claude plan.** By default that's 3 agents, 2 rounds and 4 tries each. Change it with `--agents`,
 `--rounds` and `--tries`. Start with one agent and one round.
@@ -58,7 +59,7 @@ again afterwards, because the best of many tries is partly luck.
 
 ## What isn't tested yet
 
-- **Starting Claude Code directly** (`--agent claude`). I only tested that path with a stand-in script, because it needs
+- **Starting Claude Code directly** (`--agent claude`). So far that path was only tested with a stand-in script, because it needs
   Claude Code signed in at a terminal, and here it wasn't.
 - **Codex.**
 - **Picking up an interrupted run.** The loop can't do that by itself.

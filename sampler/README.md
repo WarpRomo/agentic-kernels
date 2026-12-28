@@ -77,13 +77,12 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 | | |
 |---|---|
-| `kernels/topk_topp/v2_skip_reads.cu` | The best kernel |
-| `kernels/topk_topp/v0_radix.hip` | The simplest one. Read this first |
+| `kernels/nvidia/v2_skip_reads.cu` | The best kernel |
+| `kernels/nvidia/v0_radix.hip` | The simplest one. Read this first |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, and what was learned |
 | `baselines/vllm_triton/` | vLLM's kernel, unmodified |
-| `agent_kernels/reference.py` | The exact answer in 64-bit floats |
+| `topk_topp/reference.py` | The exact answer in 64-bit floats |
 | `tests/`, `bench/` | Correctness and timing |
-| `docs/` | An earlier plan for AMD's MI300X |
 
-Apache-2.0.
+[Apache-2.0](../LICENSE). `baselines/vllm_triton/` is vLLM's, under [its own copy](baselines/vllm_triton/LICENSE) of the same license.

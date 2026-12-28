@@ -3,7 +3,7 @@
 import pytest
 import torch
 
-from agent_kernels.reference import check, reference
+from topk_topp.reference import check, reference
 
 INF = float("inf")
 

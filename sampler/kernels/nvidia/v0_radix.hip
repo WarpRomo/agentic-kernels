@@ -4,7 +4,7 @@
 // Output, in place: every logit outside the row's top-k, then outside its top-p
 // nucleus, becomes -inf. Ties go to the lowest token id.
 //
-// How it works. One workgroup handles one row:
+// How it works. One workgroup (a "block" in CUDA) handles one row:
 //   1. Find the row's largest logit.
 //   2. Find the cut. Give each logit a 64-bit sort key (best logit first, then lowest
 //      index) and look for the key where the running count reaches k, or the running
@@ -16,7 +16,7 @@
 // answer in any order, so a row's result never depends on timing or on batch size.
 //
 // Known to be slow: it reads each row 3 to 16 times, and a batch of 8 rows uses only 8 of
-// an MI300X's 304 compute units. Fixing that is the point of the project.
+// an RTX 5060's 26 compute units. v1 and v2 fix that.
 
 #include "gpu_compat.h"
 

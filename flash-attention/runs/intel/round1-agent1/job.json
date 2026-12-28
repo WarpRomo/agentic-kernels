@@ -1,1 +1,0 @@
-{"project": "flash-attention", "chip": "intel", "round": 1, "agent": 1, "tries": 4, "parent": "v2_short_q.cl"}

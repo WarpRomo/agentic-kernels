@@ -8,6 +8,6 @@
 - Copied: Dec 28, 2026
 - SHA-256: `d9d71e34e6539e75ad59027cc0eb5421a5258b0674b40ed8fb68b289821fe8ea`
 
-It is loaded by `agent_kernels/implementations.py`, which supplies stand-ins for the few
+It is loaded by `topk_topp/implementations.py`, which supplies stand-ins for the few
 vLLM helpers it imports, so the benchmark does not need a vLLM install. Before quoting a
 final result, check whether vLLM has changed this file and update the copy.

@@ -13,7 +13,7 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "commit": "8396d8083e582a38bfdf1cf39c8983014f2f0183",
   "uncommitted_changes": false,
-  "command": "python -m bench.bench --rounds 15 --impl v1 v2 v3 v4 --case 1x 4096 tokens, 16 heads 1x 4096 tokens, 32 heads 4x 4096 tokens, 32 heads --output /home/dev/ak/res5/rtx5060-laptop-versions.json",
+  "command": "python -m bench.bench --rounds 15 --impl v1 v2 v3 v4 --case 1x 4096 tokens, 16 heads 1x 4096 tokens, 32 heads 4x 4096 tokens, 32 heads --output results/rtx5060-laptop-versions.json",
   "time": "2026-12-28 05:24:04 -0800"
  },
  "results": [

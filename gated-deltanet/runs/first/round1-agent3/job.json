@@ -1,1 +1,0 @@
-{"project": "gated-deltanet", "chip": "rtx5060", "round": 1, "agent": 3, "tries": 4, "parent": "v4_wide_slices.cu"}

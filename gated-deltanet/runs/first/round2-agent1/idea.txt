@@ -1,1 +1,0 @@
-Prefetch V through shared memory; write out in full 32-byte pieces

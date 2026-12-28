@@ -10,7 +10,7 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "commit": "0740cba1c00f9db42407880132eaf6e7ddba5028",
   "uncommitted_changes": false,
-  "command": "python -m bench.bench --rounds 15 --dtype float16 --impl pytorch-flash pytorch-cudnn v3 --case 4096 x64 4096 x128 2048 x128 causal --output /home/dev/ak/res/rtx5060-laptop-fp16.json",
+  "command": "python -m bench.bench --rounds 15 --dtype float16 --impl pytorch-flash pytorch-cudnn v3 --case 4096 x64 4096 x128 2048 x128 causal --output results/rtx5060-laptop-fp16.json",
   "time": "2026-12-28 04:38:15 -0800"
  },
  "results": [

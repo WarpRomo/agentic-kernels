@@ -55,7 +55,7 @@ it. The exact value cancels out at the end, so a guess is fine as long as nothin
 numbers do get too big, it corrects the guess, which is rare.
 
 That saves work. It also frees registers, each thread's private memory, so more threads fit on the
-chip at once. I haven't seen this in the kernels I read, but I haven't searched thoroughly.
+chip at once. None of the kernels listed below do this, but that wasn't a thorough search.
 
 ## Try it
 
@@ -90,7 +90,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 - **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on Intel.
 - Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on Intel). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
-- Random inputs, one layer at a time. I haven't timed a whole model.
+- Random inputs, one layer at a time. No whole model was timed.
 
 ## Files
 
@@ -115,4 +115,4 @@ reference and the tests stay the same, and `attention/intel.py` shows how small 
 [write-up for the RTX 5090](https://gau-nernst.github.io/fa-5090), which showed how much bank
 conflicts and prefetching matter. The code here was written from scratch.
 
-Apache-2.0.
+[Apache-2.0](../LICENSE).

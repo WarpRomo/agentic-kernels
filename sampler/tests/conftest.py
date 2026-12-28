@@ -1,17 +1,17 @@
 import pytest
 import torch
 
-from agent_kernels.implementations import IMPLEMENTATIONS
+from topk_topp.implementations import get
 
 
 def pytest_addoption(parser):
-    parser.addoption("--impl", default="v0,vllm", help="comma-separated names")
+    parser.addoption("--impl", nargs="+", default=["v0", "v1", "v2", "vllm"])
 
 
 def pytest_generate_tests(metafunc):
     if "impl" in metafunc.fixturenames:
-        names = metafunc.config.getoption("--impl").split(",")
-        metafunc.parametrize("impl", [IMPLEMENTATIONS[n] for n in names], ids=names)
+        names = metafunc.config.getoption("--impl")
+        metafunc.parametrize("impl", [get(n) for n in names], ids=names)
 
 
 @pytest.fixture(autouse=True)

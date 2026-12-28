@@ -7,7 +7,7 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "commit": "f4744759c6b1adf888aeedb3ebe088e49982962e",
   "uncommitted_changes": false,
-  "command": "python -m bench.bench_intel --rounds 12 --impl pytorch-onednn v2 v3 v3:again --output /home/dev/ak/res7/i.json",
+  "command": "python -m bench.bench_intel --rounds 12 --impl pytorch-onednn v2 v3 v3:again --output results/intel-laptop-gpu-v3.json",
   "time": "2026-12-28 06:38:10 -0800"
  },
  "results": [

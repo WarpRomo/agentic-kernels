@@ -1,12 +1,25 @@
-"""Turn a run's log into a chart and a table: python loop/report.py gated-deltanet/runs/first"""
+"""Turn a run's log into a chart and a table.
+
+    python loop/report.py gated-deltanet/runs/first --tidy
+
+--tidy also deletes the agents' work folders, once a run is over. It keeps every attempt and
+lesson: the rest is copies of files that are already elsewhere in the project.
+"""
 
 import argparse
+import shutil
 from pathlib import Path
 
 from attempt import read_log
 
 WIDTH, HEIGHT, LEFT, RIGHT, TOP, BOTTOM = 760, 360, 60, 110, 60, 78
 BLUE, GRAY, INK, SOFT = "#257de0", "#9a9a9a", "#191919", "#666666"
+
+LEFT_OUT = """
+`attempts.jsonl` has every result per test, and `attempts/` has the code. The agents' work folders
+also held their instructions ([the template](../../../loop/prompt.md)) and copies of project files.
+Those are left out here.
+"""
 
 
 def text(x, y, words, size=12, color=SOFT, anchor="middle", weight=400):
@@ -104,10 +117,26 @@ def table(log):
     return "\n".join(lines) + "\n"
 
 
+def tidy(run):
+    """Leave only lesson.md in each agent's folder."""
+    for folder in run.glob("round*-agent*"):
+        for path in folder.iterdir():
+            if path.is_dir():
+                shutil.rmtree(path)
+            elif path.name != "lesson.md":
+                path.unlink()
+    for name in ("notes.md", "gpu.lock"):
+        (run / name).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    run = parser.parse_args().run
+    parser.add_argument("--tidy", action="store_true")
+    args = parser.parse_args()
+    run = args.run
+    if args.tidy:
+        tidy(run)
     log = read_log(run / "attempts.jsonl")
     (run / "attempts.svg").write_text(chart(log), encoding="utf-8")
     passed = [a for a in log if a["speed"]]
@@ -116,7 +145,11 @@ def main():
     page += f"![Speed of every attempt](attempts.svg)\n\n{table(log)}\n"
     if (run / "interruptions.md").exists():
         page += (run / "interruptions.md").read_text(encoding="utf-8") + "\n"
-    page += "The agents' own lessons are at the end of [notes.md](notes.md).\n"
+    page += "## What each agent learned\n\n"
+    for lesson in sorted(run.glob("round*/lesson.md")):
+        round_, agent = lesson.parent.name.removeprefix("round").split("-agent")
+        page += f"- [Round {round_}, agent {agent}]({lesson.parent.name}/lesson.md)\n"
+    page += LEFT_OUT
     (run / "README.md").write_text(page, encoding="utf-8")
     print(f"{run}: {len(log)} attempts, best {max([a['speed'] for a in passed], default=1):.3f}x")
 

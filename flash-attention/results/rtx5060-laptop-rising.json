@@ -10,7 +10,7 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "commit": "0740cba1c00f9db42407880132eaf6e7ddba5028",
   "uncommitted_changes": false,
-  "command": "python -m bench.bench --rounds 15 --rising --impl pytorch-flash pytorch-cudnn v3 --case 4096 x64 4096 x128 --output /home/dev/ak/res/rtx5060-laptop-rising.json",
+  "command": "python -m bench.bench --rounds 15 --rising --impl pytorch-flash pytorch-cudnn v3 --case 4096 x64 4096 x128 --output results/rtx5060-laptop-rising.json",
   "time": "2026-12-28 04:38:12 -0800"
  },
  "results": [

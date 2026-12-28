@@ -33,4 +33,15 @@
 
 The laptop was shut down during round 2, on Dec 28, 2026 at about 6:02. Agent 2 had finished its 4 tries and only had its lessons left to write. Agent 3 had finished 2 of 4, and did the other 2 after the restart. No attempt was lost or repeated, and none is counted as failed because of it.
 
-The agents' own lessons are at the end of [notes.md](notes.md).
+## What each agent learned
+
+- [Round 1, agent 1](round1-agent1/lesson.md)
+- [Round 1, agent 2](round1-agent2/lesson.md)
+- [Round 1, agent 3](round1-agent3/lesson.md)
+- [Round 2, agent 1](round2-agent1/lesson.md)
+- [Round 2, agent 2](round2-agent2/lesson.md)
+- [Round 2, agent 3](round2-agent3/lesson.md)
+
+`attempts.jsonl` has every result per test, and `attempts/` has the code. The agents' work folders
+also held their instructions ([the template](../../../loop/prompt.md)) and copies of project files.
+Those are left out here.

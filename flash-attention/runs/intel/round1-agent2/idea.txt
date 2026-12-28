@@ -1,1 +1,0 @@
-Read K and V 256 bytes per message; transpose K in blocks

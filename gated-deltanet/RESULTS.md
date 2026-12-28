@@ -31,7 +31,7 @@ timed under two names once differed by up to 3.0%. For v5 it was at most 1.9%.
 - **Heat:** the GPU was at 81 to 91 °C and had lowered its clocks. The kernels take turns in random order, so this
   affects them all alike.
 - **v5 has two versions of its math** and picks one by how busy the GPU is. Each passes the full test suite on its own.
-- **Accuracy:** all three are about 0.34 to 0.36% off the exact answer. With the same key repeated 256
+- **Accuracy:** all of them are 0.32 to 0.36% off the exact answer. With the same key repeated 256
   times, the other two were about 0.8% off, and v4 and v5 stayed under the test's 0.6% limit.
 - **Memory that fades fast** (`results/rtx5060-laptop-short-memory.json`): FlashQLA can split a text into parts
   when the memory fades fast. That didn't change the picture: v4 was 1 to 7% faster in three tests. v5 wasn't tried there.

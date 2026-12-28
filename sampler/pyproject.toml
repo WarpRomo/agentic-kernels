@@ -10,4 +10,4 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.setuptools]
-packages = ["agent_kernels"]
+packages = ["topk_topp"]

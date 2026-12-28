@@ -1,1 +1,0 @@
-Read K and V in 256-byte blocks instead of 32-byte ones

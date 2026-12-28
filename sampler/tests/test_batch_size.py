@@ -6,8 +6,8 @@ only the kernels here. It is a feature worth keeping as they get faster."""
 import pytest
 import torch
 
-from agent_kernels.implementations import IMPLEMENTATIONS
-from agent_kernels.inputs import make_logits, make_param
+from topk_topp.implementations import IMPLEMENTATIONS
+from topk_topp.inputs import make_logits, make_param
 
 
 @pytest.mark.parametrize("name", ["v0", "v1", "v2"])

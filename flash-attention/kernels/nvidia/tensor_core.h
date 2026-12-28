@@ -1,4 +1,5 @@
-// Small wrappers around the instructions C++ can't express.
+// Small wrappers around the instructions C++ can't express. The same file is in both attention
+// projects, so that each folder works on its own.
 //
 // How one warp (32 threads) holds a matrix, for the 16x8x16 multiply (C += A * B).
 // With g = thread / 4 and j = thread % 4, a thread holds:

@@ -1,6 +1,6 @@
 # Working on this kernel
 
-- A new idea is a new file, `kernels/topk_topp/v<N>_<idea>.cu` (or `.hip`), with the same `topk_topp`
+- A new idea is a new file, `kernels/nvidia/v<N>_<idea>.cu` (or `.hip`), with the same `topk_topp`
   entry point. List it in `IMPLEMENTATIONS`. Leave old versions alone.
 - Run `python -m pytest --impl v<N>` before timing anything.
 - Try settings without editing: `python -m bench.bench --impl v2 v2:CACHE=12,LOADS=8`.

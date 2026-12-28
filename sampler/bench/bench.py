@@ -17,10 +17,10 @@ from pathlib import Path
 
 import torch
 
-from agent_kernels.build import ROOT, device_arch
-from agent_kernels.implementations import get
-from agent_kernels.inputs import make_logits, make_param
-from agent_kernels.reference import check
+from topk_topp.build import ROOT, device_arch
+from topk_topp.implementations import get
+from topk_topp.inputs import make_logits, make_param
+from topk_topp.reference import check
 
 SCENARIOS = {  # name: (logits, k, p)
     "peaked top-p .95": ("peaked", None, 0.95),

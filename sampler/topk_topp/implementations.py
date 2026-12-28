@@ -12,12 +12,12 @@ import types
 
 import torch
 
-from agent_kernels.build import ROOT, build, device_arch
+from topk_topp.build import ROOT, build, device_arch
 
 
 @functools.cache
 def _library(name: str, defines=()):
-    source = next((ROOT / "kernels" / "topk_topp").glob(f"{name}.*"))
+    source = next((ROOT / "kernels" / "nvidia").glob(f"{name}.*"))
     function = ctypes.CDLL(str(build(source, device_arch(), defines))).topk_topp
     pointer = ctypes.c_void_p
     function.argtypes = [pointer] * 3 + [ctypes.c_int] * 2 + [ctypes.c_int64, pointer]
@@ -26,7 +26,7 @@ def _library(name: str, defines=()):
 
 
 def native(name: str, defines=()):
-    """A kernel from kernels/topk_topp/."""
+    """A kernel from kernels/nvidia/."""
 
     def run(logits, k, p):
         assert logits.dtype == torch.float32 and logits.stride(1) == 1
@@ -127,5 +127,5 @@ def get(name):
     base, _, options = name.partition(":")
     if "=" not in options:
         return IMPLEMENTATIONS[base]
-    source = next((ROOT / "kernels" / "topk_topp").glob(f"{base}_*"))
+    source = next((ROOT / "kernels" / "nvidia").glob(f"{base}_*"))
     return native(source.stem, tuple(f"TUNE_{x}" for x in options.split(",")))

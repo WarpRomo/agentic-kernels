@@ -31,4 +31,15 @@
 | 23 | 2 | 3 | Three big products in scaled FP16 with 16-bit sums, twice the mma speed | [0.981x](attempts/round2-agent3-3.cu) |
 | 24 | 2 | 3 | FP16 with 16-bit sums when few blocks per SM, else BF16 | **[1.041x](attempts/round2-agent3-4.cu), new best** |
 
-The agents' own lessons are at the end of [notes.md](notes.md).
+## What each agent learned
+
+- [Round 1, agent 1](round1-agent1/lesson.md)
+- [Round 1, agent 2](round1-agent2/lesson.md)
+- [Round 1, agent 3](round1-agent3/lesson.md)
+- [Round 2, agent 1](round2-agent1/lesson.md)
+- [Round 2, agent 2](round2-agent2/lesson.md)
+- [Round 2, agent 3](round2-agent3/lesson.md)
+
+`attempts.jsonl` has every result per test, and `attempts/` has the code. The agents' work folders
+also held their instructions ([the template](../../../loop/prompt.md)) and copies of project files.
+Those are left out here.

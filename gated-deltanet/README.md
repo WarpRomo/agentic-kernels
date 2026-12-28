@@ -2,7 +2,7 @@
 
 Normal attention keeps every past token in memory. Gated DeltaNet, used in Qwen3-Next, keeps one fixed-size
 memory instead. This is a CUDA kernel for it, built by AI agents. On a laptop RTX 5060 it's 1.5 to 2.5x faster than
-flash-linear-attention's own kernels, and up to 1.24x faster than FlashQLA, the fastest public one I found.
+flash-linear-attention's own kernels, and up to 1.24x faster than FlashQLA, the fastest public one found.
 
 ![Speed compared with the public kernels](results/chart.svg)
 
@@ -102,7 +102,7 @@ Every number is in [RESULTS.md](RESULTS.md).
   training and mixed lengths.
 - Head size 128 only, with BF16 inputs.
 - Tuned and measured on one laptop. FlashQLA is also built for much bigger GPUs, where this could look different.
-- Random inputs, one layer at a time. I haven't timed a whole model.
+- Random inputs, one layer at a time. No whole model was timed.
 
 ## Files
 
@@ -120,6 +120,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 [Gated Delta Networks](https://arxiv.org/abs/2412.06464),
 [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) and
-[FlashQLA](https://github.com/QwenLM/FlashQLA). The kernel here was written from scratch.
+[FlashQLA](https://github.com/QwenLM/FlashQLA). The code here was written from scratch. Both public kernels are
+MIT-licensed, and are only installed for the race, not copied.
 
-Apache-2.0.
+[Apache-2.0](../LICENSE).

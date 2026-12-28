@@ -7,7 +7,7 @@
   "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "commit": "5fa29cd33b0eb563569f7cc14f0a0b6850baed59",
   "uncommitted_changes": false,
-  "command": "python -m bench.bench_intel --rounds 6 --impl naive pytorch-onednn v1 v2 --case 2048 x64 2048 x128 2048 x128 causal --output /home/dev/ak/res4/intel-laptop-gpu-versions.json",
+  "command": "python -m bench.bench_intel --rounds 6 --impl naive pytorch-onednn v1 v2 --case 2048 x64 2048 x128 2048 x128 causal --output results/intel-laptop-gpu-versions.json",
   "time": "2026-12-28 05:03:05 -0800"
  },
  "results": [

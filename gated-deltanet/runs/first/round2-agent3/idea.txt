@@ -1,1 +1,0 @@
-FP16 with 16-bit sums when few blocks per SM, else BF16
