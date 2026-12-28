@@ -110,3 +110,11 @@ def test_nan_is_not_hidden(run, which):
 def test_same_answer_twice(run):
     q, k, v = make(2, 4, 700, 700, 128)
     assert torch.equal(run(q, k, v, True), run(q, k, v, True))
+
+
+def test_big_output(run):
+    """32 MB out. On an Intel GPU under WSL2, copying that in one go crashes the driver."""
+    q, k, v = make(1, 64, 4096, 64, 64)
+    out = run(q, k, v, False)
+    typical, _ = errors(out[:, -1:], reference(q[:, -1:], k[:, -1:], v[:, -1:]))
+    assert typical < 0.005

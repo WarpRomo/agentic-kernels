@@ -14,6 +14,7 @@ from attention.build import ROOT
 
 KERNELS = ROOT / "kernels" / "intel"
 FLAGS = cl.mem_flags
+PIECE = 8 << 20  # bytes. Under WSL2, one copy of 32 MB or more crashes the driver
 
 
 def find_device():
@@ -71,6 +72,8 @@ class Kernel:
         buffers = self.upload(q, k, v)
         out, (first, last) = self.launch(buffers, q.shape, k.shape[2], causal)
         result = np.empty(q.shape, dtype=np.float16)
-        cl.enqueue_copy(self.queue, result, out).wait()
+        flat, step = result.reshape(-1), PIECE // 2
+        for i in range(0, flat.size, step):
+            cl.enqueue_copy(self.queue, flat[i : i + step], out, src_offset=i * 2).wait()
         self.seconds = (last.profile.end - first.profile.start) * 1e-9
         return torch.from_numpy(result)
