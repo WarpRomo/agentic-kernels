@@ -3,7 +3,8 @@
 Before every timed call, and outside the timer: restore the input (the kernels overwrite
 it), then write 1 GiB so that no cache still holds it. That is vLLM's own method. The
 kernels take turns within each repeat, so slow drift (heat, other programs) hits all of
-them alike. Each output is checked against the 64-bit reference before it is timed.
+them alike. Before timing, each kernel's output is checked against the 64-bit reference
+(the first 256 rows, to fit in a laptop's memory).
 """
 
 import argparse
@@ -16,8 +17,8 @@ from pathlib import Path
 
 import torch
 
-from agent_kernels.implementations import IMPLEMENTATIONS
 from agent_kernels.build import ROOT, device_arch
+from agent_kernels.implementations import IMPLEMENTATIONS
 from agent_kernels.inputs import make_logits, make_param
 from agent_kernels.reference import check
 
@@ -109,9 +110,9 @@ def main():
                 source = make_logits(kind, rows, vocab)
                 ks = make_param(k, rows, torch.int32)
                 ps = make_param(p, rows, torch.float32)
-                part = slice(0, 256)  # enough rows to check, within a laptop's memory
+                part = slice(0, 256)
                 kept = 0
-                for name, function in functions.items():
+                for function in functions.values():
                     output = function(source.clone(), ks, ps)[part]
                     checked = [None if t is None else t[part] for t in (ks, ps)]
                     check(source[part], output, *checked)
@@ -120,7 +121,7 @@ def main():
                 torch.cuda.empty_cache()
                 times = time_case(functions, source, ks, ps, args.repeats, args.warmups)
                 line = f"{scenario:28}{vocab:>8}{rows:>6}"
-                for name, values in times.items():
+                for values in times.values():
                     low, mid, high = (quantile(values, q) for q in (0.25, 0.5, 0.75))
                     line += f"{f'{mid:.0f} ({low:.0f}-{high:.0f})':>22}"
                 print(line, flush=True)
