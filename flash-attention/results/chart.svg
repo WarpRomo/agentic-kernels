@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 354" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="760" height="354" fill="#ffffff"/>
+<text x="16" y="28" font-size="17" font-weight="600" fill="#191919">Speed compared with PyTorch. Each dot is one test.</text>
+<line x1="250.0" x2="250.0" y1="48" y2="308" stroke="#e7e7e7" stroke-width="1"/><text x="250.0" y="326" font-size="12" fill="#666666" text-anchor="middle">0x</text>
+<line x1="370.0" x2="370.0" y1="48" y2="308" stroke="#e7e7e7" stroke-width="1"/><text x="370.0" y="326" font-size="12" fill="#666666" text-anchor="middle">0.5x</text>
+<line x1="490.0" x2="490.0" y1="48" y2="308" stroke="#666666" stroke-width="1.5"/><text x="490.0" y="326" font-size="12" fill="#666666" text-anchor="middle">1x</text>
+<line x1="610.0" x2="610.0" y1="48" y2="308" stroke="#e7e7e7" stroke-width="1"/><text x="610.0" y="326" font-size="12" fill="#666666" text-anchor="middle">1.5x</text>
+<line x1="730.0" x2="730.0" y1="48" y2="308" stroke="#e7e7e7" stroke-width="1"/><text x="730.0" y="326" font-size="12" fill="#666666" text-anchor="middle">2x</text>
+<text x="482.0" y="345" font-size="12" fill="#666666" text-anchor="end">← ours slower</text>
+<text x="498.0" y="345" font-size="12" fill="#666666" text-anchor="start">ours faster →</text>
+<text x="16" y="94.0" font-size="14" fill="#191919">NVIDIA RTX 5060</text><text x="16" y="111.0" font-size="12" fill="#666666">vs PyTorch's Flash kernel</text>
+<circle cx="480.4" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.96x</title></circle>
+<circle cx="484.4" cy="86.1" r="5" fill="#257de0" stroke="#ffffff"><title>0.98x</title></circle>
+<circle cx="487.5" cy="105.9" r="5" fill="#257de0" stroke="#ffffff"><title>0.99x</title></circle>
+<circle cx="488.5" cy="76.2" r="5" fill="#257de0" stroke="#ffffff"><title>0.99x</title></circle>
+<circle cx="488.8" cy="115.8" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="488.9" cy="66.3" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="490.6" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="491.1" cy="125.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="491.3" cy="125.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.01x</title></circle>
+<circle cx="492.2" cy="125.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.01x</title></circle>
+<circle cx="493.9" cy="86.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.02x</title></circle>
+<circle cx="498.0" cy="105.9" r="5" fill="#257de0" stroke="#ffffff"><title>1.03x</title></circle>
+<circle cx="498.1" cy="76.2" r="5" fill="#257de0" stroke="#ffffff"><title>1.03x</title></circle>
+<circle cx="499.1" cy="115.8" r="5" fill="#257de0" stroke="#ffffff"><title>1.04x</title></circle>
+<circle cx="500.8" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.05x</title></circle>
+<circle cx="501.2" cy="66.3" r="5" fill="#257de0" stroke="#ffffff"><title>1.05x</title></circle>
+<circle cx="501.2" cy="125.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.05x</title></circle>
+<circle cx="504.8" cy="86.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.06x</title></circle>
+<circle cx="512.4" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.09x</title></circle>
+<circle cx="531.4" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.17x</title></circle>
+<text x="16" y="178.0" font-size="14" fill="#191919">NVIDIA RTX 5060</text><text x="16" y="195.0" font-size="12" fill="#666666">vs PyTorch's cuDNN kernel</text>
+<circle cx="482.2" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.97x</title></circle>
+<circle cx="483.1" cy="170.1" r="5" fill="#257de0" stroke="#ffffff"><title>0.97x</title></circle>
+<circle cx="483.6" cy="189.9" r="5" fill="#257de0" stroke="#ffffff"><title>0.97x</title></circle>
+<circle cx="486.5" cy="160.2" r="5" fill="#257de0" stroke="#ffffff"><title>0.99x</title></circle>
+<circle cx="487.4" cy="199.8" r="5" fill="#257de0" stroke="#ffffff"><title>0.99x</title></circle>
+<circle cx="488.9" cy="150.3" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="490.6" cy="209.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="490.6" cy="209.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.00x</title></circle>
+<circle cx="492.1" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.01x</title></circle>
+<circle cx="492.8" cy="170.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.01x</title></circle>
+<circle cx="494.9" cy="189.9" r="5" fill="#257de0" stroke="#ffffff"><title>1.02x</title></circle>
+<circle cx="495.4" cy="209.7" r="5" fill="#257de0" stroke="#ffffff"><title>1.02x</title></circle>
+<circle cx="496.9" cy="160.2" r="5" fill="#257de0" stroke="#ffffff"><title>1.03x</title></circle>
+<circle cx="498.7" cy="199.8" r="5" fill="#257de0" stroke="#ffffff"><title>1.04x</title></circle>
+<circle cx="506.1" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.07x</title></circle>
+<circle cx="507.0" cy="170.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.07x</title></circle>
+<circle cx="510.4" cy="189.9" r="5" fill="#257de0" stroke="#ffffff"><title>1.08x</title></circle>
+<circle cx="524.3" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.14x</title></circle>
+<circle cx="538.7" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.20x</title></circle>
+<circle cx="567.9" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.32x</title></circle>
+<text x="16" y="262.0" font-size="14" fill="#191919">Intel laptop GPU</text><text x="16" y="279.0" font-size="12" fill="#666666">vs PyTorch</text>
+<circle cx="424.2" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.73x</title></circle>
+<circle cx="436.3" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.78x</title></circle>
+<circle cx="470.1" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.92x</title></circle>
+<circle cx="477.9" cy="254.1" r="5" fill="#257de0" stroke="#ffffff"><title>0.95x</title></circle>
+<circle cx="485.4" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.98x</title></circle>
+<circle cx="509.2" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.08x</title></circle>
+<circle cx="519.5" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.12x</title></circle>
+<circle cx="548.6" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.24x</title></circle>
+<circle cx="550.1" cy="254.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.25x</title></circle>
+<circle cx="587.2" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.40x</title></circle>
+<circle cx="611.2" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.51x</title></circle>
+<circle cx="629.4" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.58x</title></circle>
+<circle cx="663.7" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.72x</title></circle>
+<circle cx="674.9" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.77x</title></circle>
+<circle cx="675.9" cy="254.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.77x</title></circle>
+<circle cx="690.8" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.84x</title></circle>
+</svg>
