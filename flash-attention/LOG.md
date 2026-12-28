@@ -1,5 +1,7 @@
 # What was tried
 
+## NVIDIA
+
 Milliseconds at 4,096 tokens on the RTX 5060 Laptop, no mask, from `results/rtx5060-laptop-versions.json`
 (15 rounds). "D" is the head size.
 
@@ -52,7 +54,26 @@ Six broken copies of v3 were tested.
 - One still passes: it raises the overflow limit to 1e30. That's harmless, because a real overflow
   still triggers the correction.
 
+## Intel
+
+Milliseconds at 2,048 tokens, from `results/intel-laptop-gpu-versions.json` (6 rounds).
+
+| | Idea | D 64 | D 128 | D 128, causal |
+|---|---|---:|---:|---:|
+| v1 | No matrix units: build the multiply from vector instructions | 56.75 | 74.60 | 35.00 |
+| v2 | Keep Q in registers as FP16 | 56.90 | 74.23 | 34.78 |
+| PyTorch | | 100.58 | 70.52 | 39.40 |
+
+- **v1 passed all 53 tests that existed then on its first run.** They were written for the NVIDIA kernels.
+- **The number of rows per thread matters most.** At D 64, 7 rows beat 8 by about 20%. At D 128, 6 rows took more
+  than twice as long as 5, probably because the values no longer fit in registers.
+- **v2's idea did nothing.** It looked like a win at first, but only because it was tuned at 5 rows
+  and v1 wasn't. With the same row counts they tie.
+- **A crash at 4,096 tokens** looked like PyTorch's fault. It was ours: under WSL2, one copy of 32 MB or
+  more between CPU and GPU crashes Intel's driver. Copying in 8 MB pieces works.
+
 ## Next
-- A different chip. Guessing the maximum should help more where the matrix units are faster compared with
+- A chip with stronger matrix units. Guessing the maximum should help more where the matrix units are faster compared with
   the rest of the chip. That's a prediction, not a result.
-- Keep Q in shared memory at D 128, to free registers for wider blocks.
+- NVIDIA: keep Q in shared memory at D 128, to free registers for wider blocks.
+- Intel: short sequences at D 128, where PyTorch is still up to 38% faster.

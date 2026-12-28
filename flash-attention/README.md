@@ -1,10 +1,16 @@
 # Flash Attention, written by an AI agent
 
-A Flash Attention kernel in CUDA, written and tuned by Claude Code, raced against the two fast
-versions built into PyTorch.
+Flash Attention, written and tuned by Claude Code for two very different chips in one laptop, and
+raced against the fast versions built into PyTorch.
 
-**Result on an RTX 5060 Laptop GPU:** it keeps up with both. Counting only gaps above 2%,
-across 20 cases:
+| Chip | Written in | Result |
+|---|---|---|
+| NVIDIA RTX 5060 Laptop | CUDA | Keeps up with PyTorch's two best kernels |
+| Intel graphics built into the CPU | OpenCL | Faster than PyTorch in 11 of 16 cases, up to 1.84x |
+
+Both use the same reference, the same tests and the same main idea.
+
+**On the NVIDIA GPU,** counting only gaps above 2%, across 20 cases:
 
 | Compared with | Ours is faster | About the same | Ours is slower |
 |---|---:|---:|---:|
@@ -31,7 +37,7 @@ threads fit on the chip at once.
 
 I haven't seen this in the kernels I read, but I haven't searched for it thoroughly either.
 
-## Results
+## Results on NVIDIA
 
 Milliseconds, lower is better. Median of 30 rounds, BF16, batch 1, 4,096 channels in total
 (64 heads of 64, or 32 heads of 128), random inputs. The last two columns say how much longer PyTorch took, so a
@@ -73,10 +79,50 @@ Machine: RTX 5060 Laptop (8 GB), plugged in, also driving the display. WSL2, dri
 PyTorch 2.16.0+cu132, CUDA 13.2. Every timing, the versions and the exact commands are in
 `results/`.
 
+## Results on Intel
+
+Milliseconds, lower is better. Median of 12 rounds, FP16, same shapes and inputs as above.
+
+| Tokens | Head size | Causal | Ours | PyTorch | |
+|---:|---:|---|---:|---:|---|
+| 512 | 64 | no | 5.1 | 7.2 | 1.40x faster |
+| 1,024 | 64 | no | 16.3 | 25.8 | 1.58x faster |
+| 2,048 | 64 | no | 56.9 | 100.9 | 1.77x faster |
+| 4,096 | 64 | no | 224.8 | 398.0 | 1.77x faster |
+| 512 | 64 | yes | 3.4 | 4.2 | 1.24x faster |
+| 1,024 | 64 | yes | 9.8 | 14.7 | 1.51x faster |
+| 2,048 | 64 | yes | 30.8 | 53.1 | 1.72x faster |
+| 4,096 | 64 | yes | 110.9 | 203.7 | 1.84x faster |
+| 512 | 128 | no | 7.0 | 5.5 | 29% slower |
+| 1,024 | 128 | no | 20.3 | 19.9 | 2% slower |
+| 2,048 | 128 | no | 74.1 | 70.4 | 5% slower |
+| 4,096 | 128 | no | 275.7 | 297.8 | 1.08x faster |
+| 512 | 128 | yes | 4.5 | 3.3 | 38% slower |
+| 1,024 | 128 | yes | 12.7 | 11.7 | 9% slower |
+| 2,048 | 128 | yes | 35.0 | 39.3 | 1.12x faster |
+| 4,096 | 128 | yes | 121.0 | 151.3 | 1.25x faster |
+
+- **The rival** is what PyTorch uses for attention on Intel GPUs, built on Intel's oneDNN library. This
+  laptop's chip isn't on PyTorch's list of tested hardware, so it may not be tuned for it.
+- **Our times** include reordering K, which the kernel needs. Copies to and from the CPU aren't counted
+  for either side.
+- **Accuracy:** ours is closer to the 64-bit answer than PyTorch's.
+
+Machine: Intel graphics in a Core Ultra 7 255HX (device 0x7d67, 64 execution units). WSL2, Intel compute runtime
+26.44.40734.8, PyTorch 2.16.0+xpu.
+
+### What moved over, and what didn't
+
+| Carried over unchanged | Had to be redone |
+|---|---|
+| The exact reference and every test | The matrix multiply: this chip has no matrix units |
+| Guessing the maximum | Memory handling: no shared tiles, and K is reordered first |
+| The way of working: test, measure, change one thing | Block sizes: 5 or 7 rows instead of 64 or 128 |
+
 ## What it can't do
 
-- Head sizes 64 and 128 only, in BF16 or FP16. No dropout, padding mask or gradients.
-- Tuned and measured on one GPU. A bigger one will want other block sizes.
+- Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on Intel). No dropout, padding mask or gradients.
+- Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
 - Random inputs, one layer at a time. I haven't timed a whole model.
 
 ## Try it
@@ -90,18 +136,23 @@ python -m pytest
 python -m bench.bench
 ```
 
+For an Intel GPU, install PyTorch from `https://download.pytorch.org/whl/xpu` along with `pyopencl`, plus
+Intel's [GPU runtime](https://github.com/intel/compute-runtime/releases). Then run
+`python -m pytest` and `python -m bench.bench_intel`.
+
 ## Files
 
 | | |
 |---|---|
-| `kernels/nvidia/v3_less_waiting.cu` | The best kernel |
+| `kernels/nvidia/v3_less_waiting.cu` | The best NVIDIA kernel |
+| `kernels/intel/v2_short_q.cl` | The best Intel kernel |
 | `kernels/nvidia/v1_textbook.cu` | The usual method. Read this first |
 | `LOG.md` | Every attempt, including what failed |
 | `attention/reference.py` | The exact answer in 64-bit floats |
 | `tests/`, `bench/` | Correctness and timing |
 
 **Adding a chip:** put its kernels in `kernels/<chip>/`, with the same inputs and outputs. The
-reference and the tests stay the same.
+reference and the tests stay the same, and `attention/intel.py` shows how small the glue is.
 
 ## Learned from
 
