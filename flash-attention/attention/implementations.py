@@ -89,10 +89,14 @@ else:
 
 
 def get(name):
-    """Look up "v2". Two ways to vary it:
+    """Look up "v2", or load a kernel from a path. Two ways to vary a name:
     "v2:again" is the same kernel under another name, which shows the timing noise.
     "v2:N=32,WARPS=8" compiles it with -DTUNE_N=32 -DTUNE_WARPS=8."""
     base, _, options = name.partition(":")
+    if base.endswith(".cl"):
+        return intel.Kernel(Path(base))
+    if base.endswith(".cu"):
+        return compiled(Path(base).resolve())
     if "=" not in options:
         return IMPLEMENTATIONS[base]
     source = next(KERNELS.glob(f"{base}_*.cu"))

@@ -21,7 +21,7 @@ from pathlib import Path
 import torch
 
 from gdn.build import ROOT, device_arch
-from gdn.implementations import IMPLEMENTATIONS
+from gdn.implementations import get
 from gdn.inputs import make
 from gdn.reference import error, reference
 
@@ -91,7 +91,7 @@ def main():
     args = parser.parse_args()
 
     # "v1 v1:again" times one kernel twice, which shows how small a gap is real.
-    functions = {name: IMPLEMENTATIONS[name.split(":")[0]] for name in args.impl}
+    functions = {name: get(name) for name in args.impl}
     busy = torch.randn(4096, 4096, device="cuda")
     info = environment()
     print(json.dumps(info, indent=1))

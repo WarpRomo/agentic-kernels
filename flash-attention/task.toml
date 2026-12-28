@@ -1,0 +1,15 @@
+# What the agent loop needs to know. See loop/README.md.
+
+[intel]
+chip = "Intel graphics in a Core Ultra 7 255HX (0x7d67): 64 execution units, 8 threads each or 4 with 256 registers, no matrix units (no XMX). OpenCL, sub-groups of 16."
+goal = "Flash Attention for heads of 128 channels and up to 2,048 tokens. PyTorch (oneDNN) is up to 38% faster there, most of all on short inputs. Heads of 64 channels already win, so don't slow them down."
+start = "kernels/intel/v2_short_q.cl"
+read = ["attention/reference.py", "attention/intel.py", "kernels/nvidia/v3_less_waiting.cu"]
+notes = ["flash-attention/LOG.md"]
+angles = [
+    "registers: fit more rows of Q per thread, or keep the same rows with fewer registers and no spilling",
+    "loading and reordering: the pack step, block reads, and how K and V are laid out and fetched",
+    "the inner loops: fewer or cheaper instructions per score, and better use of all 64 execution units",
+]
+check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
+time = "{python} -W ignore -m bench.bench_intel --rounds 9 --impl {start} {kernel} --output {output} --case '512 x128' '1024 x128' '2048 x128' '512 x128 causal' '1024 x128 causal'"

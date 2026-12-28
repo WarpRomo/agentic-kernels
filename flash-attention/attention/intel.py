@@ -5,6 +5,7 @@ call, packing included and copies to and from the CPU excluded.
 """
 
 import math
+import re
 
 import numpy as np
 import pyopencl as cl
@@ -29,6 +30,9 @@ class Kernel:
     def __init__(self, source, rows=None):
         self.source = source.read_text()
         self.rows = rows  # rows of Q per sub-group, or None for the default
+        # A kernel can set its own default with a line like "// ROWS 64:7 128:5".
+        line = re.search(r"// ROWS 64:(\d+) 128:(\d+)", self.source)
+        self.default = {64: int(line[1]), 128: int(line[2])} if line else {64: 7, 128: 5}
         self.device = find_device()
         self.context = cl.Context([self.device])
         profiling = cl.command_queue_properties.PROFILING_ENABLE
@@ -38,7 +42,7 @@ class Kernel:
 
     def program(self, d, causal):
         if (d, causal) not in self.programs:
-            rows = self.rows or (7 if d == 64 else 5)  # measured, see LOG.md
+            rows = self.rows or self.default[d]  # measured, see LOG.md
             options = f"-DD={d} -DM={rows} -DCAUSAL={int(causal)} -cl-std=CL3.0"
             options += " -cl-mad-enable -cl-intel-256-GRF-per-thread"
             built = cl.Program(self.context, self.source).build(options)

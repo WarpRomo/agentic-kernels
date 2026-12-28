@@ -13,13 +13,23 @@ KERNELS = ROOT / "kernels" / "nvidia"
 CHUNK = 32  # as in the kernels
 
 
+def default_workspace(batch, tokens, heads):
+    """Bytes for the results of step 1. A kernel that needs another amount can say so with
+    extern "C" size_t workspace_bytes(int batch, int tokens, int heads)."""
+    chunks = (tokens + CHUNK - 1) // CHUNK
+    return batch * heads * chunks * (4 * CHUNK * CHUNK + 4 * CHUNK)
+
+
 def compiled(source: Path, defines=()):
-    function = None
+    function = workspace = None
 
     def run(q, k, v, gate, beta, state=None):
-        nonlocal function
+        nonlocal function, workspace
         if function is None:
-            function = ctypes.CDLL(str(build(source, device_arch(), defines))).gated_deltanet
+            library = ctypes.CDLL(str(build(source, device_arch(), defines)))
+            function = library.gated_deltanet
+            workspace = getattr(library, "workspace_bytes", default_workspace)
+            workspace.argtypes, workspace.restype = [ctypes.c_int] * 3, ctypes.c_size_t
             function.argtypes = [ctypes.c_void_p] * 9 + [ctypes.c_int] * 3
             function.argtypes += [ctypes.c_float, ctypes.c_void_p]
         batch, tokens, heads, d = v.shape
@@ -30,8 +40,7 @@ def compiled(source: Path, defines=()):
         state = None if state is None else state.float().contiguous()
         out = torch.empty_like(v)
         final = torch.empty(batch, heads, d, d, device=v.device)
-        chunks = (tokens + CHUNK - 1) // CHUNK
-        size = batch * heads * chunks * (4 * CHUNK * CHUNK + 4 * CHUNK)  # bytes, enough for all
+        size = workspace(batch, tokens, heads)
         prepared = torch.empty(size, dtype=torch.uint8, device=v.device)
         pointers = (q, k, v, gate, beta, state, out, final, prepared)
         code = function(
@@ -67,3 +76,9 @@ def flashqla(q, k, v, gate, beta, state=None):
 IMPLEMENTATIONS = {"naive": reference, "fla": fla, "flashqla": flashqla}
 for path in sorted(KERNELS.glob("v*.cu")):
     IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
+
+
+def get(name):
+    """ "v4" or a path to a kernel. "v4:again" is v4 under a second name, to show the noise."""
+    base = name.partition(":")[0]
+    return compiled(Path(base).resolve()) if base.endswith(".cu") else IMPLEMENTATIONS[base]

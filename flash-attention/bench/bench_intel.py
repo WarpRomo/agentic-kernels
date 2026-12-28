@@ -27,7 +27,7 @@ BACKENDS = {"naive": SDPBackend.MATH, "pytorch-onednn": SDPBackend.OVERRIDEABLE}
 
 def ours(name, inputs, causal):
     base, _, option = name.partition(":")
-    source = next(intel.KERNELS.glob(f"{base}_*.cl"))
+    source = Path(base) if base.endswith(".cl") else next(intel.KERNELS.glob(f"{base}_*.cl"))
     kernel = intel.Kernel(source, int(option[2:]) if option.startswith("M=") else None)
     buffers = kernel.upload(*inputs)
 

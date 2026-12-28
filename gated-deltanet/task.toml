@@ -1,0 +1,15 @@
+# What the agent loop needs to know. See loop/README.md.
+
+[rtx5060]
+chip = "NVIDIA RTX 5060 Laptop: 26 SMs, 48 KB of shared memory per block, matrix units (mma.sync), 8 GB. CUDA."
+goal = "The forward pass of Gated DeltaNet, for heads of 128 channels. It's about level with the best public kernel, FlashQLA, and should beat it clearly."
+start = "kernels/nvidia/v4_wide_slices.cu"
+read = ["gdn/reference.py", "gdn/implementations.py", "gdn/inputs.py"]
+notes = ["gated-deltanet/LOG.md"]
+angles = [
+    "less memory traffic: read and write main GPU memory less, or in a better pattern",
+    "less waiting: fewer meeting points, more overlap between loading and math, better use of every SM",
+    "less math: do the same work with fewer operations, or move work to where it's cheaper",
+]
+check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
+time = "{python} -W ignore -m bench.bench --rounds 25 --impl {start} {kernel} --output {output} --case '1x 4096 tokens, 16 heads' '1x 4096 tokens, 32 heads' '1x 32768 tokens, 32 heads' '4x 4096 tokens, 32 heads' '16x 1024 tokens, 16 heads'"
