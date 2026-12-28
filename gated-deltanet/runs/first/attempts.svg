@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<rect width="760" height="360" fill="#ffffff"/>
+<text x="16.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Speed of every attempt, compared with the start</text>
+<line x1="60" x2="650" y1="257.5" y2="257.5" stroke="#e7e7e7"/>
+<text x="52.0" y="261.5" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.70x</text>
+<line x1="60" x2="650" y1="205.4" y2="205.4" stroke="#e7e7e7"/>
+<text x="52.0" y="209.4" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.80x</text>
+<line x1="60" x2="650" y1="153.4" y2="153.4" stroke="#e7e7e7"/>
+<text x="52.0" y="157.4" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.90x</text>
+<line x1="60" x2="650" y1="101.3" y2="101.3" stroke="#666666"/>
+<text x="52.0" y="105.3" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1.00x</text>
+<text x="52.0" y="300.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">failed</text>
+<text x="207.5" y="330.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Round 1</text>
+<text x="502.5" y="330.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Round 2</text>
+<line x1="355.0" x2="355.0" y1="60" y2="316" stroke="#c2c2c2" stroke-dasharray="3 3"/>
+<text x="355.0" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">Attempts, in order</text>
+<path d="M60 101.3 H72.3 V94.4 H96.9 H121.5 H146.0 H170.6 H195.2 H219.8 H244.4 H269.0 H293.5 H318.1 H342.7 H367.3 H391.9 V91.6 H416.5 V86.0 H441.0 H465.6 H490.2 H514.8 H539.4 H564.0 H588.5 H613.1 H637.7 V80.1 H650" fill="none" stroke="#257de0" stroke-width="2"/>
+<text x="658.0" y="78.1" font-size="12" fill="#191919" text-anchor="start" font-weight="600">best so far</text>
+<text x="658.0" y="94.1" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1.04x</text>
+<circle cx="72.3" cy="94.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Keep S, R and X in registers by working on their transposes: 1.013x</title></circle>
+<path d="M92.9 292 l8 8 m0 -8 l-8 8" stroke="#9a9a9a" stroke-width="2"><title>Keep the state in registers on its side; load K and Q once: failed</title></path>
+<circle cx="121.5" cy="103.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Rotate four shared memory pages so three blocks fit per SM: 0.996x</title></circle>
+<circle cx="146.0" cy="168.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Keep the state in registers on its side; load K and Q once: 0.872x</title></circle>
+<circle cx="170.6" cy="122.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Four rotating pages plus a register cap: three blocks per SM: 0.959x</title></circle>
+<path d="M191.2 292 l8 8 m0 -8 l-8 8" stroke="#9a9a9a" stroke-width="2"><title>One pass: link tokens inside the stream, state in registers, two 16x16 inverses: failed</title></path>
+<path d="M215.8 292 l8 8 m0 -8 l-8 8" stroke="#9a9a9a" stroke-width="2"><title>One pass: link tokens inside the stream, state in registers, two 16x16 inverses: failed</title></path>
+<circle cx="244.4" cy="216.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>One pass: link tokens inside the stream, state stays in registers: 0.779x</title></circle>
+<path d="M265.0 292 l8 8 m0 -8 l-8 8" stroke="#9a9a9a" stroke-width="2"><title>State in registers, one block per head, and Q read only once: failed</title></path>
+<path d="M289.5 292 l8 8 m0 -8 l-8 8" stroke="#9a9a9a" stroke-width="2"><title>Step 1 skips Q; step 2 builds the Q-K products itself: failed</title></path>
+<circle cx="318.1" cy="115.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>State in registers, one block per head, and Q read only once: 0.972x</title></circle>
+<circle cx="342.7" cy="126.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Step 1 skips Q; step 2 makes Mix between its own barriers: 0.951x</title></circle>
+<circle cx="367.3" cy="178.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Work in windows so step 2 finds K and Q in L2: 0.852x</title></circle>
+<circle cx="391.9" cy="91.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Step 1: invert by 16x16 halves, skip the empty triangle, cheaper exponentials: 1.019x</title></circle>
+<circle cx="416.5" cy="86.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Prefetch V through shared memory; write out in full 32-byte pieces: 1.030x</title></circle>
+<circle cx="441.0" cy="112.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Cut slices into parts so every launch fills all SMs evenly: 0.978x</title></circle>
+<circle cx="465.6" cy="119.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Prefetch the chunk after next into L2: 0.965x</title></circle>
+<circle cx="490.2" cy="205.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Alternate both steps on short windows that stay in L2 cache: 0.801x</title></circle>
+<circle cx="514.8" cy="89.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Also pack Fix and Mix and write them in full pieces: 1.023x</title></circle>
+<circle cx="539.4" cy="247.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>One pass: two warps prepare the next chunk while eight stream this one: 0.719x</title></circle>
+<circle cx="564.0" cy="122.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Request V and Q early so no chunk waits for memory: 0.959x</title></circle>
+<circle cx="588.5" cy="87.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Step 1 reads Q into registers, so more blocks overlap per SM: 1.026x</title></circle>
+<circle cx="613.1" cy="111.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Three big products in scaled FP16 with 16-bit sums, twice the mma speed: 0.981x</title></circle>
+<circle cx="637.7" cy="80.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>FP16 with 16-bit sums when few blocks per SM, else BF16: 1.041x</title></circle>
+</svg>

@@ -1,0 +1,1 @@
+Step 1 reads Q into registers, so more blocks overlap per SM

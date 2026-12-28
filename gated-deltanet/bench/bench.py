@@ -83,7 +83,7 @@ def environment():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--impl", nargs="+", default=["fla", "flashqla", "v4"])
+    parser.add_argument("--impl", nargs="+", default=["fla", "flashqla", "v5"])
     parser.add_argument("--case", nargs="+", default=list(CASES))
     parser.add_argument("--rounds", type=int, default=30)
     parser.add_argument("--keep", type=float, default=8, help="how slowly memory fades")

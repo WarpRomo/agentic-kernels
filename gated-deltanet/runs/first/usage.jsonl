@@ -1,0 +1,6 @@
+{"folder": "round1-agent3", "tokens": 104351, "tool_calls": 10, "seconds": 328}
+{"folder": "round1-agent1", "tokens": 100475, "tool_calls": 11, "seconds": 386}
+{"folder": "round1-agent2", "tokens": 110422, "tool_calls": 14, "seconds": 410}
+{"folder": "round2-agent1", "tokens": 90938, "tool_calls": 8, "seconds": 309}
+{"folder": "round2-agent2", "tokens": 99305, "tool_calls": 8, "seconds": 418}
+{"folder": "round2-agent3", "tokens": 140799, "tool_calls": 12, "seconds": 633}
