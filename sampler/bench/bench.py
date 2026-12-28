@@ -28,6 +28,10 @@ SCENARIOS = {  # name: (logits, k, p)
     "zipf top-p .9": ("zipf", None, 0.9),
     "zipf top-k 50": ("zipf", 50, None),
 }
+SLOW = {  # inputs that force v1 and v2 into their slow path
+    "all equal, top-k 20": ("zeros", 20, None),
+    "forced token, top-p .95": ("huge", None, 0.95),
+}
 
 
 def time_case(functions, source, k, p, repeats, warmups):
@@ -87,8 +91,8 @@ def environment():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--impl", nargs="+", default=["vllm", "v1"])
-    parser.add_argument("--rows", nargs="+", type=int, default=[8, 64, 256])
+    parser.add_argument("--impl", nargs="+", default=["vllm", "v2"])
+    parser.add_argument("--rows", nargs="+", type=int, default=[1, 8, 64, 256])
     parser.add_argument("--vocab", nargs="+", type=int, default=[154880])
     parser.add_argument("--scenario", nargs="+", default=list(SCENARIOS))
     parser.add_argument("--repeats", type=int, default=20)
@@ -104,7 +108,7 @@ def main():
     print(header + "".join(f"{name + ' us':>22}" for name in functions))
     results = []
     for scenario in args.scenario:
-        kind, k, p = SCENARIOS[scenario]
+        kind, k, p = {**SCENARIOS, **SLOW}[scenario]
         for vocab in args.vocab:
             for rows in args.rows:
                 source = make_logits(kind, rows, vocab)

@@ -10,7 +10,7 @@ from agent_kernels.implementations import IMPLEMENTATIONS
 from agent_kernels.inputs import make_logits, make_param
 
 
-@pytest.mark.parametrize("name", ["v0", "v1"])
+@pytest.mark.parametrize("name", ["v0", "v1", "v2"])
 def test_batch_size_does_not_change_a_row(name):
     run = IMPLEMENTATIONS[name]
     source = make_logits("zipf", 64, 154880, seed=6)

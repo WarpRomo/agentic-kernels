@@ -109,3 +109,45 @@ def test_random(impl):
         k = torch.randint(1, vocab + 50, (rows,), generator=gen).int().cuda()
         p = (torch.rand(rows, generator=gen) * 1.05).cuda()
         check(source, impl(source.clone(), k, p), k, p)
+
+
+@pytest.mark.parametrize("lift", [30.0, 60.0, 1e4, 1e9])
+def test_one_token_far_above_the_rest(impl, lift):
+    """v1 and v2 guess the largest logit from samples, and miss a token like this one."""
+    source = make_logits("normal", 6, GLM, seed=8)
+    source[:, 77] = lift
+    for k, p in ((None, 0.9), (50, 0.9), (50, None)):
+        ks, ps = make_param(k, 6, torch.int32), make_param(p, 6, torch.float32)
+        check(source, impl(source.clone(), ks, ps), ks, ps)
+
+
+@pytest.mark.parametrize("offset", [-5e4, -300.0, 300.0, 5e4])
+def test_logits_far_from_zero(impl, offset):
+    """32-bit floats are coarse out here."""
+    source = make_logits("normal", 6, GLM, seed=9) + offset
+    for k, p in ((None, 0.5), (3000, 0.9)):
+        ks, ps = make_param(k, 6, torch.int32), make_param(p, 6, torch.float32)
+        check(source, impl(source.clone(), ks, ps), ks, ps)
+
+
+@pytest.mark.parametrize("kind", ["normal", "zipf", "peaked", "bf16"])
+def test_extreme_p(impl, kind):
+    source = make_logits(kind, 8, GLM, seed=10)
+    p = make_param(
+        [0.0, 1e-6, 0.001, 0.3, 0.7, 0.97, 0.9999, 0.999999], 8, torch.float32
+    )
+    check(source, impl(source.clone(), None, p), None, p)
+    k = make_param([1, 7, 256, 257, 5000, 40000, GLM - 1, GLM], 8, torch.int32)
+    check(source, impl(source.clone(), k, p), k, p)
+
+
+def test_p_of_zero_keeps_the_best_token():
+    """Only for the kernels here: vLLM requires p above 0."""
+    from agent_kernels.implementations import IMPLEMENTATIONS
+
+    source = make_logits("normal", 4, GLM, seed=11)
+    p = make_param(0.0, 4, torch.float32)
+    for name in ("v0", "v1", "v2"):
+        kept = IMPLEMENTATIONS[name](source.clone(), None, p).isfinite()
+        assert torch.equal(kept.sum(1), torch.ones(4, dtype=torch.long, device="cuda"))
+        assert torch.equal(kept.float().argmax(1), source.argmax(1))

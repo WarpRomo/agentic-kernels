@@ -114,6 +114,7 @@ def pytorch_sort(logits, k, p):
 IMPLEMENTATIONS = {
     "v0": native("v0_radix"),
     "v1": native("v1_one_read"),
+    "v2": native("v2_skip_reads"),
     "vllm": vllm_triton,
     "pytorch": pytorch_sort,
 }
