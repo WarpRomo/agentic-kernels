@@ -1,57 +1,128 @@
 # Agentic kernels
 
-GPU kernels written and tuned by AI agents. A kernel is the small program that does the heavy math on a GPU. Here agents
-write one for a given chip, test it against an exact answer, race it against the best public version, and improve it.
-You can run the agents yourself.
+An agentic system that writes and tunes GPU and CPU kernels, and takes them from one chip to another. The coding agent you
+already have writes the kernels. Tests against an exact reference decide whether a kernel is right, and timing on the real
+chip decides whether it is kept. What each agent learned goes into a knowledge base for the next one.
 
-| Project | What it does | Result so far |
+It has been used on an NVIDIA and an Intel GPU, where the agents made
+[Gated DeltaNet](gated-deltanet/) up to 17% faster and [Flash Attention](flash-attention/) up to 2x faster than the kernels they started from.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TB
+    S["Starting kernel"] --> A[AI agent]
+    A -- "new version" --> T["Tests against an exact reference,<br/>then timing on the chip"]
+    T -- "wrong or slower" --> A
+    T -- "fastest so far" --> K["Best kernel + knowledge base<br/>lessons, and what was measured on each chip"]
+    K -- "next round" --> A
+    K -- "new chip" --> N["AI agent on another chip,<br/>same loop"]
+    classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    class A,N ours
+```
+
+## How it works
+
+A kernel is the small program that does the heavy math on a chip. In each round:
+
+1. **A new agent starts** with the best kernel so far, the results of earlier tries, a description of the chip and the
+   lessons that fit. It works in its own folder.
+2. **It changes the kernel and hands it in.** By default it has four tries per round.
+3. **The loop tests it** against a slow, exact 64-bit version, with odd sizes and hard inputs. The tests come from the
+   project, so the agent can't change them. A wrong kernel is never timed, and the agent gets the reason.
+4. **The loop times it** in turns with the starting kernel, on a quiet computer. The fastest one goes to the next round.
+5. **The agent writes down what it learned:** what to do or avoid, why it works, and when it should hold on another chip.
+   The loop adds what was measured. Every try is saved, including the failures.
+
+It stops after the number of rounds you set, or after two rounds without a gain. If it's interrupted, the same command
+carries on. [More on the loop and the knowledge base](loop/)
+
+## Run it with your own coding agent
+
+You need Linux or WSL2, Python 3.11 or newer, and git. This is the setup for a CPU, which also needs `g++`:
+
+```
+git clone https://github.com/WarpRomo/agentic-kernels && cd agentic-kernels
+python3 -m venv .venv && . .venv/bin/activate
+pip install numpy pytest
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pytest loop/tests     # tries the loop itself, with a stand-in for the agent
+```
+
+For a GPU, follow the setup in the README of [flash-attention](flash-attention/#try-it) (Intel) or
+[gated-deltanet](gated-deltanet/#try-it) (NVIDIA). These are ready to run:
+
+| Project | Chips |
+|---|---|
+| `log-linear-attention` | `cpu`, `rtx5060` |
+| `flash-attention` | `cpu`, `intel` |
+| `gated-deltanet` | `rtx5060` |
+
+The descriptions in [chips.toml](chips.toml) are of our laptop. If your chip is a different one, change them first, because the
+agents rely on them. On another NVIDIA GPU, also change `sm_120` in the project's `task.toml`.
+
+Then open the repo in Claude Code and ask for what you want. It follows [these instructions](.claude/skills/tune-kernel/SKILL.md)
+and starts a new subagent for each round.
+
+| You want to | Ask your agent | Or run |
 |---|---|---|
-| [flash-attention](flash-attention/) | The core step of every transformer | **NVIDIA:** keeps up with PyTorch's best kernels. **Intel:** 1.3 to 2.1x faster than PyTorch |
-| [gated-deltanet](gated-deltanet/) | Attention with a memory that never grows | **NVIDIA:** 1.5 to 2.5x faster than flash-linear-attention's own kernels, 11% faster than FlashQLA on average |
-| [sampler](sampler/) | Picks which tokens a model may choose next | **NVIDIA:** 1.2 to 1.7x faster than vLLM when many tokens are kept, usually up to 18% slower when few are |
+| **Tune a kernel** | "Tune log-linear-attention on my CPU" | `python loop/loop.py run log-linear-attention cpu --name first` |
+| **Take a kernel to another chip** | "Take the Intel flash-attention kernel to my CPU" | `python loop/loop.py run flash-attention cpu --name moved --give both` |
+| **See every try** | "Show me the report" | `python loop/report.py work/first` |
+| **Keep the lessons** | "Add the lessons to the knowledge base" | `python loop/knowledge.py merge work/first` |
+| **Add a chip or a kernel** | "Add my chip to flash-attention" | [What it takes](loop/#add-a-chip-or-a-kernel) |
 
-New here? Start with [flash-attention](flash-attention/). Each README explains its idea without assuming you know
-GPU kernels, and says where the kernel is slower.
+`run` prints what to do next, and you run it again after each round. `--give both` hands the agents the finished kernels from
+other chips and the lessons in your knowledge base that fit. A round can use 100,000 tokens of your plan. The agents' code
+runs on your computer as you, [without a sandbox](loop/#safety).
 
-## The agent loop
+**What to expect today:** the results below come from an earlier version of the loop. The current one adds the knowledge
+base and moving between chips. It passes its tests, but hasn't done a full run with real agents yet. The knowledge
+base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Only Claude Code has been used so far.
 
-Open this repo in your coding agent and ask it to tune a kernel on your chip. Each round a new agent tries its ideas, every version
-must pass the tests before it's timed, and the best kernel and the lessons go to the next agent. Lessons are kept in a knowledge
-base, together with what was measured on each chip. [How it works](loop/)
+## Results
 
-This is a real run of an earlier version of the loop, where agents made the Intel kernel up to 2x faster:
+Our best kernels against public ones, on one laptop:
 
-![Speed of every attempt on the Intel GPU](flash-attention/runs/intel/attempts.svg)
+| Project | What it does | NVIDIA RTX 5060 | Intel GPU |
+|---|---|---|---|
+| [flash-attention](flash-attention/) | The core step of every transformer | About level with PyTorch's best kernels | 1.3 to 2.1x faster than PyTorch |
+| [gated-deltanet](gated-deltanet/) | Attention with a memory that never grows, used in Qwen3.5 | 11% faster than FlashQLA on average, 1.5 to 2.5x faster than flash-linear-attention's own kernels | |
+| [sampler](sampler/) | Picks which tokens a model may choose next | 1.2 to 1.7x faster than vLLM when many tokens are kept, usually up to 18% slower when few are | |
 
-Every attempt is saved with its idea, result and code, including the failures.
+This is the run on the Intel GPU: three agents, two rounds, 24 tries. Each dot is one try, compared with the kernel they
+started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
-## Who wrote what
+![Speed of every try on the Intel GPU](flash-attention/runs/intel/attempts.svg)
 
-Everything was written by Claude Code, in two ways:
+**Who wrote what:**
 
 | | Kernels |
 |---|---|
-| **By the agent loop** | Gated DeltaNet v5, Flash Attention for Intel v3. Both are the fastest here for their job |
-| **Directly, in one session** | All the others, plus the references, tests, benchmarks and the loop itself |
+| **By the agent loop** | Gated DeltaNet v5 and Flash Attention v3 for Intel, the fastest here for their job |
+| **By Claude Code directly, in one session** | All the others, including the ones the agents started from, plus the references, tests, benchmarks and the loop |
 
-Everything so far ran on one laptop, which has both an NVIDIA RTX 5060 and a small Intel GPU. The references and tests
-don't depend on the chip.
+## Limitations
+
+- Measured on one laptop, with random inputs and one layer at a time. No whole model was timed.
+- Kernels are tested, not proven correct.
+- The sampler has tests and a benchmark, but isn't connected to the loop yet.
+- Each project's README says where its kernel is slower.
 
 ## What's next
 
-- **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
+- **What helps an agent most on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
+  [experiment](loop/#the-experiment) is built but hasn't run yet.
+- **A third, very different chip.**
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
-- **What helps an agent on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
-  [experiment](loop/README.md#the-experiment) is built but hasn't run yet. It starts with
-  [Log-Linear Attention](log-linear-attention/), from NVIDIA to a CPU.
-- **A third, very different chip,** such as a Google TPU.
+- **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 
-See also [agentic-attention](https://github.com/WarpRomo/agentic-attention), a companion project.
+See also [agentic-attention](https://github.com/WarpRomo/agentic-attention), a companion project where agents improve a compiler
+instead of single kernels.
 
 ## Credit
 
 - `sampler/baselines/vllm_triton/` is an unmodified copy of [vLLM](https://github.com/vllm-project/vllm)'s kernel, under Apache-2.0.
   [Where it came from](sampler/baselines/vllm_triton/PROVENANCE.md).
-- Everything else was written here. Each README lists the papers and code it learned from.
+- Everything else was written here, with Claude Code. Each project's README lists the papers and code it learned from.
 
 [Apache-2.0](LICENSE).
