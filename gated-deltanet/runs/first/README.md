@@ -41,5 +41,5 @@
 - [Round 2, agent 3](round2-agent3/lesson.md)
 
 `attempts.jsonl` has every result per test, and `attempts/` has the code. The agents' work folders
-also held their instructions ([the template](../../../loop/prompt.md)) and copies of project files.
+also held their instructions and copies of project files.
 Those are left out here.

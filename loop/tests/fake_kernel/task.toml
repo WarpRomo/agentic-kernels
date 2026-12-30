@@ -1,0 +1,17 @@
+# A made-up kernel for the loop's own tests. Its "speed" is the number in the file.
+
+[all]
+goal = "Nothing real."
+read = ["fake.py"]
+compile = "{python} fake.py compile {kernel}"
+check = "{python} fake.py check {kernel}"
+time = "{python} fake.py time {output} {cases} -- {kernels}"
+cases = ["small", "large one"]
+new_cases = ["new"]
+rounds = 3
+
+[cpu]
+start = "kernels/plain.cpp"
+
+[rtx5060]
+start = "kernels/plain.cu"

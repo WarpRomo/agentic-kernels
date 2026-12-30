@@ -14,16 +14,15 @@ GPU kernels, and says where the kernel is slower.
 
 ## The agent loop
 
-```
-python loop/improve.py gated-deltanet rtx5060 --name my-run --agent claude
-```
+Open this repo in your coding agent and ask it to tune a kernel on your chip. Each round a new agent tries its ideas, every version
+must pass the tests before it's timed, and the best kernel and the lessons go to the next agent. Lessons are kept in a knowledge
+base, together with what was measured on each chip. [How it works](loop/)
 
-Several agents each try their own idea. Every version must pass the tests before it's timed, and the best kernels and
-lessons go into the next round. This is a real run, where agents made the Intel kernel up to 2x faster:
+This is a real run of an earlier version of the loop, where agents made the Intel kernel up to 2x faster:
 
 ![Speed of every attempt on the Intel GPU](flash-attention/runs/intel/attempts.svg)
 
-Every attempt is saved with its idea, result and code, including the failures. [How it works](loop/)
+Every attempt is saved with its idea, result and code, including the failures.
 
 ## Who wrote what
 
@@ -41,7 +40,9 @@ don't depend on the chip.
 
 - **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
-- **Do notes from one chip help on the next?** Repeat the Intel run without the NVIDIA kernel and notes, and compare.
+- **What helps an agent on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
+  [experiment](loop/README.md#the-experiment) is built but hasn't run yet. It starts with
+  [Log-Linear Attention](log-linear-attention/), from NVIDIA to a CPU.
 - **A third, very different chip,** such as a Google TPU.
 
 ## Credit

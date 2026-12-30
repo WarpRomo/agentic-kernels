@@ -1,0 +1,364 @@
+"""The loop: agents make a kernel faster on a chip, round by round, and write down what they learn.
+
+    python loop/loop.py run flash-attention cpu --name first
+
+Your own coding agent drives it. The command prints what to do next: start one new subagent with
+the prompt it made, note its tokens, and run the same command again. A run is a folder, and
+everything is read back from it, so an interrupted run carries on where it was.
+"""
+
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import knowledge
+from attempt import (
+    ROOT,
+    WORK,
+    alone,
+    attempt,
+    compile_test_time,
+    counted,
+    load_task,
+    now,
+    read,
+    read_log,
+    write,
+)
+
+HERE = Path(__file__).resolve()
+PATIENCE = 2  # rounds in a row without a gain, then the run stops
+GIVE = ("nothing", "kernel", "lessons", "both")
+
+
+def shown(path):
+    """A path the way the agent sees it. AGENT_ON_WINDOWS is for agents outside of WSL."""
+    if not os.environ.get("AGENT_ON_WINDOWS"):
+        return str(path)
+    done = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+
+# ---- a run
+
+
+def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
+    """Make a run's folder. lessons: what the agents get to know. kernels: [(chip, file)]."""
+    task = load_task(project, chip) | dict(rounds=1)  # only to see that it works
+    start = ROOT / project / task["start"]
+    print(f"Testing the starting kernel, {start.name}.", flush=True)
+    with alone():
+        kind, *_, problem = compile_test_time(task, ROOT / project, start, start)
+    if kind != "ok":  # a broken setup, so don't spend agents on it
+        raise SystemExit(f"The starting kernel fails ({kind}):\n{problem}")
+    run.mkdir(parents=True)
+    for other, path in kernels:
+        folder = run / "kernels" / other
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, folder / f"kernel{path.suffix}")
+        for header in (ROOT / project / load_task(project, other)["start"]).parent.glob("*.h"):
+            shutil.copy(header, folder)
+    knowledge.save(list(lessons), run / "given.json")
+    knowledge.save(list(lessons), run / "lessons.json")
+    about = dict(project=project, chip=chip, rounds=rounds, tries=tries, patience=patience)
+    write(run / "run.json", about | dict(began=now()))
+
+
+def best(run):
+    """(speed, file) of the fastest kernel so far. The start counts as 1."""
+    about = read(run / "run.json")
+    task = load_task(about["project"], about["chip"])
+    found = [(a["speed"], run / a["kernel"]) for a in read_log(run) if a["speed"]]
+    return max([(1.0, ROOT / about["project"] / task["start"]), *found], key=lambda x: x[0])
+
+
+def folders(run):
+    return sorted(run.glob("round-*"))
+
+
+def rounds_done(run):
+    return [read(f / "round.json") for f in folders(run) if (f / "round.json").exists()]
+
+
+def why_stop(run, max_tokens=0):
+    about, done = read(run / "run.json"), rounds_done(run)
+    if len(done) >= about["rounds"]:
+        return f"{len(done)} rounds done"
+    if about["patience"] and len(done) >= about["patience"]:
+        if not any(r["gained"] for r in done[-about["patience"] :]):
+            return f"{about['patience']} rounds in a row brought nothing"
+    if max_tokens and done:
+        used = [r["tokens"] or 0 for r in done]
+        if sum(used) + max(used) > max_tokens:
+            return "another round like the biggest one would pass the token limit"
+    return None
+
+
+def notes(run):
+    """notes.md: this run's tries and the lessons. Returns the text and the lessons' ids."""
+    log, lessons = read_log(run), knowledge.load(run / "lessons.json")
+    text = "# Tries so far\n\n"
+    if not log:
+        text += "None yet.\n"
+    for a in log:
+        if a["kind"] == "compile":
+            continue
+        result = f"{a['speed']:.2f}x" if a["speed"] else "wrong answers"
+        text += f"- Try {a['number']}: {a['idea']} ({result})\n"
+    working = [a for a in log if a["speed"]]
+    if working:
+        top = max(working, key=lambda a: a["speed"])
+        text += (
+            f"\nThe best is try {top['number']}. Where its time goes, and the speedup so far:\n\n"
+        )
+        text += "".join(
+            f"- {c}: {top['milliseconds'][c]:.2f} ms, {x:.2f}x\n" for c, x in top["cases"].items()
+        )
+    if lessons:
+        text += "\n# Lessons\n\nEach has what was measured on each chip. The chip and the "
+        text += "starting kernel may differ from yours, so judge if a lesson fits.\n\n"
+        text += knowledge.write(lessons)
+    return text, [x["id"] for x in lessons]
+
+
+def next_round(run):
+    """Make the next agent's folder, with its prompt."""
+    about = read(run / "run.json")
+    task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
+    number = len(folders(run)) + 1
+    folder = run / f"round-{number}"
+    (folder / "reference").mkdir(parents=True)
+    speed, kernel = best(run)
+    shutil.copy(kernel, folder / f"kernel{task['suffix']}")
+    for path in [project / p for p in task["read"]] + [
+        *(project / task["start"]).parent.glob("*.h")
+    ]:
+        shutil.copy(path, folder / "reference")
+    extra = ""
+    if (run / "kernels").exists():
+        shutil.copytree(run / "kernels", folder / "other-chips")
+        extra = "\n- `other-chips/`: fast kernels for the same job on other chips, one folder per "
+        extra += "chip. Take what fits this chip."
+    text, ids = notes(run)
+    (folder / "notes.md").write_text(text, encoding="utf-8")
+    what = "earlier tries, and lessons measured on this and other chips."
+    fill = dict(about=task["about"], language=task["language"], goal=task["goal"], speed=speed)
+    fill |= dict(folder=shown(folder), suffix=task["suffix"], extra=extra, tries=about["tries"])
+    fill |= dict(notes=what if ids else "earlier tries.", inside=folder)
+    fill |= dict(command=f"{os.environ.get('AGENT_PYTHON', 'python')} {HERE}")
+    prompt = (HERE.parent / "prompt.md").read_text(encoding="utf-8").format(**fill)
+    (folder / "prompt.md").write_text(prompt, encoding="utf-8")
+    write(folder / "job.json", dict(round=number, lessons=ids, began=now()))
+    return folder
+
+
+def finish(folder):
+    """An agent says it's done. Returns what is still missing, or takes its lessons in."""
+    run, job = folder.parent, read(folder / "job.json")
+    if (folder / "finished.json").exists():
+        return "This round is already over."
+    mine = [a for a in read_log(run) if a["round"] == job["round"]]
+    try:
+        written = read(folder / "lessons.json")
+        found = knowledge.problems(written, [a["number"] for a in mine], job["lessons"])
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as error:
+        found = [f"lessons.json can't be read: {error!r}"]
+    if found:
+        return "Not finished yet:\n" + "\n".join(f"- {x}" for x in found)
+    about = read(run / "run.json")
+    lessons = knowledge.load(run / "lessons.json")
+    where = (about["project"], about["chip"], run.name)
+    new = knowledge.add(lessons, written, mine, *where)
+    knowledge.save(lessons, run / "lessons.json")
+    write(folder / "finished.json", dict(new=new, time=now()))
+    return f"Finished. {len(new)} new lessons saved."
+
+
+def close(folder, tokens, transcript=None):
+    """Write down how a round went, once its agent has stopped. From here on it counts."""
+    run, job = folder.parent, read(folder / "job.json")
+    if (folder / "round.json").exists():
+        raise SystemExit("This round is already closed.")
+    mine = [a for a in read_log(run) if a["round"] == job["round"]]
+    record = dict(round=job["round"], tokens=tokens if tokens >= 0 else None)
+    record |= dict(tries=len(counted(mine)), finished=(folder / "finished.json").exists())
+    record |= dict(gained=any((a["gain"] or 0) >= knowledge.NOTICEABLE for a in mine))
+    if transcript:
+        steps = read_transcript(transcript)
+        record["transcript"] = dict(
+            total=spent(steps), per_try={a["number"]: spent(steps, a["ended"]) for a in mine}
+        )
+        record["outside"] = outside(steps, folder)
+        for call in record["outside"]:
+            print(f"Outside its folder: {call}")
+        shutil.copy(transcript, folder / "transcript.jsonl")
+    if not record["finished"]:
+        print("The agent stopped without lessons. The round counts, but nothing was learned.")
+    write(folder / "round.json", record | dict(began=job["began"], ended=now()))
+
+
+# ---- transcripts: what an agent spent, and what it looked at
+
+
+def read_transcript(path):
+    """(seconds, usage, tool calls) per message, from Claude Code's log of an agent."""
+    from datetime import datetime
+
+    messages = {}
+    for text in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            line = json.loads(text)
+            if line["type"] != "assistant":
+                continue
+            message, when = line["message"], line.get("timestamp")
+        except (ValueError, KeyError, TypeError):
+            continue
+        at = datetime.fromisoformat(when.replace("Z", "+00:00")).timestamp() if when else 0
+        old = messages.get(message.get("id"), (at, {}, []))
+        content = message.get("content") if isinstance(message.get("content"), list) else []
+        calls = [(c.get("name"), c.get("input")) for c in content if c.get("type") == "tool_use"]
+        messages[message.get("id")] = (old[0], message.get("usage") or old[1], old[2] + calls)
+    if not messages:
+        raise SystemExit(f"{path} has no messages from an agent. Is it the right file?")
+    return list(messages.values())
+
+
+def spent(steps, until=None):
+    """New text read, text written, and text read again from the cache, up to a moment."""
+    total = dict(new=0, written=0, again=0)
+    for at, usage, _ in steps:
+        if until is None or at <= until:
+            total["new"] += usage.get("input_tokens") or 0
+            total["new"] += usage.get("cache_creation_input_tokens") or 0
+            total["written"] += usage.get("output_tokens") or 0
+            total["again"] += usage.get("cache_read_input_tokens") or 0
+    return total
+
+
+# An absolute path, or one that goes up or home. Not a division, a comment or a web address.
+PLACE = re.compile(
+    r"(?<![\w.:/<*)-])(?:[a-z]:/|/(?=[a-z])|~/|(?:[\w.-]+/)*\.\.(?=/|\s|$))[^\s\"';|)]*"
+)
+
+
+def outside(steps, folder):
+    """Every tool call that searches the web, or names a place outside the agent's own folder."""
+    mine = [str(folder), str(HERE), shown(folder), "/dev/null"]
+    mine += re.findall(r"\S*/\S*", os.environ.get("AGENT_PYTHON", ""))
+    mine = [re.escape(x.replace("\\", "/").lower()) for x in mine]
+    allowed, found = re.compile(rf"(?:{'|'.join(mine)})(?:/|$)"), []
+    for _, _, calls in steps:
+        for name, given in calls:
+            values = given.values() if isinstance(given, dict) else [given]
+            if name in ("Write", "Edit"):  # what it writes isn't a place, where it writes is
+                values = [given.get("file_path", "")]
+            text = " ".join(map(str, values)).replace("\\", "/").lower()
+            places = [x for x in PLACE.findall(text) if ".." in x or not allowed.match(x)]
+            if places or name in ("WebSearch", "WebFetch", "Agent", "Task"):
+                found.append(f"{name}: {' '.join(places) or text[:200]}")
+    return found
+
+
+# ---- the command line
+
+
+def advance(run, max_tokens=0):
+    """The folder an agent should work on next, or None and why the run is over."""
+    waiting = [f for f in folders(run) if not (f / "round.json").exists()]
+    for folder in waiting:
+        if (folder / "job.json").exists():
+            return folder, None
+        shutil.rmtree(folder)  # it was interrupted while the folder was being made
+    if stop := why_stop(run, max_tokens):
+        return None, stop
+    return next_round(run), None
+
+
+def hand_over(folder, again):
+    print("\n1. Start one new subagent with exactly this prompt, and nothing else:\n")
+    print(f"   Read {shown(folder / 'prompt.md')} and do what it says.")
+    print(
+        "\n2. When it has stopped, note the tokens your harness reports for it (-1 if unknown):\n"
+    )
+    print(f"   python loop/loop.py used {folder} <tokens> --transcript <its log, if there is one>")
+    print(f"\n3. {again}")
+
+
+def run_agent(folder, agent):
+    """Start an agent by command, with its prompt at the end, and wait for it."""
+    prompt = (folder / "prompt.md").read_text(encoding="utf-8")
+    log = folder / "agent.jsonl"
+    with open(log, "w", encoding="utf-8") as output:
+        subprocess.run([*shlex.split(agent), prompt], cwd=folder, stdout=output, check=False)
+    try:
+        total = spent(read_transcript(log))
+        close(folder, total["new"] + total["written"], log)
+    except SystemExit:  # this agent doesn't write a log we can read
+        close(folder, -1)
+
+
+def materials(args):
+    """What --give means: lessons and kernels from the knowledge base and from earlier runs."""
+    lessons, kernels = [], []
+    if args.give in ("lessons", "both"):
+        lessons = knowledge.choose(knowledge.load(), args.project, args.chip)
+    if args.give in ("kernel", "both"):
+        tasks = (ROOT / args.project / "task.toml").read_text(encoding="utf-8")
+        for other in re.findall(r"^\[(\w+)\]", tasks, re.M):
+            if other not in (args.chip, "all") and (
+                b := load_task(args.project, other).get("best")
+            ):
+                kernels.append((other, ROOT / args.project / b))
+    return lessons, kernels
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    c = commands.add_parser("run", help="start a run, or carry on with it")
+    c.add_argument("project", help="a folder with a task.toml")
+    c.add_argument("chip", help="a section of chips.toml")
+    c.add_argument("--name", required=True, help="the run's folder")
+    c.add_argument("--give", choices=GIVE, default="lessons", help="what agents get to start with")
+    c.add_argument("--rounds", type=int, default=3)
+    c.add_argument("--tries", type=int, default=4, help="per round")
+    c.add_argument("--max-tokens", type=int, default=0)
+    c.add_argument("--agent", help="a command that starts an agent, instead of your coding agent")
+    for name in ("try", "finish"):
+        commands.add_parser(name).add_argument("folder", type=Path)
+    c = commands.add_parser("used", help="close a round: what its agent used")
+    c.add_argument("folder", type=Path)
+    c.add_argument("tokens", type=int)
+    c.add_argument("--transcript", type=Path)
+    args = parser.parse_args()
+
+    if args.command == "try":
+        return print(attempt(args.folder.resolve()))
+    if args.command == "finish":
+        return print(finish(args.folder.resolve()))
+    if args.command == "used":
+        return close(args.folder.resolve(), args.tokens, args.transcript)
+    run = WORK / args.name
+    if not run.exists():
+        lessons, kernels = materials(args)
+        create(run, args.project, args.chip, args.rounds, args.tries, PATIENCE, lessons, kernels)
+    while True:
+        folder, stop = advance(run, args.max_tokens)
+        if stop:
+            break
+        if not args.agent:
+            return hand_over(folder, "Run this same command again.")
+        run_agent(folder, args.agent)
+    speed, kernel = best(run)
+    print(f"Stopped: {stop}. The best kernel is {speed:.2f}x the start: {kernel}")
+    print(f"To keep its lessons: python loop/knowledge.py merge {run}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

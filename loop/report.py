@@ -1,25 +1,18 @@
-"""Turn a run's log into a chart and a table.
+"""Turn a run into a page with a chart, a table and its lessons.
 
-    python loop/report.py gated-deltanet/runs/first --tidy
-
---tidy also deletes the agents' work folders, once a run is over. It keeps every attempt and
-lesson: the rest is copies of files that are already elsewhere in the project.
+python loop/report.py work/first
 """
 
 import argparse
-import shutil
 from pathlib import Path
 
+import knowledge
 from attempt import read_log
 
 WIDTH, HEIGHT, LEFT, RIGHT, TOP, BOTTOM = 760, 360, 60, 110, 60, 78
 BLUE, GRAY, INK, SOFT = "#257de0", "#9a9a9a", "#191919", "#666666"
 
-LEFT_OUT = """
-`attempts.jsonl` has every result per test, and `attempts/` has the code. The agents' work folders
-also held their instructions ([the template](../../../loop/prompt.md)) and copies of project files.
-Those are left out here.
-"""
+WHY = dict(wrong="wrong answers", compile="doesn't compile", timing="failed the benchmark")
 
 
 def text(x, y, words, size=12, color=SOFT, anchor="middle", weight=400):
@@ -101,57 +94,34 @@ def chart(log):
 
 
 def table(log):
-    lines = ["| # | Round | Agent | Idea | Result |", "|---:|---:|---:|---|---|"]
+    lines = ["| # | Round | Idea | Lessons used | Result |", "|---:|---:|---|---|---|"]
     best = 1.0
-    for i, a in enumerate(log, 1):
+    for a in log:
         if a["speed"]:
-            result = f"[{a['speed']:.3f}x]({a['kernel']})"
+            result = f"[{a['speed']:.2f}x]({a['kernel']})"
             if a["speed"] > best:
                 best, result = a["speed"], f"**{result}, new best**"
         else:
-            result = (
-                f"[{'failed the benchmark' if a['passed'] else 'failed the tests'}]({a['kernel']})"
-            )
+            result = f"[{WHY[a['kind']]}]({a['kernel']})"
         idea = a["idea"].replace("|", "/")
-        lines.append(f"| {i} | {a['round']} | {a['agent']} | {idea} | {result} |")
+        used = ", ".join(a["lessons"])
+        lines.append(f"| {a['number']} | {a['round']} | {idea} | {used} | {result} |")
     return "\n".join(lines) + "\n"
-
-
-def tidy(run):
-    """Leave only lesson.md in each agent's folder."""
-    for folder in run.glob("round*-agent*"):
-        for path in folder.iterdir():
-            if path.is_dir():
-                shutil.rmtree(path)
-            elif path.name != "lesson.md":
-                path.unlink()
-    for name in ("notes.md", "gpu.lock"):
-        (run / name).unlink(missing_ok=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
-    parser.add_argument("--tidy", action="store_true")
-    args = parser.parse_args()
-    run = args.run
-    if args.tidy:
-        tidy(run)
-    log = read_log(run / "attempts.jsonl")
+    run = parser.parse_args().run
+    log = read_log(run)
     (run / "attempts.svg").write_text(chart(log), encoding="utf-8")
     passed = [a for a in log if a["speed"]]
     page = f"# What the agents tried\n\n{len(log)} attempts, {len(log) - len(passed)} failed. "
     page += "Speeds are compared with the kernel the run started from, in quick timings.\n\n"
     page += f"![Speed of every attempt](attempts.svg)\n\n{table(log)}\n"
-    if (run / "interruptions.md").exists():
-        page += (run / "interruptions.md").read_text(encoding="utf-8") + "\n"
-    page += "## What each agent learned\n\n"
-    for lesson in sorted(run.glob("round*/lesson.md")):
-        round_, agent = lesson.parent.name.removeprefix("round").split("-agent")
-        page += f"- [Round {round_}, agent {agent}]({lesson.parent.name}/lesson.md)\n"
-    page += LEFT_OUT
+    page += f"## What the agents learned\n\n{knowledge.write(knowledge.load(run / 'lessons.json'))}"
     (run / "README.md").write_text(page, encoding="utf-8")
-    print(f"{run}: {len(log)} attempts, best {max([a['speed'] for a in passed], default=1):.3f}x")
+    print(f"{run}: {len(log)} attempts, best {max([a['speed'] for a in passed], default=1):.2f}x")
 
 
 if __name__ == "__main__":

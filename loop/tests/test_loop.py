@@ -1,0 +1,159 @@
+"""The loop from start to end, with a stand-in for the agent and a made-up kernel."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+LOOP = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(LOOP))
+import knowledge
+
+import loop
+
+PROJECT = "loop/tests/fake_kernel"
+FAKE = f"{sys.executable} {LOOP}/tests/fake_agent.py"
+
+
+@pytest.fixture
+def work(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_KERNELS_WORK", str(tmp_path))
+    monkeypatch.delenv("AGENT_KERNELS_LOCK", raising=False)
+    monkeypatch.delenv("AGENT_ON_WINDOWS", raising=False)
+    return tmp_path
+
+
+def call(*words, fails=False):
+    command = [sys.executable, str(LOOP / "loop.py"), *map(str, words)]
+    done = subprocess.run(command, capture_output=True, text=True, env=os.environ)
+    assert (done.returncode != 0) == fails, done.stdout + done.stderr
+    return done.stdout + done.stderr
+
+
+def run(work, plan, *more, chip="cpu", name="a", rounds=2):
+    (work / "plan").write_text(plan)
+    agent = ["--agent", f"{FAKE} {work / 'plan'}"]
+    said = call("run", PROJECT, chip, "--name", name, "--rounds", rounds, *agent, *more)
+    log = [json.loads(x) for x in (work / name / "attempts.jsonl").read_text().splitlines()]
+    return said, log, loop.rounds_done(work / name)
+
+
+def test_a_run(work):
+    said, log, rounds = run(work, "2 wrong 4\n4.04 broken 8")
+    assert "8.00x the start" in said and "2 rounds done" in said
+    assert [a["kind"] for a in log] == ["ok", "wrong", "ok", "ok", "compile", "ok"]
+    assert [a["gain"] and round(a["gain"], 2) for a in log] == [2, None, 2, 1.01, None, 1.98]
+    assert [r["tries"] for r in rounds] == [3, 2]  # what didn't compile isn't counted
+    lessons = knowledge.load(work / "a" / "lessons.json")
+    assert [x["evidence"][0]["effect"] for x in lessons] == ["helped", "helped"]
+    assert lessons[0]["verdicts"][0]["verdict"] == "carried over"  # from round 2
+    subprocess.run([sys.executable, str(LOOP / "report.py"), str(work / "a")], check=True)
+    assert "doesn't compile" in (work / "a" / "README.md").read_text()
+    notes = (work / "a" / "round-2" / "notes.md").read_text()
+    assert "Make it wrong (wrong answers)" in notes and "The best is try 3" in notes
+
+
+def test_tries_run_out(work):
+    _, log, _ = run(work, "2 3 4 5", "--tries", "2", rounds=1)
+    assert [a["speed"] for a in log] == pytest.approx([2, 3])
+
+
+def test_too_many_compile_errors_cost_tries(work):
+    _, log, _ = run(work, " ".join(["broken"] * 9), "--tries", "1", rounds=1)
+    assert [a["kind"] for a in log] == ["compile"] * 3 + ["wrong"]
+
+
+def test_stops_without_gains(work):
+    said, _, rounds = run(work, "2\n2\n1.5\n9", rounds=4)
+    assert "brought nothing" in said and len(rounds) == 3
+
+
+def test_an_agent_that_leaves(work):
+    _, log, rounds = run(work, "2 leave\n3")
+    assert not rounds[0]["finished"] and rounds[1]["finished"] and len(log) == 2
+
+
+def test_transcript(work):
+    _, log, rounds = run(work, "2 3\npeek 4")
+    assert rounds[0]["outside"] == [] and len(rounds[1]["outside"]) == 1
+    assert rounds[0]["tokens"] == 330
+    per_try = rounds[0]["transcript"]["per_try"]
+    assert [per_try[str(a["number"])]["new"] for a in log[:2]] == [200, 300]
+
+
+def test_lessons_on_another_chip(work, monkeypatch):
+    run(work, "2", chip="rtx5060", name="first", rounds=1)
+    monkeypatch.setattr(knowledge, "BASE", work / "knowledge.json")
+    base = []
+    first = f"{PROJECT}/rtx5060/1"
+    assert knowledge.merge(base, work / "first") == [first]
+    assert knowledge.merge(base, work / "first") == []  # twice is safe
+
+    loop.create(work / "second", PROJECT, "cpu", 1, 4, 0, base)
+    _, log, _ = run(work, f"use:{first} 2 use:{first} 2 3", name="second")
+    assert [a["lessons"] for a in log] == [[first], [first], []]
+    assert knowledge.merge(base, work / "second") == [f"{PROJECT}/cpu/1"]
+    assert (
+        knowledge.measured(base[0])
+        == "rtx5060: helped (2.00x); cpu: helped (2.00x), no effect (1.00x)"
+    )
+    assert base[0]["verdicts"][0]["chip"] == "cpu"
+    assert [x["id"] for x in knowledge.choose(base, PROJECT, "cpu", ["rtx5060"])] == [first]
+
+
+def test_by_hand(work):
+    """The way a coding agent drives it."""
+    said = call("run", PROJECT, "cpu", "--name", "b", "--rounds", 1)
+    folder = work / "b" / "round-1"
+    assert "Start one new subagent" in said and str(folder / "prompt.md") in said
+    assert str(folder) in call("run", PROJECT, "cpu", "--name", "b")  # nothing lost, nothing new
+    assert "try.json first" in call("try", folder)
+    (folder / "try.json").write_text('{"idea": "x", "lessons": ["made-up"]}')
+    assert "weren't given: made-up" in call("try", folder)
+    (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
+    assert "is right" in call("try", folder)
+    assert "can't be read" in call("finish", folder)
+    bad = dict(kind="do", lesson="x" * 251, why="y", holds_when="z", tries=[9])
+    (folder / "lessons.json").write_text(json.dumps(dict(new=[bad], given=[])))
+    said = call("finish", folder)
+    assert "251 letters" in said and "your own tries" in said
+    call("used", folder, 1234)
+    assert "Stopped: 1 rounds done" in call("run", PROJECT, "cpu", "--name", "b")
+
+
+def test_a_broken_start_is_refused(work, monkeypatch):
+    start = LOOP / "tests/fake_kernel/kernels/plain.cu"
+    old = start.read_text()
+    try:
+        start.write_text("wrong")
+        said = call("run", PROJECT, "rtx5060", "--name", "c", fails=True)
+    finally:
+        start.write_text(old)
+    assert "it is wrong" in said and not (work / "c").exists()
+
+
+@pytest.mark.parametrize(
+    "tool, given, flagged",
+    [
+        ("Read", {"file_path": "/w/run/round-1/reference/x.py"}, False),
+        ("Read", {"file_path": "/w/run/round-1/../run.json"}, True),
+        ("Read", {"file_path": "/w/run/round-10/kernel.cpp"}, True),
+        ("Read", {"file_path": "C:\\code\\agent-kernels\\README.md"}, True),
+        ("Grep", {"pattern": "a / b // c", "path": "/w/run/round-1"}, False),
+        ("Bash", {"command": f"python {LOOP}/loop.py try /w/run/round-1 2>/dev/null"}, False),
+        ("Bash", {"command": "cd /w/run/round-1 && ls .."}, True),
+        ("Bash", {"command": "cat ../round-2/kernel.cpp"}, True),
+        (
+            "Write",
+            {"file_path": "/w/run/round-1/kernel.cpp", "content": "#include </usr/x>"},
+            False,
+        ),
+        ("WebSearch", {"query": "fast attention"}, True),
+    ],
+)
+def test_looking_outside_is_noticed(monkeypatch, tool, given, flagged):
+    monkeypatch.delenv("AGENT_ON_WINDOWS", raising=False)
+    assert bool(loop.outside([(0, {}, [(tool, given)])], Path("/w/run/round-1"))) == flagged

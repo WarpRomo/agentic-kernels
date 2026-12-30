@@ -1,0 +1,385 @@
+"""What helps an agent on a new chip: another chip's lessons, its finished kernel, both or neither?
+
+    python loop/experiment.py run experiments/pilot.toml     what to do next, again and again
+    python loop/experiment.py race experiments/pilot.toml    at the end: all best kernels together
+    python loop/experiment.py report experiments/pilot.toml  results.json, a chart and tables
+
+First, agents work on the source chips with nothing. Their best kernels and lessons are what the
+arms on the target chip get. Every run has a meaningless name and the order is random, so neither
+the agents nor whoever starts them can tell the arms apart from the names.
+"""
+
+import argparse
+import math
+import random
+import shutil
+import tomllib
+from pathlib import Path
+from statistics import median
+
+import knowledge
+from attempt import (
+    ROOT,
+    WORK,
+    alone,
+    counted,
+    load_task,
+    now,
+    read,
+    read_log,
+    speedup,
+    time_kernels,
+    write,
+)
+
+import loop
+
+
+def make_plan(about):
+    """Every run, in order. Within a repeat the sources come first, then the arms at random."""
+    order = random.Random(about["seed"])
+    names = order.sample(range(0x1000, 0x10000), 1000)
+    plan = []
+    for repeat in range(1, about["repeats"] + 1):
+        first = [dict(chip=c, arm="nothing") for c in about["sources"]]
+        rest = [dict(chip=c, arm=a) for c in about["targets"] for a in about["arms"]]
+        order.shuffle(first)
+        order.shuffle(rest)
+        rest = [x for x in rest if x not in first]  # a source's own run is also its "nothing" arm
+        plan += [x | dict(repeat=repeat) for x in first + rest]
+    return [dict(name=f"{names.pop():x}", **x) for x in plan]
+
+
+class Experiment:
+    def __init__(self, path):
+        self.about = tomllib.loads(path.read_text(encoding="utf-8"))
+        self.name, self.folder = path.stem, WORK / path.stem
+        self.project = self.about["project"]
+        saved = self.folder / "plan.json"
+        if not saved.exists():
+            self.folder.mkdir(parents=True, exist_ok=True)
+            write(saved, dict(about=self.about, runs=make_plan(self.about), redone=[]))
+        self.plan = read(saved)
+        if self.plan["about"] != self.about:
+            raise SystemExit(f"{path} changed since this experiment began. Use another file name.")
+
+    def run_of(self, x):
+        return self.folder / x["name"]
+
+    def materials(self, x):
+        """What this run's arm gets: lessons, and kernels as (chip, file)."""
+        if x["arm"] == "nothing":
+            return [], []
+        base, kernels = [], []
+        for source in self.plan["runs"]:
+            if (source["arm"], source["repeat"]) != ("nothing", x["repeat"]):
+                continue
+            if source["chip"] == x["chip"] or source["chip"] not in self.about["sources"]:
+                continue
+            knowledge.merge(base, self.run_of(source))
+            speed, kernel = loop.best(self.run_of(source))
+            if speed > 1:
+                kernels.append((source["chip"], kernel))
+        others = [c for c in self.about["sources"] if c != x["chip"]]
+        lessons = knowledge.choose(base, self.project, x["chip"], others)
+        for lesson in lessons:  # a source run's name means nothing to an agent
+            lesson["verdicts"] = [v for v in lesson["verdicts"] if v["chip"] != x["chip"]]
+        gets = dict(kernel=([], kernels), lessons=(lessons, []), both=(lessons, kernels))
+        return gets[x["arm"]]
+
+    def step(self, agent=None):
+        """Move on by one round. Returns False when every run is over."""
+        for number, x in enumerate(self.plan["runs"], 1):
+            run = self.run_of(x)
+            if not run.exists():
+                a = self.about
+                sizes = a["rounds"], a["tries"], 0  # 0: never stop early, budgets stay equal
+                loop.create(run, self.project, x["chip"], *sizes, *self.materials(x))
+            folder, _ = loop.advance(run)
+            if folder:
+                print(f"\nRun {number} of {len(self.plan['runs'])}, {folder.name}.")
+                if agent:
+                    loop.run_agent(folder, agent)
+                else:
+                    loop.hand_over(folder, "Run this same command again.")
+                return True
+        print("Every run is over. Next: python loop/experiment.py race")
+        return False
+
+    def redo(self, name, why):
+        """Set a spoiled run aside and do it again. It stays in the report."""
+        x = next(x for x in self.plan["runs"] if x["name"] == name)
+        used = [
+            y for y in self.plan["runs"] if y["repeat"] == x["repeat"] and y["arm"] != "nothing"
+        ]
+        if x["arm"] == "nothing" and x["chip"] in self.about["sources"]:
+            if any(self.run_of(y).exists() for y in used):
+                raise SystemExit("Other runs were already given this one's kernel or lessons.")
+        old = f"{name}-set-aside-{len(self.plan['redone']) + 1}"
+        self.run_of(x).rename(self.folder / old)
+        self.plan["redone"].append(x | dict(name=old, again=name, why=why, time=now()))
+        write(self.folder / "plan.json", self.plan)
+
+    # ---- the final race
+
+    def race(self):
+        """All best kernels of a chip together, in fresh starts, on practice sizes and new ones."""
+        found = {}
+        for chip in sorted({x["chip"] for x in self.plan["runs"]}):
+            task, project = load_task(self.project, chip), ROOT / self.project
+            start, wrong = project / task["start"], []
+            kernels, cases = {}, task["cases"] + task["new_cases"]
+            for x in self.plan["runs"]:
+                if x["chip"] == chip:
+                    kernels[x["name"]] = loop.best(self.run_of(x))[1]
+            for name, kernel in list(kernels.items()):
+                with alone():  # a kernel can pass the tests and still be wrong at a new size
+                    times, said = time_kernels(task, project, [kernel], cases, 1)
+                if times is None:
+                    print(f"{chip}, {name} fails in the final race:\n{said}")
+                    wrong.append(dict(name=name, problem=said[-1500:]))
+                    del kernels[name]
+            files = list(dict.fromkeys([start, *kernels.values()]))
+            starts = []
+            for number in range(self.about["starts"]):
+                with alone():
+                    times, said = time_kernels(task, project, files, cases, task["rounds"])
+                if times is None:
+                    raise SystemExit(f"The race failed on {chip}:\n{said}")
+                starts.append(
+                    {n: speedup(times, str(k), str(start))[1] for n, k in kernels.items()}
+                )
+                print(f"{chip}: start {number + 1} of {self.about['starts']} done", flush=True)
+            found[chip] = dict(starts=starts, wrong=wrong, new_cases=task["new_cases"], time=now())
+            write(self.folder / "race.json", found)
+
+    # ---- the report
+
+    def results(self):
+        race = read(self.folder / "race.json")
+        everyone = []
+        for x in self.plan["runs"]:
+            run, chip = self.run_of(x), race[x["chip"]]
+            log, rounds = counted(read_log(run)), loop.rounds_done(run)
+            cases = {}
+            if all(x["name"] in s for s in chip["starts"]):
+                cases = {
+                    c: median(s[x["name"]][c] for s in chip["starts"])
+                    for c in chip["starts"][0][x["name"]]
+                }
+            old = {c: v for c, v in cases.items() if c not in chip["new_cases"]}
+            new = {c: v for c, v in cases.items() if c in chip["new_cases"]}
+            best, after = 1.0, []
+            for a in log:
+                best = max(best, a["speed"] or 0)
+                after.append(round(best, 3))
+            everyone.append(
+                x
+                | dict(speed=mean(cases), practice=mean(old), new=mean(new), cases=cases)
+                | dict(after_each_try=after, wrong=sum(a["kind"] == "wrong" for a in log))
+                | dict(compile_errors=len(read_log(run)) - len(log))
+                | dict(tokens=total(r["tokens"] for r in rounds))
+                | dict(outside=[o for r in rounds for o in r.get("outside", [])])
+            )
+        for x in everyone:
+            same = [y for y in everyone if y["chip"] == x["chip"]]
+            goal = math.sqrt(max(max(y["after_each_try"], default=1) for y in same))
+            x["halfway"] = dict(speed=round(goal, 3), **self.reached(x, goal))
+        return everyone
+
+    def reached(self, x, goal):
+        """How many tries and tokens a run needed to get to a speed. None if it never did."""
+        run, before = self.run_of(x), 0
+        rounds = {r["round"]: r for r in loop.rounds_done(run)}
+        for number, a in enumerate(counted(read_log(run)), 1):
+            if (a["speed"] or 0) >= goal:
+                before = [r for n, r in rounds.items() if n < a["round"]]
+                logs = [r.get("transcript") for r in [*before, rounds[a["round"]]]]
+                if not all(logs):
+                    return dict(tries=number, tokens=None)
+                parts = [t["total"] for t in logs[:-1]] + [logs[-1]["per_try"][str(a["number"])]]
+                return dict(tries=number, tokens=sum(p["new"] + p["written"] for p in parts))
+        return dict(tries=None, tokens=None)
+
+    def lessons(self):
+        """What became of every lesson that a target run was given."""
+        found = {}
+        for x in self.plan["runs"]:
+            run = self.run_of(x)
+            given = {y["id"] for y in knowledge.load(run / "given.json")}
+            for y in knowledge.load(run / "lessons.json"):
+                if y["id"] not in given:
+                    continue
+                entry = found.setdefault((x["repeat"], y["id"]), dict(lesson=y["lesson"], runs=[]))
+                used = [e for e in y["evidence"] if e["run"] == run.name]
+                said = [v for v in y["verdicts"] if v["run"] == run.name]
+                entry["learned"] = knowledge.measured(
+                    y | dict(evidence=[e for e in y["evidence"] if e["run"] != run.name])
+                )
+                entry["runs"].append(
+                    dict(name=x["name"], chip=x["chip"], arm=x["arm"])
+                    | dict(effects=[e["effect"] for e in used], gains=[e["gain"] for e in used])
+                    | dict(verdict=said[0]["verdict"] if said else "not tried")
+                )
+        return [dict(repeat=r, id=i, **v) for (r, i), v in found.items()]
+
+    def report(self, output):
+        found = dict(about=self.about, runs=self.results(), lessons=self.lessons())
+        found |= dict(redone=self.plan["redone"], race=read(self.folder / "race.json"), made=now())
+        output.mkdir(parents=True, exist_ok=True)
+        write(output / "results.json", found)
+        page = f"# {self.name}\n\n"
+        for chip in self.about["targets"]:
+            runs = [x for x in found["runs"] if x["chip"] == chip]
+            (output / f"{chip}.svg").write_text(chart(runs, self.about["arms"]), encoding="utf-8")
+            page += f"## {chip}\n\n![Every run on {chip}]({chip}.svg)\n\n"
+            page += (
+                table(runs, self.about["arms"]) + "\n" + compare(runs, self.about["arms"]) + "\n"
+            )
+        sources = [x for x in found["runs"] if x["chip"] not in self.about["targets"]]
+        if sources:
+            page += "## Where the kernels and lessons came from\n\n" + table(sources, ["nothing"])
+        page += "\n## What became of the lessons\n\n" + lesson_table(found["lessons"])
+        for x in found["redone"]:
+            page += f"\nRun {x['again']} ({x['arm']}) was done again. {x['why']}\n"
+        (output / "README.md").write_text(page, encoding="utf-8", newline="\n")
+        for x in self.plan["runs"]:  # every try's code and result, without the agents' folders
+            to = output / "runs" / x["name"]
+            to.mkdir(parents=True, exist_ok=True)
+            for name in ("attempts.jsonl", "lessons.json", "given.json"):
+                shutil.copy(self.run_of(x) / name, to)
+            shutil.copytree(self.run_of(x) / "attempts", to / "attempts", dirs_exist_ok=True)
+        print(f"Written to {output}")
+
+
+def mean(cases):
+    """The geometric mean, or None if there is nothing."""
+    return math.exp(sum(map(math.log, cases.values())) / len(cases)) if cases else None
+
+
+def total(values):
+    values = list(values)
+    return None if None in values else sum(values)
+
+
+def cell(value, form="{}"):
+    return "-" if value is None else form.format(value)
+
+
+def in_order(runs, arms):
+    return sorted(runs, key=lambda x: (arms.index(x["arm"]), x["repeat"]))
+
+
+def table(runs, arms):
+    text = "| Given | Repeat | Speedup | Practice sizes | New sizes | Tries to halfway | Wrong | "
+    text += "Doesn't compile | Tokens |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n"
+    for x in in_order(runs, arms):
+        text += f"| {x['arm']} | {x['repeat']} | **{cell(x['speed'], '{:.2f}x')}** | "
+        text += f"{cell(x['practice'], '{:.2f}x')} | {cell(x['new'], '{:.2f}x')} | "
+        text += f"{cell(x['halfway']['tries'])} | {x['wrong']} | {x['compile_errors']} | "
+        text += f"{cell(x['tokens'], '{:,}')} |\n"
+    return text
+
+
+def compare(runs, arms):
+    """In words: which arms differ from "nothing" by more than the runs differ among themselves."""
+    speeds = {a: [x["speed"] for x in runs if x["arm"] == a and x["speed"]] for a in arms}
+    plain, text = speeds.get("nothing", []), ""
+    for arm in arms:
+        if arm == "nothing" or not plain or not speeds[arm]:
+            continue
+        ratio = median(speeds[arm]) / median(plain)
+        if min(len(plain), len(speeds[arm])) < 3:
+            verdict = "too few runs to tell this from luck"
+        elif min(speeds[arm]) > max(plain) or max(speeds[arm]) < min(plain):
+            verdict = "the ranges don't overlap"
+        else:
+            verdict = "the ranges overlap, so this may be luck"
+        text += f"- **{arm}:** {ratio:.2f}x the speed of nothing, comparing medians ({verdict}).\n"
+    return text
+
+
+def lesson_table(lessons):
+    text = "| Lesson | Measured where it was learned | On the new chip |\n|---|---|---|\n"
+    for x in lessons:
+        runs = []
+        for r in x["runs"]:
+            tries = ", ".join(
+                e + (f" ({g:.2f}x)" if g else "") for e, g in zip(r["effects"], r["gains"])
+            )
+            runs.append(f"{r['chip']}, {r['arm']}: {tries or 'not used'}; agent: {r['verdict']}")
+        words = x["lesson"].replace("|", "/")
+        text += f"| {words} | {x['learned']} | {'<br>'.join(runs)} |\n"
+    return text
+
+
+def chart(runs, arms):
+    """One dot per run on a log scale, one row per arm."""
+    left, right, top, row = 110, 40, 50, 46
+    width, height = 720, top + row * len(arms) + 44
+    speeds = [x["speed"] for x in runs if x["speed"]] or [1]
+    high = max(speeds) * 1.25
+
+    def x_of(speed):
+        return left + math.log(speed) / math.log(max(high, 1.1)) * (width - left - right)
+
+    def text(x, y, words, color="#666666", anchor="middle", size=12, weight=400):
+        return (
+            f'<text x="{x:.1f}" y="{y:.1f}" fill="{color}" text-anchor="{anchor}" '
+            f'font-size="{size}" font-weight="{weight}">{words}</text>'
+        )
+
+    svg = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        'font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
+        f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+        text(16, 26, "Speedup over the plain kernel, one dot per run", "#191919", "start", 16, 600),
+    ]
+    floor = top + row * len(arms)
+    for mark in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000):
+        if mark <= high:
+            x = x_of(mark)
+            svg.append(f'<path d="M{x:.1f} {top}V{floor}" stroke="#e7e7e7"/>')
+            svg.append(text(x, floor + 18, f"{mark}x"))
+    svg.append(text((left + width - right) / 2, floor + 36, "log scale"))
+    for i, arm in enumerate(arms):
+        y = top + row * (i + 0.5)
+        svg.append(text(left - 14, y + 4, arm, "#191919", "end", 13))
+        found = sorted(x["speed"] for x in runs if x["arm"] == arm and x["speed"])
+        if len(found) > 1:
+            ends = f"M{x_of(found[0]):.1f} {y}H{x_of(found[-1]):.1f}"
+            svg.append(f'<path d="{ends}" stroke="#257de0" stroke-width="2" opacity="0.4"/>')
+        for speed in found:
+            svg.append(
+                f'<circle cx="{x_of(speed):.1f}" cy="{y}" r="6" fill="#257de0" stroke="#ffffff" '
+                f'stroke-width="2"><title>{arm}: {speed:.2f}x</title></circle>'
+            )
+        if found:
+            svg.append(text(x_of(found[-1]), y - 11, f"{found[-1]:.1f}x"))
+    return "\n".join([*svg, "</svg>\n"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("command", choices=("run", "race", "report", "redo"))
+    parser.add_argument("experiment", type=Path, help="a file from experiments/")
+    parser.add_argument("--agent", help="a command that starts an agent, instead of your own")
+    parser.add_argument("--name", help="redo: which run")
+    parser.add_argument("--why", help="redo: what spoiled it")
+    args = parser.parse_args()
+    experiment = Experiment(args.experiment)
+    if args.command == "run":
+        while experiment.step(args.agent) and args.agent:
+            pass
+    elif args.command == "race":
+        experiment.race()
+    elif args.command == "report":
+        experiment.report(args.experiment.with_suffix(""))
+    elif args.name and args.why:
+        experiment.redo(args.name, args.why)
+    else:
+        parser.error("redo needs --name and --why")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,32 @@
+---
+name: tune-kernel
+description: Run this repo's agent loop from your own coding agent. Use when someone asks to make a kernel faster on their chip, add a chip, or run the experiment on what carries over between chips.
+---
+
+You drive the loop, and a new subagent does each round. The loop decides everything else: the prompt, whether a kernel is
+right, how fast it is, what the next agent hears, and when to stop.
+
+To tune one kernel on one chip:
+
+1. Run `python loop/loop.py run <project> <chip> --name <new name>`, for example `log-linear-attention cpu`. It tests the
+   starting kernel, then prints what to do.
+2. Start one new subagent with exactly the prompt it prints. Add nothing: no hints, no opinions, no summary of earlier rounds.
+3. When the subagent has stopped, note its tokens with the command it printed. Give `--transcript` if your harness keeps a log of
+   the subagent. Tell the user about every line that starts with "Outside its folder".
+4. Run the command from step 1 again. Repeat until it says it stopped.
+5. Show the user the result, and ask if its lessons should go in the knowledge base: `python loop/knowledge.py merge <run folder>`.
+
+To run the experiment, use `python loop/experiment.py run experiments/<file>.toml` in steps 1 and 4. It works through many runs. At the
+end run `race` and then `report` with the same file. If a subagent read something it shouldn't have, repeat that run with `redo`.
+
+To add a chip, add a section to `chips.toml` and to the project's `task.toml`, and write a plain starting kernel that passes the
+tests. [loop/README.md](../../../loop/README.md) has the details.
+
+Rules:
+- Never write or fix a kernel or a lesson yourself, also not when an agent is stuck.
+- If the loop itself has a bug, fix it in a general way and tell the user. In an experiment, start every arm again after that.
+- A round can use 100,000 tokens. Ask the user before you go past the limits they gave.
+- Nothing else may use the chip or many CPU cores while the loop is timing.
+
+If your agent runs on Windows and the loop in WSL, set `AGENT_ON_WINDOWS=1` and `AGENT_PYTHON="wsl python"` (whatever starts Python in
+WSL from Windows) in steps 1 and 4. The prompts then have Windows paths.

@@ -1,27 +1,33 @@
-You are improving a GPU kernel. Make it faster on this chip without breaking it.
+Make a kernel as fast as you can on one chip, without breaking it.
 
-**The goal:** {goal}
-**The chip:** {chip}
-**Your angle:** {angle}. Other agents are working on other angles.
+**The kernel:** {goal}
+**The chip:** {about}
+**The language:** {language}
 
-Your folder is `{folder}`. In it:
-- `kernel{suffix}`: the kernel to improve. It runs at {parent_speed:.2f}x the speed of the one this run started with. Edit this file and nothing else, apart from the notes below.
-- `notes.md`: what earlier attempts taught. Read it first.
-- `reference/`: the exact method, helper code, and how the kernel is called. Read only.
+Your folder is `{folder}`:
+- `kernel{suffix}`: the kernel to improve. It runs at {speed:.2f}x the speed of the plain one this work started from. **Change this file.**
+- `notes.md`: {notes} Read it first.
+- `reference/`: the exact method and how the kernel is called.{extra}
 
 How to work:
-1. Read the kernel and the notes. Think about where the time goes before you change anything.
-2. Pick one idea and make the change.
-3. Write the idea in `idea.txt` as one plain line of at most 12 words.
-4. Run `{try_command}`. It runs the tests, then times your kernel against the starting one. You have to wait for it: the GPU does one job at a time, so it can take several minutes. Use a timeout of 10 minutes.
-5. Look at the result and decide what to do next. You get {tries} tries in total, failed ones included.
+1. Work out where the time goes before you change anything.
+2. Pick an idea, start from the best version so far, and change the kernel.
+3. Write `try.json`: `{{"idea": "one plain line, at most 12 words", "lessons": []}}`. In `lessons`, put the ids of lessons from `notes.md` that this change uses, if any.
+4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, so use a long timeout, or run it in the background and wait.
+5. Decide what to do with the result. You have {tries} tries. A kernel that gives wrong answers uses one up, one that doesn't compile doesn't.
 
 Rules:
-- Stay in your folder. Don't read or change anything else in the project, and don't use the GPU any other way.
-- Keep the kernel's functions and arguments the same. Results must stay correct for every input, not just the tested ones.
-- Don't special-case the tests or the benchmark.
-- Keep the code readable: clear names, and a short comment on why each main step is there. Update the comment at the top.
+- Keep the function's name and arguments. Answers must stay right for every input and every size, not only the tested ones. The kernel will also be timed at sizes you aren't told.
+- Don't recognise the tests or the benchmark.
+- Stay in your folder. Don't read anything else on this computer, don't search the web, and run nothing except the command above and `finish` below.
+- Keep the code readable, with a short comment on why each main step is there.
 
-When you're done, or out of tries:
-- Leave your best working version in `kernel{suffix}`.
-- Write `lesson.md`: at most 5 short bullet points that would help the next agent, above all what didn't work and why. Write it last, because it tells the loop you're finished.
+When you're done or out of tries, write `lessons.json`, for an agent that will work on this kernel, maybe on a very different chip:
+```
+{{"new": [{{"kind": "do", "lesson": "...", "why": "...", "holds_when": "...", "tries": [1]}}],
+ "given": [{{"id": "...", "verdict": "carried over", "note": "..."}}]}}
+```
+- `new`: at most 4 lessons you measured. `kind` is `do` or `avoid`. Say the lesson in one sentence (250 letters), then why it works (300) and when it should hold on other chips (200). Words only, no code. `tries` are the numbers of the tries that show it.
+- `given`: a verdict on every lesson in `notes.md` that has an id: `carried over`, `did not carry over`, `misled` or `not tried`. Leave it empty if there are none.
+
+Then run `{command} finish {inside}`. It says if something is missing.

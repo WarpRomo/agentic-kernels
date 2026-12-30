@@ -1,72 +1,70 @@
-# The agent loop
+# The agent loop and its knowledge base
 
-One command lets several AI agents improve a GPU kernel. Each tries its own idea, every version has to pass the
-tests before it's timed, and the best kernels and lessons go into the next round.
-
-```
-             ┌──────────── best kernels + lessons learned ◄───────────┐
-             ▼                                                        │
-   agent 1: less memory traffic ─┐                                    │
-   agent 2: less waiting ────────┼──►  tests  ──►  timing  ──►  log every attempt
-   agent 3: less math ───────────┘    (one kernel at a time on the GPU)
-```
-
-## What it found so far
-
-| Run | Started from | Attempts | Best kernel, timed again in full |
-|---|---|---|---|
-| [Gated DeltaNet on an RTX 5060](../gated-deltanet/runs/first/) | v4, written by hand | 24, 5 failed the tests | 1.03 to 1.17x faster than v4, 1.07x on average |
-| [Flash Attention on an Intel GPU](../flash-attention/runs/intel/) | v2, written by hand | 24, 1 failed the tests | 1.12 to 2.05x faster than v2 |
-
-Each run had 3 agents, 2 rounds and 4 tries per agent. The agents were Claude Code subagents, started by hand with `--agent wait`.
-They used about 650,000 and 450,000 tokens, as the app counts them.
-
-## Run it
+Agents make a kernel faster on a chip, round by round, and write down what they learn. The lessons are kept with what was
+measured, chip by chip, and given to the next agent, also on a different chip.
 
 ```
-python loop/improve.py gated-deltanet rtx5060 --name my-run --agent claude
-python loop/report.py gated-deltanet/runs/my-run --tidy
+                    lessons, with what was measured on each chip
+             ┌──────────────────────────────────────────────────────┐
+             ▼                                                      │
+     one new agent  ──►  compile  ──►  tests  ──►  timing  ──►  every try is logged
+             ▲                                                      │
+             └──────────────── the best kernel so far ◄─────────────┘
 ```
 
-You need Linux or WSL2, Python 3.11 or newer, the setup from the project's own README, and
-[Claude Code](https://claude.com/claude-code), signed in. The second command draws the chart and the table,
-and deletes the agents' work folders. It keeps every attempt and lesson.
+## Run it with your own coding agent
 
-**It uses your Claude plan.** By default that's 3 agents, 2 rounds and 4 tries each. Change it with `--agents`,
-`--rounds` and `--tries`. Start with one agent and one round.
+You need Linux or WSL2, Python 3.11 or newer, and the setup from the project's own README. Open this repo in Claude Code and ask it to
+tune a kernel on your chip. It follows [these instructions](../.claude/skills/tune-kernel/SKILL.md) and starts one new subagent per
+round. Other coding agents can follow the same file, but that is untested. It uses up tokens of your plan.
 
-## How it works
+```
+python loop/loop.py run log-linear-attention cpu --name first     # what to do next, again and again
+python loop/report.py work/first                                  # a page with every try
+python loop/knowledge.py merge work/first                         # keep the lessons
+python loop/knowledge.py show log-linear-attention                # read them
+```
 
-1. `improve.py` checks that the starting kernel passes its tests. Then it makes a folder for each agent, with the best
-   kernel so far, the lessons so far and an angle to work on.
-2. The agents work at the same time. Each edits its own copy of the kernel.
-3. To get a result, an agent runs `attempt.py`. That tests the kernel with the project's own tests, then times it
-   against the starting kernel. A lock lets only one use the GPU at a time.
-4. Every attempt is logged with its idea, its result and its code, including the failures.
-5. When all agents are done, the next round starts from the best kernels. One agent gets the runner-up, so the
-   loop doesn't put everything on one idea.
+`--give nothing`, `kernel`, `lessons` or `both` chooses what agents start with: finished kernels from other chips, lessons, or
+neither. Add `--agent "<command>"` to start agents by command instead. The prompt is added at the end.
 
-**Why the timings can steer it:** old and new kernels take turns, and each new timing is compared with the old one from the
-same round. On the RTX 5060 an unchanged kernel scored 0.997x to 1.001x.
-But the quick score of the best Gated DeltaNet kernel was 1.04x during the run, and 1.05x to 1.07x when repeated later. The best kernel still has to be timed
-again afterwards, because the best of many tries is partly luck.
+## The knowledge base
 
-## Use it for something else
+Everything is in `knowledge.json`, one list of lessons. **Agents write the words, the loop writes the numbers.**
 
-- **Another kernel or chip:** add a `task.toml` to the project, like [this one](../gated-deltanet/task.toml). It says what the
-  goal is, which kernel to start from, and how to test and time it.
-- **Another agent:** add a line to `AGENTS` in `improve.py`. There's one for Codex.
-- **Your own agents:** with `--agent wait`, the loop writes each agent's `prompt.md` and waits until its `lesson.md` appears.
+| Part | Written by | |
+|---|---|---|
+| `kind`, `lesson`, `why`, `holds_when` | the agent | Do or avoid what, why it works, and when it should hold on another chip. No code |
+| `evidence` | the loop | Every try that used the lesson: chip, gain, and helped, no effect, hurt or wrong answers |
+| `verdicts` | later agents | Carried over, did not carry over, or misled |
 
-## What isn't tested yet
+- **Gain** compares a try with the best one before it in the same run. Less than 3% either way counts as no effect. A try can change more
+  than one thing, so a gain isn't proof that one lesson caused it.
+- An agent gets the lessons about its kernel from every chip, and those about its chip from every kernel, 24 at most. The ones with the
+  largest measured change come first.
 
-- **Starting Claude Code directly** (`--agent claude`). So far that path was only tested with a stand-in script, because it needs
-  Claude Code signed in at a terminal, and here it wasn't.
-- **Codex.**
-- **Picking up an interrupted run.** The loop can't do that by itself.
+## What the loop checks
+
+- A kernel is timed only after it passes the project's tests. Tests and benchmark come from the project, so an agent can't change them.
+- The new kernel and the plain one take turns, and each timing is compared with the other one from the same round.
+- A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do.
+- With a transcript, the loop counts tokens per try and lists every tool call that left the agent's folder or used the web.
+- One lock keeps two timings from running at once. `AGENT_KERNELS_LOCK` can point at another program's lock.
+
+## The experiment
+
+[experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
+neither. Everything else is the same. Runs have meaningless names and a random order, and at the end all best kernels race together,
+half of the time at sizes no agent was told about.
+
+## Add a chip or a kernel
+
+- **A chip:** a section in [chips.toml](../chips.toml), a section with the same name in the project's `task.toml`, and a plain starting
+  kernel that passes the tests.
+- **A kernel:** a folder with a `task.toml`, like [this one](../log-linear-attention/task.toml). It says how to compile, test and time a kernel.
 
 ## Safety
 
-The agents write code that runs on your computer, as you. Claude Code is only allowed to edit files in its own folder
-and to run the attempt command, but a kernel file also holds ordinary C++ code, and that isn't sandboxed. A kernel that
-hangs is stopped after 4 minutes.
+The agents write code that runs on your computer, as you, and it isn't sandboxed. A kernel that hangs is stopped after 5 minutes.
+
+`python -m pytest loop/tests` tests the loop with a stand-in for the agent.

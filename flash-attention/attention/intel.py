@@ -4,8 +4,11 @@ Takes and returns ordinary CPU tensors. `run.seconds` holds the time the GPU spe
 call, packing included and copies to and from the CPU excluded.
 """
 
+import itertools
 import math
 import re
+import sys
+from pathlib import Path
 
 import numpy as np
 import pyopencl as cl
@@ -81,3 +84,9 @@ class Kernel:
             cl.enqueue_copy(self.queue, flat[i : i + step], out, src_offset=i * 2).wait()
         self.seconds = (last.profile.end - first.profile.start) * 1e-9
         return torch.from_numpy(result)
+
+
+if __name__ == "__main__":  # only compile, to see the compiler's errors
+    kernel = Kernel(Path(sys.argv[1]))
+    for d, causal in itertools.product((64, 128), (False, True)):
+        kernel.program(d, causal)

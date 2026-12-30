@@ -1,0 +1,89 @@
+"""A whole made-up experiment, with a stand-in for the agent."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+LOOP = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(LOOP))
+import experiment
+
+ABOUT = """
+project = "loop/tests/fake_kernel"
+sources = ["rtx5060"]
+targets = ["cpu"]
+arms = ["nothing", "kernel", "lessons", "both"]
+repeats = {repeats}
+rounds = 2
+tries = 2
+starts = 2
+seed = 1
+"""
+
+
+def call(work, *words, fails=False):
+    command = [sys.executable, str(LOOP / "experiment.py"), *map(str, words)]
+    env = os.environ | {"AGENT_KERNELS_WORK": str(work)}
+    env.pop("AGENT_KERNELS_LOCK", None)
+    env.pop("AGENT_ON_WINDOWS", None)
+    done = subprocess.run(command, capture_output=True, text=True, env=env)
+    assert (done.returncode != 0) == fails, done.stdout + done.stderr
+    return done.stdout + done.stderr
+
+
+def test_the_plan():
+    about = dict(sources=["a", "b"], targets=["b", "c"], repeats=2, seed=3)
+    about |= dict(arms=["nothing", "kernel", "lessons"])
+    plan = experiment.make_plan(about)
+    assert plan == experiment.make_plan(about)
+    assert len(plan) == len({x["name"] for x in plan}) == 2 * (2 + 2 + 3)
+    for repeat in (plan[:7], plan[7:]):
+        assert {x["chip"] for x in repeat[:2]} == {"a", "b"}
+        assert all(x["arm"] == "nothing" for x in repeat[:2])
+
+
+def test_a_whole_experiment(tmp_path):
+    file = tmp_path / "small.toml"
+    file.write_text(ABOUT.format(repeats=1))
+    (tmp_path / "plan").write_text("2 4\nwrong 8\n" + "3 6\n9 broken 12\n" * 4)
+    agent = f"{sys.executable} {LOOP}/tests/fake_agent.py {tmp_path / 'plan'}"
+    assert "Every run is over" in call(tmp_path, "run", file, "--agent", agent)
+
+    plan = json.loads((tmp_path / "small" / "plan.json").read_text())["runs"]
+    assert plan[0]["chip"] == "rtx5060" and len(plan) == 5
+    for x in plan[1:]:  # each arm gets what it should, and nothing else
+        folder = tmp_path / "small" / x["name"] / "round-1"
+        gets_kernel, gets_lessons = x["arm"] in ("kernel", "both"), x["arm"] in ("lessons", "both")
+        assert (folder / "other-chips/rtx5060/kernel.cu").exists() == gets_kernel
+        notes, prompt = (folder / "notes.md").read_text(), (folder / "prompt.md").read_text()
+        assert ("rtx5060/1" in notes) == gets_lessons
+        assert ("other-chips" in prompt) == gets_kernel
+        assert "arm" not in prompt.replace("harm", "")
+        if gets_kernel:
+            assert (folder / "other-chips/rtx5060/kernel.cu").read_text() == "8\n"
+
+    call(tmp_path, "race", file)
+    call(tmp_path, "report", file)
+    found = json.loads((tmp_path / "small" / "results.json").read_text())
+    runs = [x for x in found["runs"] if x["chip"] == "cpu"]
+    assert all(x["speed"] == pytest.approx(12) and x["compile_errors"] == 1 for x in runs)
+    assert all(x["halfway"]["tries"] == 2 and x["halfway"]["tokens"] == 330 for x in runs)
+    assert found["runs"][0]["wrong"] == 1 and len(found["lessons"]) == 2
+    page = (tmp_path / "small" / "README.md").read_text()
+    assert "too few runs" in page and (tmp_path / "small" / "cpu.svg").exists()
+
+
+def test_redo(tmp_path):
+    file = tmp_path / "small.toml"
+    file.write_text(ABOUT.format(repeats=1))
+    call(tmp_path, "run", file)
+    name = json.loads((tmp_path / "small" / "plan.json").read_text())["runs"][0]["name"]
+    call(tmp_path, "redo", file, "--name", name, "--why", "It looked outside.")
+    assert (tmp_path / "small" / f"{name}-set-aside-1").exists()
+    assert name in call(tmp_path, "run", file)
+    file.write_text(ABOUT.format(repeats=2))
+    assert "changed since" in call(tmp_path, "run", file, fails=True)

@@ -1,16 +1,15 @@
-"""Test one kernel, and time it if it passes. This is the only way an agent gets a result.
+"""One try: compile a kernel, test it, and time it if it's right. Agents get results no other way.
 
-    python loop/attempt.py <the agent's folder>
-
-The folder holds the agent's kernel and idea.txt. Tests, reference and benchmark always come from
-the project itself, so an agent can't change them. Every attempt is logged, failures included.
-A lock lets only one attempt use the GPU at a time.
+Tests, reference and benchmark always come from the project itself, so an agent can't change them.
+Every try is logged, failures included. One lock for the whole computer keeps two timings from
+running at once.
 """
 
-import argparse
+import contextlib
 import fcntl
 import json
 import math
+import os
 import shlex
 import shutil
 import subprocess
@@ -22,86 +21,170 @@ from pathlib import Path
 from statistics import median
 
 ROOT = Path(__file__).resolve().parent.parent
+WORK = Path(os.environ.get("AGENT_KERNELS_WORK", ROOT / "work"))
+COMPILE_ERRORS = 3  # free compile errors per try
+
+
+def now():
+    return time.strftime("%Y-%m-%d %H:%M:%S %z")
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, what):
+    """All or nothing, so a crash can't leave half a file."""
+    half = path.with_suffix(".half")
+    half.write_text(json.dumps(what, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    half.replace(path)
 
 
 def load_task(project, chip):
-    return tomllib.loads((ROOT / project / "task.toml").read_text(encoding="utf-8"))[chip]
+    """What the project says about this kernel on this chip, together with the chip itself."""
+    chips = tomllib.loads((ROOT / "chips.toml").read_text(encoding="utf-8"))
+    tasks = tomllib.loads((ROOT / project / "task.toml").read_text(encoding="utf-8"))
+    if chip not in chips or chip not in tasks:
+        raise SystemExit(f"{chip} needs a section in chips.toml and in {project}/task.toml.")
+    return tasks.get("all", {}) | chips[chip] | tasks[chip]
 
 
-def read_log(path):
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+def read_log(run):
+    path = run / "attempts.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    return [json.loads(x) for x in lines]
 
 
-def run(command, folder, seconds=240, **names):
+def counted(attempts):
+    """The ones that used up a try. Kernels that don't compile don't."""
+    return [a for a in attempts if a["kind"] != "compile"]
+
+
+@contextlib.contextmanager
+def alone():
+    """Only one test or timing at a time on this computer. AGENT_KERNELS_LOCK can point at the lock
+    of another program that also times things."""
+    path = Path(os.environ.get("AGENT_KERNELS_LOCK", WORK / "chip.lock"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def command(task, name, **values):
+    values["cases"] = " ".join(shlex.quote(c) for c in values.pop("cases", []))
+    return shlex.split(task[name].format(python=sys.executable, **values))
+
+
+def run_command(words, folder, env, seconds=300):
     """Returns (worked, last lines of output). A kernel that hangs is stopped."""
-    words = [word.format(python=sys.executable, **names) for word in shlex.split(command)]
     try:
-        done = subprocess.run(words, cwd=folder, capture_output=True, text=True, timeout=seconds)
+        done = subprocess.run(
+            words,
+            cwd=folder,
+            env=os.environ | env,
+            capture_output=True,
+            text=True,
+            timeout=seconds,
+        )
     except subprocess.TimeoutExpired:
         return False, f"stopped after {seconds} seconds"
     output = (done.stdout + done.stderr).replace(f"{ROOT}/", "").replace(f"{sys.prefix}/", "")
-    return done.returncode == 0, "\n".join(output.splitlines()[-25:])
+    return done.returncode == 0, "\n".join(output.splitlines()[-40:])[-4000:]
 
 
-def speed(results, new, old):
+def time_kernels(task, project, kernels, cases, rounds):
+    """Race some kernels. Returns the milliseconds of every round, per case, or what went wrong."""
+    with tempfile.TemporaryDirectory() as temporary:
+        output = Path(temporary) / "result.json"
+        names = " ".join(shlex.quote(str(k)) for k in kernels)
+        words = command(task, "time", kernels=names, cases=cases, output=output, rounds=rounds)
+        worked, said = run_command(words, project, task["env"], 1200)
+        if not worked:
+            return None, said
+        return {r["case"]: r["milliseconds"] for r in read(output)["results"]}, None
+
+
+def speedup(results, new, old):
     """How many times faster `new` is than `old`: per case, and the geometric mean of those.
-    Both ran back to back in every round, so comparing within a round cancels heat and clocks."""
-    cases = {}
-    for case in results:
-        times = case["milliseconds"]
-        cases[case["case"]] = median(a / b for a, b in zip(times[old], times[new]))
+    Both ran in every round, so comparing within a round cancels heat and clocks."""
+    cases = {
+        case: median(a / b for a, b in zip(times[old], times[new]))
+        for case, times in results.items()
+    }
     return math.exp(sum(map(math.log, cases.values())) / len(cases)), cases
 
 
+def compile_test_time(task, project, kernel, start):
+    """Returns (kind, speed, speed per case, milliseconds per case, what went wrong)."""
+    env = task["env"]
+    worked, said = run_command(command(task, "compile", kernel=kernel), project, env)
+    if not worked:
+        return "compile", None, {}, {}, said
+    worked, said = run_command(command(task, "check", kernel=kernel), project, env)
+    if not worked:
+        return "wrong", None, {}, {}, said
+    results, said = time_kernels(task, project, [start, kernel], task["cases"], task["rounds"])
+    if results is None:
+        return "timing", None, {}, {}, said
+    speed, cases = speedup(results, str(kernel), str(start))
+    return "ok", speed, cases, {c: median(t[str(kernel)]) for c, t in results.items()}, None
+
+
+def plan_of(folder, known):
+    """The agent's own words about this try, from try.json."""
+    try:
+        said = read(folder / "try.json")
+        idea, lessons = said["idea"].strip(), said["lessons"]
+        assert idea and isinstance(lessons, list)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, AssertionError):
+        return None, 'Write try.json first: {"idea": "one plain line", "lessons": []}'
+    if unknown := [x for x in lessons if x not in known]:
+        return None, f"try.json names lessons you weren't given: {', '.join(map(str, unknown))}"
+    return dict(idea=idea.splitlines()[0][:200], lessons=lessons), None
+
+
 def attempt(folder):
-    job = json.loads((folder / "job.json").read_text())
-    task, project = load_task(job["project"], job["chip"]), ROOT / job["project"]
-    log = folder.parent / "attempts.jsonl"
-    with open(folder.parent / "gpu.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        used = sum(a["agent"] == job["agent"] and a["round"] == job["round"] for a in read_log(log))
-        if used >= job["tries"]:
-            return "No tries left. Write lesson.md and stop."
-        start = project / task["start"]
-        kept = folder.parent / "attempts" / f"{folder.name}-{used + 1}{start.suffix}"
+    """Test and time the kernel in an agent's folder. Returns what the agent gets to read."""
+    run, job = folder.parent, read(folder / "job.json")
+    about = read(run / "run.json")
+    task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
+    if (folder / "round.json").exists() or (folder / "finished.json").exists():
+        return "This round is over."
+    said, problem = plan_of(folder, job["lessons"])
+    if problem:
+        return problem
+    with alone():
+        log = read_log(run)
+        mine = [a for a in log if a["round"] == job["round"]]
+        used, errors = len(counted(mine)), len(mine) - len(counted(mine))
+        if used >= about["tries"]:
+            return "No tries left. Write lessons.json and finish."
+        number = len(log) + 1
+        kept = run / "attempts" / f"{number:02}{task['suffix']}"
         kept.parent.mkdir(exist_ok=True)
-        shutil.copy(folder / f"kernel{start.suffix}", kept)
+        shutil.copy(folder / f"kernel{task['suffix']}", kept)
+        start = project / task["start"]
         for header in start.parent.glob("*.h"):  # the original ones
             shutil.copy(header, kept.parent)
-
-        began, score, cases = time.time(), None, {}
-        passed, output = run(task["check"], project, kernel=kept)
-        if passed:
-            with tempfile.TemporaryDirectory() as temporary:
-                result = Path(temporary) / "result.json"
-                timed, output = run(task["time"], project, kernel=kept, start=start, output=result)
-                if timed:
-                    results = json.loads(result.read_text())["results"]
-                    score, cases = speed(results, str(kept), str(start))
-        record = {
-            "round": job["round"],
-            "agent": job["agent"],
-            "try": used + 1,
-            "idea": (folder / "idea.txt").read_text(encoding="utf-8").strip().splitlines()[0],
-            "passed": passed,
-            "speed": score,  # compared with the starting kernel
-            "cases": cases,
-            "kernel": f"attempts/{kept.name}",
-            "parent": job["parent"],
-            "problem": None if score else output[-1500:],
-            "seconds": round(time.time() - began, 1),
-            "time": time.strftime("%Y-%m-%d %H:%M:%S %z"),
-        }
-        with open(log, "a") as file:
-            file.write(json.dumps(record) + "\n")
-    left = f"{job['tries'] - used - 1} tries left."
-    if score is None:
-        return f"FAILED {'the timing' if passed else 'the tests'}. {left}\n{output}"
-    lines = "\n".join(f"  {case}: {value:.3f}x" for case, value in cases.items())
-    return f"Passed. {score:.3f}x the speed of the starting kernel. {left}\n{lines}"
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
-    print(attempt(parser.parse_args().folder.resolve()))
+        began = time.time()
+        kind, speed, cases, times, trouble = compile_test_time(task, project, kept, start)
+        if kind == "compile" and errors >= COMPILE_ERRORS * about["tries"]:
+            kind = "wrong"  # the free compile errors are used up, so this one costs a try
+        before = max([1.0] + [a["speed"] for a in log if a["speed"]])
+        record = dict(number=number, round=job["round"], **said, kind=kind, speed=speed)
+        record |= dict(gain=speed and speed / before, cases=cases, milliseconds=times)
+        record |= dict(kernel=f"attempts/{kept.name}", problem=trouble and trouble[-1500:])
+        record |= dict(seconds=round(time.time() - began, 1), ended=time.time(), time=now())
+        with open(run / "attempts.jsonl", "a", encoding="utf-8") as file:
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+    left = about["tries"] - used - (kind != "compile")
+    left = f"{left} {'try' if left == 1 else 'tries'} left."
+    if kind == "compile":
+        return f"Try {number} doesn't compile. That didn't use up a try. {left}\n{trouble}"
+    if speed is None:
+        what = "gives wrong answers" if kind == "wrong" else "failed while being timed"
+        return f"Try {number} {what}. {left}\n{trouble}"
+    lines = "\n".join(f"  {c}: {x:.2f}x, {times[c]:.2f} ms" for c, x in cases.items())
+    best = "the best so far" if speed > before else f"the best so far is {before:.2f}x"
+    return f"Try {number} is right, and {speed:.2f}x as fast as the start ({best}). {left}\n{lines}"

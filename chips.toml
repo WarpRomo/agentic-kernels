@@ -1,0 +1,20 @@
+# The chips the loop knows. To add yours, copy a section, and add a section with the same name to a
+# project's task.toml. Agents get `about` word for word.
+
+[rtx5060]
+about = "NVIDIA RTX 5060 Laptop GPU, 8 GB. 26 SMs (3,328 lanes in all, groups of 32 run together), 48 KB of shared memory per block at most, 256 registers of 32 bits per lane at most, FP16 and BF16 matrix units (mma.sync)."
+language = "CUDA C++, compiled by nvcc 13.2 with -O3 -std=c++17"
+suffix = ".cu"
+env = { CHIP = "nvidia" }
+
+[intel]
+about = "Intel graphics built into a Core Ultra 7 255HX (0x7d67), sharing the computer's memory. 64 execution units with 8 threads each, or 4 with 256 registers of 32 bytes. Sub-groups of 16 or 32. FP16 math. No matrix units (no XMX)."
+language = "OpenCL C 3.0 with Intel's sub-group extensions, compiled by Intel's driver with 256 registers per thread"
+suffix = ".cl"
+env = { CHIP = "intel" }
+
+[cpu]
+about = "Intel Core Ultra 7 255HX processor. 20 cores, 8 fast and 12 small, one thread each. AVX2, FMA, F16C and AVX-VNNI: 16 vector registers of 256 bits. No AVX-512, no AMX, no FP16 math (only conversion). 30 MB of L3 cache shared by all cores, 3 MB of L2 per fast core and 4 MB per four small cores."
+language = "C++17 with OpenMP and intrinsics, compiled by g++ 13 with -O3 -march=native -fopenmp"
+suffix = ".cpp"
+env = { CHIP = "cpu" }
