@@ -84,4 +84,7 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("--arch", required=True)
     args = parser.parse_args()
-    print(build(args.source.resolve(), args.arch))
+    try:
+        print(build(args.source.resolve(), args.arch))
+    except subprocess.CalledProcessError:  # the compiler has already said why
+        raise SystemExit(1) from None
