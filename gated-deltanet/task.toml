@@ -10,3 +10,15 @@ check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {ke
 time = "{python} -W ignore -m bench.bench --rounds {rounds} --impl {kernels} --output {output} --case {cases}"
 cases = ["1x 4096 tokens, 16 heads", "1x 4096 tokens, 32 heads", "1x 32768 tokens, 32 heads", "4x 4096 tokens, 32 heads", "16x 1024 tokens, 16 heads"]
 rounds = 25
+
+[npu]
+goal = "The forward pass of Gated DeltaNet, for heads of 128 channels. One launch runs your kernel on 4 cores at once, and each core takes one head and up to 128 tokens. Longer texts and more heads are more launches, and the state is carried from one to the next. The layout of the inputs and the output is fixed and explained at the top of the starting kernel."
+start = "kernels/npu/v0_plain.c"
+best = "kernels/npu/v2_agents.c"
+read = ["gdn/reference.py", "gdn/npu.py", "gdn/inputs.py", "kernels/npu/v0_plain.c"]
+compile = "{python} -m gdn.npu {kernel}"
+check = "{python} -W ignore -m pytest tests/test_gated_deltanet.py -q -x -p no:cacheprovider --impl {kernel}"
+time = "{python} -W ignore -m bench.bench_npu --rounds {rounds} --impl {kernels} --output {output} --case {cases}"
+cases = ["1x 128 tokens, 4 heads", "1x 1024 tokens, 4 heads", "1x 1024 tokens, 16 heads"]
+new_cases = ["1x 512 tokens, 32 heads", "1x 256 tokens, 8 heads", "1x 2048 tokens, 12 heads", "1x 384 tokens, 1 heads"]
+rounds = 5

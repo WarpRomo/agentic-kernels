@@ -1,11 +1,15 @@
 # Agentic kernels
 
-An agentic system that writes and tunes kernels and takes them from one chip to another. It runs on GPUs and CPUs today, and is
-built to extend to NPUs and other accelerators. The coding agent you already have writes the kernels. Tests against an exact reference decide whether a kernel is right, and timing on the real
-chip decides whether it is kept. What each agent learned goes into a knowledge base for the next one.
+An agentic system that writes and tunes kernels and takes them from one chip to another. It runs on GPUs, CPUs and an NPU today,
+and is built to extend to other accelerators. The coding agent you already have writes the kernels. Tests against an exact
+reference decide whether a kernel is right, and timing on the real chip decides whether it is kept. What each agent learned goes
+into a knowledge base for the next one.
 
 So far agents have used it on an NVIDIA and an Intel GPU, where they made
-[Gated DeltaNet](gated-deltanet/) up to 17% faster and [Flash Attention](flash-attention/) up to 2x faster than the kernels they started from.
+[Gated DeltaNet](gated-deltanet/) up to 17% faster and [Flash Attention](flash-attention/) up to 2x faster than the kernels they
+started from. On an Intel NPU, their Gated DeltaNet kernel is about 17.7x faster than plain C and about 3x faster than the one Claude
+Code wrote directly, also at four sizes the agents never saw, but OpenVINO is still 4.5 to 8.5x faster, because it can use the NPU's
+matrix hardware.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
@@ -43,7 +47,7 @@ project's exact tests, and a timer. Where each one stands:
 |---|---|
 | NVIDIA GPU, Intel GPU | Kernels tuned by agents, [with results](#results) |
 | CPU | Works through the loop with plain starting kernels. No agent has tuned one yet |
-| NPU | Planned, not supported yet |
+| Intel NPU, optional | Kernel tuned by agents. Works, but tested on one laptop and one NPU only. **A faulty kernel can make Windows reset the NPU:** [read this first](gated-deltanet/kernels/npu/#is-it-safe) |
 
 ## Run it with your own coding agent
 
@@ -58,13 +62,14 @@ python -m pytest loop/tests     # tries the loop itself, with a stand-in for the
 ```
 
 For a GPU, follow the setup in the README of [flash-attention](flash-attention/#try-it) (Intel) or
-[gated-deltanet](gated-deltanet/#try-it) (NVIDIA). These are ready to run:
+[gated-deltanet](gated-deltanet/#try-it) (NVIDIA). An Intel NPU needs [more setup](gated-deltanet/kernels/npu/#set-it-up), and we
+haven't tested installing npunlock, OpenVINO and Intel's MoviTools from scratch. These are ready to run:
 
 | Project | Chips |
 |---|---|
 | `log-linear-attention` | `cpu`, `rtx5060` |
 | `flash-attention` | `cpu`, `intel` |
-| `gated-deltanet` | `rtx5060` |
+| `gated-deltanet` | `rtx5060`, `npu` |
 
 The descriptions in [chips.toml](chips.toml) are of our laptop. If your chip is a different one, change them first, because the
 agents rely on them. On another NVIDIA GPU, also change `sm_120` in the project's `task.toml`.
@@ -84,9 +89,9 @@ and starts a new subagent for each round.
 other chips and the lessons in your knowledge base that fit. A round can use 100,000 tokens of your plan. The agents' code
 runs on your computer as you, [without a sandbox](loop/#safety).
 
-**What to expect today:** the results below come from an earlier version of the loop. The current one adds the knowledge
-base and moving between chips. It passes its tests, but hasn't done a full run with real agents yet. The knowledge
-base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Only Claude Code has been used so far.
+**What to expect today:** the GPU results below come from an earlier version of the loop. The current one adds the knowledge
+base and moving between chips. It passes its tests and has done one run with real agents, on the NPU: two agents, eight tries. Agents
+haven't moved a kernel to another chip with it yet. The knowledge base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Only Claude Code has been used so far.
 
 ## Results
 
@@ -107,7 +112,7 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 | | Kernels |
 |---|---|
-| **By the agent loop** | Gated DeltaNet v5 and Flash Attention v3 for Intel, the fastest here for their job |
+| **By the agent loop** | Gated DeltaNet v5 and Flash Attention v3 for Intel, the fastest here for their job, and Gated DeltaNet v2 for the NPU |
 | **By Claude Code directly, in one session** | All the others, including the ones the agents started from, plus the references, tests, benchmarks and the loop |
 
 ## Limitations
@@ -121,7 +126,6 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 - **What helps an agent most on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
   [experiment](loop/#the-experiment) is built but hasn't run yet.
-- **An NPU,** as a first chip that is neither a GPU nor a CPU.
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
 - **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 
@@ -132,6 +136,7 @@ instead of single kernels.
 
 - `sampler/baselines/vllm_triton/` is an unmodified copy of [vLLM](https://github.com/vllm-project/vllm)'s kernel, under Apache-2.0.
   [Where it came from](sampler/baselines/vllm_triton/PROVENANCE.md).
+- The NPU kernels run through [npunlock](https://github.com/hsfzxjy/npunlock), under Apache-2.0. It isn't included.
 - Everything else was written here, with Claude Code. Each project's README lists the papers and code it learned from.
 
 [Apache-2.0](LICENSE).

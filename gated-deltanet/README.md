@@ -107,6 +107,10 @@ Every number is in [RESULTS.md](RESULTS.md).
 - Tuned and measured on one laptop. FlashQLA is also built for much bigger GPUs, where this could look different.
 - Random inputs, one layer at a time. No whole model was timed.
 
+## On an Intel NPU
+
+There are also [C kernels for Intel's NPU](kernels/npu/), the best one written by the agent loop. OpenVINO is still 4.5 to 8.5x faster there.
+
 ## Files
 
 | | |

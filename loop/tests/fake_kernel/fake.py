@@ -12,5 +12,7 @@ else:
     text = open(rest[0]).read().strip()
     if command == "hidden" and text == "7":  # right in every test but this one
         sys.exit("7 is unlucky")
+    if text == "sick" and command == "check":  # the chip, not the kernel
+        print("the chip is not well"), sys.exit(75)
     if text == "broken" and command == "compile" or text == "wrong" and command == "check":
         sys.exit(f"it is {text}")

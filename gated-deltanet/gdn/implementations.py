@@ -81,4 +81,8 @@ for path in sorted(KERNELS.glob("v*.cu")):
 def get(name):
     """ "v4" or a path to a kernel. "v4:again" is v4 under a second name, to show the noise."""
     base = name.partition(":")[0]
+    if base.endswith(".c"):
+        from gdn.npu import Kernel
+
+        return Kernel(base, on_npu=not name.endswith(":rehearsal"))
     return compiled(Path(base).resolve()) if base.endswith(".cu") else IMPLEMENTATIONS[base]

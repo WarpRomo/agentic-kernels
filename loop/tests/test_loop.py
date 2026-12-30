@@ -99,6 +99,19 @@ def test_close_calls_are_timed_again(monkeypatch, ratios, gain, starts):
     assert len(gains) == starts and median(gains) == pytest.approx(gain)
 
 
+def test_a_sick_chip_stops_everything(work):
+    """It isn't the kernel's fault for sure, so no try is used up, and the round stays open."""
+    call("run", PROJECT, "cpu", "--name", "s", "--rounds", 1)
+    folder = work / "s" / "round-1"
+    (folder / "kernel.cpp").write_text("sick")
+    (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
+    said = call("try", folder, fails=True)
+    assert "needs someone" in said and "not well" in said
+    assert not (work / "s" / "attempts.jsonl").exists()
+    (folder / "kernel.cpp").write_text("2")
+    assert "3 tries left" in call("try", folder)
+
+
 def test_tries_run_out(work):
     _, log, _ = run(work, "2 3 4 5", "--tries", "2", rounds=1)
     assert [a["speed"] for a in log] == pytest.approx([2, 3])

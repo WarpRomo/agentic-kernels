@@ -24,6 +24,7 @@ import quiet
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(os.environ.get("AGENT_KERNELS_WORK", ROOT / "work"))
+NEEDS_SOMEONE = 75  # a project's command ends with this when its chip must not be used for now
 COMPILE_ERRORS = 3  # free compile errors per try
 CLOSE = 1.06  # a gain or loss smaller than this is timed again
 MORE_STARTS = (
@@ -102,7 +103,10 @@ def run_command(words, folder, env, seconds=300):
     except subprocess.TimeoutExpired:
         return False, f"stopped after {seconds} seconds"
     output = (done.stdout + done.stderr).replace(f"{ROOT}/", "").replace(f"{sys.prefix}/", "")
-    return done.returncode == 0, "\n".join(output.splitlines()[-40:])[-4000:]
+    output = "\n".join(output.splitlines()[-40:])[-4000:]
+    if done.returncode == NEEDS_SOMEONE:  # not the kernel's fault for sure, so it isn't logged
+        raise SystemExit(f"Stopped, and this try doesn't count. The chip needs someone:\n{output}")
+    return done.returncode == 0, output
 
 
 def time_kernels(task, project, kernels, cases, rounds):

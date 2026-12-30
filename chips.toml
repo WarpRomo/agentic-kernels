@@ -18,3 +18,9 @@ about = "Intel Core Ultra 7 255HX processor. 20 cores, 8 fast and 12 small, one 
 language = "C++17 with OpenMP and intrinsics, compiled by g++ 13 with -O3 -march=native -fopenmp"
 suffix = ".cpp"
 env = { CHIP = "cpu" }
+
+[npu]
+about = "Intel AI Boost, the NPU in a Core Ultra 7 255HX (NPU 3720). A kernel runs on its 4 small programmable cores (ACT-SHAVE), one invocation each, with no way to talk to each other. Each has two input blocks and one output block of 128 KB in fast on-chip memory, which is copied in and out for every launch. Vectors of 128 bits: 4 numbers in FP32. The compiler doesn't seem to turn plain loops into vectors by itself. The matrix hardware next to the cores can't be used from a kernel. Its clock and the cost of each instruction aren't documented."
+language = "C (gnu11) with clang's and gcc's common vector extensions, such as __attribute__((vector_size(16))) and __builtin_convertvector, compiled by Intel's compiler at -O2. The same file is first run on the processor by gcc, with memory checks, at most 60 million steps per core and at most 4,096 bytes of stack. Too much stack or a step out of bounds counts as a compile error. No assembly, no other includes, no #if, no ## in macros, no __builtin_shave functions. Load and store FP16 as single numbers of __fp16, or as vectors of short that you convert yourself: so far, kernels with vectors of __fp16 crashed this compiler or gave NaN, and it has no _Float16 and no half."
+suffix = ".c"
+env = { CHIP = "npu" }

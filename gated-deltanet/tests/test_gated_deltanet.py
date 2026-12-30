@@ -3,14 +3,14 @@
 import pytest
 import torch
 
-from gdn.inputs import make
+from gdn.inputs import DEVICE, make
 from gdn.reference import error, reference
 
 LIMIT = 0.006  # flash-linear-attention's own kernels reach about 0.0035 on these inputs
 
 
 def random_state(batch, heads):
-    return torch.randn(batch, heads, 128, 128, device="cuda")
+    return torch.randn(batch, heads, 128, 128, device=DEVICE)
 
 
 def check(run, inputs, state=None):
@@ -85,7 +85,7 @@ def test_stays_in_bounds(run):
     inputs = make(1, 100, 2)
     guarded = []
     for x in inputs:
-        padded = torch.full((1, 164, *x.shape[2:]), float("nan"), device="cuda", dtype=x.dtype)
+        padded = torch.full((1, 164, *x.shape[2:]), float("nan"), device=DEVICE, dtype=x.dtype)
         padded[:, :100] = x
         guarded.append(padded[:, :100])
     check(run, guarded)
