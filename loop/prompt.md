@@ -13,7 +13,7 @@ How to work:
 1. Work out where the time goes before you change anything.
 2. Pick an idea, start from the best version so far, and change the kernel.
 3. Write `try.json`: `{{"idea": "one plain line, at most 12 words", "lessons": []}}`. In `lessons`, put the ids of lessons from `notes.md` that this change uses, if any.
-4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, and longer when the computer is busy. Use a long timeout, or run it in the background and wait. If it times out, run the same command again without changing anything.
+4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, and longer when the computer is busy. Use a long timeout, or run it in the background and wait for that one command. If it times out, run the same command again without changing anything. Other work on this computer writes its output next to yours, so never list or read output that isn't from your own command.
 5. Decide what to do with the result. You have {tries} tries. A kernel that gives wrong answers uses one up, one that doesn't compile doesn't.
 
 Rules:

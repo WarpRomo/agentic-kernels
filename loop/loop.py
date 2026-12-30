@@ -296,7 +296,10 @@ def outside(steps, folder):
     """Every tool call that could go online, or names a place outside the agent's own folder."""
     mine = [str(folder), str(HERE), shown(folder), "/dev/null"]
     mine += re.findall(r"\S*/\S*", os.environ.get("AGENT_PYTHON", ""))
-    mine = [re.escape(x.replace("\\", "/").lower()) for x in mine]
+    mine = [x.replace("\\", "/").lower() for x in mine]
+    mine += [re.sub(r"^(?:/mnt)?/([a-z])/|^([a-z]):/", r"/\1\2/", x) for x in mine]  # in Git Bash
+    # and what Claude Code saved of one background command, by its exact name
+    mine = [*map(re.escape, mine), r"\S*/tasks/\w+\.output"]
     allowed, found = re.compile(rf"(?:{'|'.join(mine)})(?:/|$)"), []
     for _, _, calls in steps:
         for name, given in calls:

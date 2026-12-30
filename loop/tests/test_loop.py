@@ -210,6 +210,15 @@ def test_looking_outside_is_noticed(monkeypatch, tool, given, flagged):
     assert bool(loop.outside([(0, {}, [(tool, given)])], Path("/w/run/round-1"))) == flagged
 
 
+def test_own_places_on_windows(monkeypatch):
+    monkeypatch.setattr(loop, "shown", lambda path: "D:\\w\\run\\round-1")
+    look = lambda command: loop.outside(  # noqa: E731
+        [(0, {}, [("Bash", {"command": command})])], Path("/mnt/d/w/run/round-1")
+    )
+    assert not look("cd /d/w/run/round-1; cat notes.md") and look("cat /d/w/run/round-2/notes.md")
+    assert not look("cat /c/temp/tasks/b0iq.output") and look("cat /c/temp/tasks/*.output")
+
+
 def test_waits_for_quiet(monkeypatch, capsys):
     seen = iter(["GPU 90%", None, "GPU 80%", None, None, None])
     monkeypatch.setattr(quiet, "busy", lambda: next(seen))
