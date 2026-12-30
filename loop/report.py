@@ -120,10 +120,8 @@ def main():
     page += f"![Speed of every attempt](attempts.svg)\n\n{table(log)}\n"
     page += f"## What the agents learned\n\n{knowledge.write(knowledge.load(run / 'lessons.json'))}"
     (run / "README.md").write_text(page, encoding="utf-8")
-    print(
     best = ([1.0] + [a["speed"] for a in log if a["kept"]])[-1]
     print(f"{run}: {len(log)} attempts, best {best:.2f}x")
-    )
 
 
 if __name__ == "__main__":
