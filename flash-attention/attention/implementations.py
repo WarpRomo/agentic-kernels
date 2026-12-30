@@ -1,6 +1,7 @@
 """Every implementation as a function (q, k, v, causal) -> out."""
 
 import ctypes
+import os
 from pathlib import Path
 
 import torch
@@ -65,7 +66,10 @@ def rounded(q, k, v, causal=False):
     return out.to(q.dtype)
 
 
-if torch.cuda.is_available():
+# Which chip to use: nvidia, intel or cpu. Without CHIP it's the first GPU that is there.
+CHIP = os.environ.get("CHIP") or ("nvidia" if torch.cuda.is_available() else "intel")
+
+if CHIP == "nvidia":
     DEVICE, TYPES = "cuda", {"bf16": torch.bfloat16, "fp16": torch.float16}
     IMPLEMENTATIONS = {
         "naive": pytorch(SDPBackend.MATH),
@@ -75,6 +79,14 @@ if torch.cuda.is_available():
     YARDSTICK = IMPLEMENTATIONS["pytorch-flash"]  # the accuracy to match
     for path in sorted(KERNELS.glob("v*.cu")):
         IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
+elif CHIP == "cpu":
+    from attention import cpu
+
+    DEVICE, TYPES = "cpu", {"fp16": torch.float16}
+    YARDSTICK = rounded
+    IMPLEMENTATIONS = {
+        path.stem.split("_")[0]: cpu.Kernel(path) for path in sorted(cpu.KERNELS.glob("v*.cpp"))
+    }
 else:
     from attention import intel
 
@@ -93,6 +105,8 @@ def get(name):
     "v2:again" is the same kernel under another name, which shows the timing noise.
     "v2:N=32,WARPS=8" compiles it with -DTUNE_N=32 -DTUNE_WARPS=8."""
     base, _, options = name.partition(":")
+    if base.endswith(".cpp"):
+        return cpu.Kernel(Path(base).resolve())
     if base.endswith(".cl"):
         return intel.Kernel(Path(base))
     if base.endswith(".cu"):

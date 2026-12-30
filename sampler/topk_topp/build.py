@@ -1,4 +1,4 @@
-"""Compile a kernel into a shared library: nvcc for NVIDIA, hipcc for AMD.
+"""Compile a kernel into a shared library: nvcc for NVIDIA, hipcc for AMD, g++ for a CPU.
 
 The same file is in every project, so that each folder works on its own.
 """
@@ -28,7 +28,7 @@ def find_nvcc() -> str:
 
 
 def command(source: Path, target: Path, arch: str, defines=()) -> list[str]:
-    """arch: sm_120 for an RTX 5060, gfx942 for an MI300X."""
+    """arch: sm_120 for an RTX 5060, gfx942 for an MI300X, cpu for the processor we run on."""
     out = [
         *(f"-D{d}" for d in defines),
         "-O3",
@@ -38,6 +38,8 @@ def command(source: Path, target: Path, arch: str, defines=()) -> list[str]:
         str(target),
         str(source),
     ]
+    if arch == "cpu":
+        return [os.environ.get("CXX", "g++"), "-march=native", "-fopenmp", "-fPIC", *out]
     if arch.startswith("gfx"):
         hipcc = shutil.which("hipcc") or "/opt/rocm/bin/hipcc"
         return [hipcc, "-x", "hip", f"--offload-arch={arch}", "-fPIC", *out]
