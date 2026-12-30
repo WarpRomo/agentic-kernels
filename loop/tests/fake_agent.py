@@ -62,7 +62,14 @@ def main():
             uses = []
             time.sleep(0.01)
     new = [
-        dict(kind="do", lesson="Do less.", why="It is less.", holds_when="Always.", tries=mine[-1:])
+        dict(
+            kind="do",
+            lesson="Do less.",
+            why="It is less.",
+            how="Skip it.",
+            holds_when="Always.",
+            tries=mine[-1:],
+        )
     ]
     verdicts = [dict(id=x, verdict="carried over", note="It did.") for x in given]
     (folder / "lessons.json").write_text(json.dumps(dict(new=new, given=verdicts)))

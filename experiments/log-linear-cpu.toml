@@ -1,0 +1,12 @@
+# The experiment: Log-Linear Attention, from an NVIDIA GPU to a CPU. Fixed before any run.
+
+project = "log-linear-attention"
+sources = ["rtx5060"]  # every repeat has its own source run, so no result hangs on one of them
+targets = ["cpu"]
+arms = ["nothing", "kernel", "lessons", "both"]
+main = [["lessons", "nothing"], ["lessons", "kernel"]]  # the other comparisons are exploratory
+repeats = 5
+rounds = 2
+tries = 4
+starts = 5
+seed = 2

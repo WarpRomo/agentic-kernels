@@ -1,0 +1,71 @@
+"""Wait until the computer is quiet, because a game or a big build makes every timing wrong.
+
+It looks at the processor and at NVIDIA GPUs. AGENT_KERNELS_BUSY can add a command that prints a
+percentage, for what can't be seen from here, like the Windows side of WSL.
+"""
+
+import os
+import subprocess
+import time
+
+MOST = {"processor": 15, "GPU": 25, "computer": 20}  # percent in use. An idle desktop is below
+
+
+def number(command):
+    """The largest number a command prints, or None if it can't say."""
+    try:
+        done = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30)
+        return max(float(x) for x in done.stdout.split())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def processor(seconds=1.0):
+    """How much of all cores is in use, in percent."""
+
+    def ticks():
+        with open("/proc/stat") as file:
+            found = [int(x) for x in file.readline().split()[1:9]]
+        return sum(found), found[3] + found[4]  # all, idle
+
+    (all_before, idle_before) = ticks()
+    time.sleep(seconds)
+    (all_after, idle_after) = ticks()
+    return 100 * (1 - (idle_after - idle_before) / max(1, all_after - all_before))
+
+
+def busy():
+    """What is in use too much right now, in words, or None."""
+    uses = {"processor": processor()}
+    uses["GPU"] = number("nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits")
+    if command := os.environ.get("AGENT_KERNELS_BUSY"):
+        uses["computer"] = number(command)
+    over = [f"{name} {use:.0f}%" for name, use in uses.items() if use and use > MOST[name]]
+    return ", ".join(over) or None
+
+
+def wait(looks=8, pause=2):
+    """Wait until it stays quiet for a while: a game uses little for a few seconds now and then."""
+    seen, told = 0, False
+    while seen < looks:
+        if what := busy():
+            seen = 0
+            if not told:
+                print(f"In use: {what}. Waiting, because times would be wrong.", flush=True)
+                told = True
+        else:
+            seen += 1
+        if seen < looks:
+            time.sleep(pause)
+
+
+def undisturbed(timing, looks=5, pause=2):
+    """Run timing() when it's quiet, and again if something else turned up before it ended."""
+    while True:
+        wait(looks=3)
+        result = timing()
+        for _ in range(looks):  # our own work needs a moment to fade
+            if not busy():
+                return result
+            time.sleep(pause)
+        print("Something else started, so these times don't count.", flush=True)

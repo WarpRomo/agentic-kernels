@@ -1,9 +1,11 @@
 """The loop from start to end, with a stand-in for the agent and a made-up kernel."""
 
+import fcntl
 import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,7 @@ import pytest
 LOOP = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(LOOP))
 import knowledge
+import quiet
 
 import loop
 
@@ -116,7 +119,7 @@ def test_by_hand(work):
     (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
     assert "is right" in call("try", folder)
     assert "can't be read" in call("finish", folder)
-    bad = dict(kind="do", lesson="x" * 251, why="y", holds_when="z", tries=[9])
+    bad = dict(kind="do", lesson="x" * 251, why="y", how="h", holds_when="z", tries=[9])
     (folder / "lessons.json").write_text(json.dumps(dict(new=[bad], given=[])))
     said = call("finish", folder)
     assert "251 letters" in said and "your own tries" in said
@@ -157,3 +160,36 @@ def test_a_broken_start_is_refused(work, monkeypatch):
 def test_looking_outside_is_noticed(monkeypatch, tool, given, flagged):
     monkeypatch.delenv("AGENT_ON_WINDOWS", raising=False)
     assert bool(loop.outside([(0, {}, [(tool, given)])], Path("/w/run/round-1"))) == flagged
+
+
+def test_waits_for_quiet(monkeypatch, capsys):
+    seen = iter(["GPU 90%", None, "GPU 80%", None, None, None])
+    monkeypatch.setattr(quiet, "busy", lambda: next(seen))
+    quiet.wait(looks=3, pause=0)
+    assert next(seen, "used up") == "used up" and "Waiting" in capsys.readouterr().out
+
+
+def test_times_again_when_disturbed(monkeypatch):
+    answers = iter([None] * 3 + ["GPU 90%"] * 5 + [None] * 3 + ["processor 50%", None])
+    monkeypatch.setattr(quiet, "busy", lambda: next(answers))
+    monkeypatch.setattr(quiet.time, "sleep", lambda s: None)
+    runs = []
+    assert quiet.undisturbed(lambda: runs.append(1) or len(runs)) == 2
+
+
+def test_asking_twice_counts_once(work):
+    """An agent whose command timed out asks again while the first one is still running."""
+    call("run", PROJECT, "cpu", "--name", "d", "--rounds", 1)
+    folder = work / "d" / "round-1"
+    (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
+    (work / "chip.lock").touch()
+    with open(work / "chip.lock", "w") as lock:  # keeps the first one waiting
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        command = [sys.executable, str(LOOP / "loop.py"), "try", str(folder)]
+        both = []
+        for _ in range(2):
+            both.append(subprocess.Popen(command, stdout=subprocess.PIPE, text=True))
+            time.sleep(1)
+    said = [p.communicate()[0] for p in both]
+    assert said[0] == said[1] and "3 tries left" in said[0]
+    assert len((work / "d" / "attempts.jsonl").read_text().splitlines()) == 1

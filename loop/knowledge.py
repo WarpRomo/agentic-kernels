@@ -3,9 +3,9 @@
     python loop/knowledge.py show [kernel] [--chip cpu]
     python loop/knowledge.py merge <a run's folder>
 
-Agents write the words and the loop writes the numbers. A lesson says what to do, why it works and
-when it should hold. Its evidence is a list of measured tries. When an agent uses a lesson on
-another chip, that try is added, so a lesson shows where it carried over and where it didn't.
+Agents write the words and the loop writes the numbers. A lesson says what to do, why it works, how
+to do it and when it should hold. Its evidence is a list of measured tries. When an agent uses a
+lesson on another chip, that try is added, so a lesson shows where it carried over and where not.
 """
 
 import argparse
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "knowledge.json"
-LIMITS = {"lesson": 250, "why": 300, "holds_when": 200}  # letters
+LIMITS = {"lesson": 250, "why": 300, "how": 700, "holds_when": 300}  # letters
 MOST = 4  # lessons per round
 SHOWN = 24  # lessons an agent gets at most
 VERDICTS = ("carried over", "did not carry over", "misled", "not tried")
@@ -132,7 +132,7 @@ def write(lessons):
     text = ""
     for x in lessons:
         text += f"**{x['id']}** ({x['kind']}): {x['lesson']}\n"
-        text += f"- Why: {x['why']}\n- Should hold when: {x['holds_when']}\n"
+        text += f"- Why: {x['why']}\n- How: {x['how']}\n- Should hold when: {x['holds_when']}\n"
         text += f"- Measured: {measured(x)}\n"
         for v in x["verdicts"]:
             text += f"- On {v['chip']} it {v['verdict']}. {v['note']}".rstrip() + "\n"

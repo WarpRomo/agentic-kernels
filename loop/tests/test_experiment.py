@@ -17,6 +17,7 @@ project = "loop/tests/fake_kernel"
 sources = ["rtx5060"]
 targets = ["cpu"]
 arms = ["nothing", "kernel", "lessons", "both"]
+main = [["lessons", "nothing"], ["lessons", "kernel"]]
 repeats = {repeats}
 rounds = 2
 tries = 2
@@ -74,7 +75,9 @@ def test_a_whole_experiment(tmp_path):
     assert all(x["halfway"]["tries"] == 2 and x["halfway"]["tokens"] == 330 for x in runs)
     assert found["runs"][0]["wrong"] == 1 and len(found["lessons"]) == 2
     page = (tmp_path / "small" / "README.md").read_text()
-    assert "too few runs" in page and (tmp_path / "small" / "cpu.svg").exists()
+    extra = {x["arm"]: x["extra_letters"] for x in runs}
+    assert extra["nothing"] == 0 and extra["both"] == extra["kernel"] + extra["lessons"] > 0
+    assert "can't show which arm" in page and (tmp_path / "small" / "cpu.svg").exists()
 
 
 def test_redo(tmp_path):
@@ -87,3 +90,22 @@ def test_redo(tmp_path):
     assert name in call(tmp_path, "run", file)
     file.write_text(ABOUT.format(repeats=2))
     assert "changed since" in call(tmp_path, "run", file, fails=True)
+
+
+def test_chance():
+    assert experiment.chance([2, 3, 4], [5, 6, 7]) == pytest.approx(2 / 20)
+    assert experiment.chance([1, 2, 3, 4, 5], [6, 7, 8, 9, 10]) == pytest.approx(2 / 252)
+    assert experiment.chance([2, 2, 2], [2, 2, 2]) == 1
+
+
+def test_comparisons():
+    about = dict(arms=["nothing", "kernel", "lessons"], repeats=5)
+    about["main"] = [["lessons", "nothing"], ["lessons", "kernel"]]
+    speeds = dict(nothing=[10, 11, 12, 13, 14], kernel=[20, 25, 30, 35, 40])
+    speeds["lessons"] = [21, 24, 31, 34, 41]
+    runs = [dict(arm=a, repeat=r, speed=x) for a, xs in speeds.items() for r, x in enumerate(xs, 1)]
+    found = experiment.compare(runs, about).splitlines()
+    assert "real difference" in found[4] and found[4].startswith("| lessons vs nothing")
+    assert "not shown" in found[5] and "exploratory" in found[6]
+    runs[-1]["speed"] = None  # it was wrong in the final race
+    assert "1 runs gave wrong answers" in experiment.compare(runs, about)

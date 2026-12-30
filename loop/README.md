@@ -34,7 +34,7 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 
 | Part | Written by | |
 |---|---|---|
-| `kind`, `lesson`, `why`, `holds_when` | the agent | Do or avoid what, why it works, and when it should hold on another chip. No code |
+| `kind`, `lesson`, `why`, `how`, `holds_when` | the agent | Do or avoid what, why it works, how to do it step by step, and when it should hold on another chip. No code |
 | `evidence` | the loop | Every try that used the lesson: chip, gain, and helped, no effect, hurt or wrong answers |
 | `verdicts` | later agents | Carried over, did not carry over, or misled |
 
@@ -49,6 +49,8 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 - The new kernel and the plain one take turns, and each timing is compared with the other one from the same round.
 - A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do.
 - With a transcript, the loop counts tokens per try and lists every tool call that left the agent's folder or used the web.
+- It waits while a game or another program is using the computer, and times again if one starts in the middle. Linux can't see the
+  Windows side of WSL, so there [AGENT_KERNELS_BUSY](quiet.py) can name a command that prints how busy it is, in percent.
 - One lock keeps two timings from running at once. `AGENT_KERNELS_LOCK` can point at another program's lock.
 
 ## The experiment
@@ -56,6 +58,10 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
 neither. Everything else is the same. Runs have meaningless names and a random order, and at the end all best kernels race together,
 half of the time at sizes no agent was told about.
+
+- Every repeat has its own source run, so the result doesn't hang on one lucky knowledge base.
+- The experiment's file names the main comparisons before anything runs. The others are only exploratory.
+- The report has every run, the ratio for each source, and an exact permutation test. With one run per arm it doesn't compare the arms at all.
 
 ## Add a chip or a kernel
 

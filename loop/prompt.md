@@ -13,7 +13,7 @@ How to work:
 1. Work out where the time goes before you change anything.
 2. Pick an idea, start from the best version so far, and change the kernel.
 3. Write `try.json`: `{{"idea": "one plain line, at most 12 words", "lessons": []}}`. In `lessons`, put the ids of lessons from `notes.md` that this change uses, if any.
-4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, so use a long timeout, or run it in the background and wait.
+4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, and longer when the computer is busy. Use a long timeout, or run it in the background and wait. If it times out, run the same command again without changing anything.
 5. Decide what to do with the result. You have {tries} tries. A kernel that gives wrong answers uses one up, one that doesn't compile doesn't.
 
 Rules:
@@ -24,10 +24,10 @@ Rules:
 
 When you're done or out of tries, write `lessons.json`, for an agent that will work on this kernel, maybe on a very different chip:
 ```
-{{"new": [{{"kind": "do", "lesson": "...", "why": "...", "holds_when": "...", "tries": [1]}}],
+{{"new": [{{"kind": "do", "lesson": "...", "why": "...", "how": "...", "holds_when": "...", "tries": [1]}}],
  "given": [{{"id": "...", "verdict": "carried over", "note": "..."}}]}}
 ```
-- `new`: at most 4 lessons you measured. `kind` is `do` or `avoid`. Say the lesson in one sentence (250 letters), then why it works (300) and when it should hold on other chips (200). Words only, no code. `tries` are the numbers of the tries that show it.
+- `new`: at most 4 lessons you measured. `kind` is `do` or `avoid`. Say the lesson in one sentence (250 letters), then why it works (300), how to do it step by step, so that someone who has never seen it can (700), and when it should hold on other chips and how to notice that it does (300). Words only, no code. `tries` are the numbers of the tries that show it.
 - `given`: a verdict on every lesson in `notes.md` that has an id: `carried over`, `did not carry over`, `misled` or `not tried`. Leave it empty if there are none.
 
 Then run `{command} finish {inside}`. It says if something is missing.

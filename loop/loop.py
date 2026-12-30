@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import knowledge
+import quiet
 from attempt import (
     ROOT,
     WORK,
@@ -67,6 +68,8 @@ def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
     knowledge.save(list(lessons), run / "given.json")
     knowledge.save(list(lessons), run / "lessons.json")
     about = dict(project=project, chip=chip, rounds=rounds, tries=tries, patience=patience)
+    code = [p.read_text(encoding="utf-8") for p in run.glob("kernels/*/*")]
+    about["extra_letters"] = len(knowledge.write(lessons)) + sum(map(len, code))
     write(run / "run.json", about | dict(began=now()))
 
 
@@ -281,6 +284,7 @@ def advance(run, max_tokens=0):
 
 
 def hand_over(folder, again):
+    quiet.wait()
     print("\n1. Start one new subagent with exactly this prompt, and nothing else:\n")
     print(f"   Read {shown(folder / 'prompt.md')} and do what it says.")
     print(
@@ -292,6 +296,7 @@ def hand_over(folder, again):
 
 def run_agent(folder, agent):
     """Start an agent by command, with its prompt at the end, and wait for it."""
+    quiet.wait()
     prompt = (folder / "prompt.md").read_text(encoding="utf-8")
     log = folder / "agent.jsonl"
     with open(log, "w", encoding="utf-8") as output:

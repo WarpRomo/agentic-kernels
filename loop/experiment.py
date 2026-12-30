@@ -10,6 +10,7 @@ the agents nor whoever starts them can tell the arms apart from the names.
 """
 
 import argparse
+import itertools
 import math
 import random
 import shutil
@@ -178,6 +179,7 @@ class Experiment:
                 | dict(speed=mean(cases), practice=mean(old), new=mean(new), cases=cases)
                 | dict(after_each_try=after, wrong=sum(a["kind"] == "wrong" for a in log))
                 | dict(compile_errors=len(read_log(run)) - len(log))
+                | dict(extra_letters=read(run / "run.json")["extra_letters"])
                 | dict(tokens=total(r["tokens"] for r in rounds))
                 | dict(outside=[o for r in rounds for o in r.get("outside", [])])
             )
@@ -233,12 +235,12 @@ class Experiment:
             runs = [x for x in found["runs"] if x["chip"] == chip]
             (output / f"{chip}.svg").write_text(chart(runs, self.about["arms"]), encoding="utf-8")
             page += f"## {chip}\n\n![Every run on {chip}]({chip}.svg)\n\n"
-            page += (
-                table(runs, self.about["arms"]) + "\n" + compare(runs, self.about["arms"]) + "\n"
-            )
+            page += table(runs, self.about["arms"]) + "\n" + compare(runs, self.about) + "\n"
         sources = [x for x in found["runs"] if x["chip"] not in self.about["targets"]]
         if sources:
             page += "## Where the kernels and lessons came from\n\n" + table(sources, ["nothing"])
+        page += "\nExtra to read is about how many tokens of lessons and kernels an agent was "
+        page += "given, at 4 letters per token.\n"
         page += "\n## What became of the lessons\n\n" + lesson_table(found["lessons"])
         for x in found["redone"]:
             page += f"\nRun {x['again']} ({x['arm']}) was done again. {x['why']}\n"
@@ -272,30 +274,68 @@ def in_order(runs, arms):
 
 def table(runs, arms):
     text = "| Given | Repeat | Speedup | Practice sizes | New sizes | Tries to halfway | Wrong | "
-    text += "Doesn't compile | Tokens |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n"
+    text += "Doesn't compile | Extra to read | Tokens |\n"
+    text += "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
     for x in in_order(runs, arms):
         text += f"| {x['arm']} | {x['repeat']} | **{cell(x['speed'], '{:.2f}x')}** | "
         text += f"{cell(x['practice'], '{:.2f}x')} | {cell(x['new'], '{:.2f}x')} | "
         text += f"{cell(x['halfway']['tries'])} | {x['wrong']} | {x['compile_errors']} | "
+        text += f"{x['extra_letters'] // 4:,} | "
         text += f"{cell(x['tokens'], '{:,}')} |\n"
     return text
 
 
-def compare(runs, arms):
-    """In words: which arms differ from "nothing" by more than the runs differ among themselves."""
-    speeds = {a: [x["speed"] for x in runs if x["arm"] == a and x["speed"]] for a in arms}
-    plain, text = speeds.get("nothing", []), ""
-    for arm in arms:
-        if arm == "nothing" or not plain or not speeds[arm]:
+def chance(ours, theirs):
+    """How often a random split of the same runs gives averages at least this far apart (on a log
+    scale). An exact permutation test, two-sided."""
+    logs = [math.log(x) for x in [*ours, *theirs]]
+    everything, n = sum(logs), len(ours)
+
+    def gap(part):
+        return abs(sum(part) / n - (everything - sum(part)) / (len(logs) - n))
+
+    seen = gap(logs[:n]) - 1e-9
+    splits = [gap(part) >= seen for part in itertools.combinations(logs, n)]
+    return sum(splits) / len(splits)
+
+
+def compare(runs, about):
+    """The comparisons chosen before the experiment, then the others, which are only exploratory."""
+    if about["repeats"] < 3:
+        return (
+            "This few runs show what a run costs and if the setup works. They can't show which arm "
+            "is better.\n"
+        )
+    by_arm = {a: {x["repeat"]: x["speed"] for x in runs if x["arm"] == a} for a in about["arms"]}
+    main = [tuple(x) for x in about["main"]]
+    others = [x for x in itertools.combinations(about["arms"], 2)]
+    others = [x for x in others if x not in main and x[::-1] not in main]
+    limit = 0.05 / len(main)
+    text = f"A main comparison counts as a real difference below {limit:g}, which is 0.05 shared "
+    text += f"by {len(main)}. The ratio compares geometric means. "
+    text += "Each repeat has its own source run.\n\n"
+    text += "| | Ratio | Chance of a gap this big by luck | Ratio for each source | |\n"
+    text += "|---|---:|---:|---|---|\n"
+    for one, two in main + others:
+        ours, theirs = ([x for x in by_arm[a].values() if x] for a in (one, two))
+        if not ours or not theirs:
             continue
-        ratio = median(speeds[arm]) / median(plain)
-        if min(len(plain), len(speeds[arm])) < 3:
-            verdict = "too few runs to tell this from luck"
-        elif min(speeds[arm]) > max(plain) or max(speeds[arm]) < min(plain):
-            verdict = "the ranges don't overlap"
-        else:
-            verdict = "the ranges overlap, so this may be luck"
-        text += f"- **{arm}:** {ratio:.2f}x the speed of nothing, comparing medians ({verdict}).\n"
+        ratio = mean(dict(enumerate(ours))) / mean(dict(enumerate(theirs)))
+        luck = chance(ours, theirs)
+        pairs = [
+            f"{by_arm[one][r] / by_arm[two][r]:.2f}x"
+            for r in sorted(by_arm[one])
+            if by_arm[one][r] and by_arm[two].get(r)
+        ]
+        verdict = "exploratory"
+        if (one, two) in main:
+            verdict = "**real difference**" if luck < limit else "not shown"
+        text += f"| {one} vs {two} | {ratio:.2f}x | {luck:.3f} | {', '.join(pairs)} | {verdict} |\n"
+    failed = [x for x in runs if not x["speed"]]
+    if failed:
+        text += (
+            f"\n{len(failed)} runs gave wrong answers in the final race and aren't in this table.\n"
+        )
     return text
 
 

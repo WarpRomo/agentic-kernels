@@ -20,6 +20,8 @@ import tomllib
 from pathlib import Path
 from statistics import median
 
+import quiet
+
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(os.environ.get("AGENT_KERNELS_WORK", ROOT / "work"))
 COMPILE_ERRORS = 3  # free compile errors per try
@@ -99,7 +101,8 @@ def time_kernels(task, project, kernels, cases, rounds):
         output = Path(temporary) / "result.json"
         names = " ".join(shlex.quote(str(k)) for k in kernels)
         words = command(task, "time", kernels=names, cases=cases, output=output, rounds=rounds)
-        worked, said = run_command(words, project, task["env"], 1200)
+        run = lambda: run_command(words, project, task["env"], 1200)  # noqa: E731
+        worked, said = quiet.undisturbed(run)
         if not worked:
             return None, said
         return {r["case"]: r["milliseconds"] for r in read(output)["results"]}, None
@@ -145,7 +148,21 @@ def plan_of(folder, known):
 
 
 def attempt(folder):
-    """Test and time the kernel in an agent's folder. Returns what the agent gets to read."""
+    """Test and time the kernel in an agent's folder. Returns what the agent gets to read. Waiting
+    for a quiet computer can take longer than an agent's patience. If it asks again meanwhile, it
+    gets the answer to the try that is already running, and that isn't counted twice."""
+    with open(folder / "try.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return (folder / "answer.txt").read_text(encoding="utf-8")
+        answer = one_try(folder)
+        (folder / "answer.txt").write_text(answer, encoding="utf-8")
+        return answer
+
+
+def one_try(folder):
     run, job = folder.parent, read(folder / "job.json")
     about = read(run / "run.json")
     task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
