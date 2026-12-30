@@ -100,7 +100,7 @@ def main():
     print(json.dumps(info, indent=1))
     print(f"{'milliseconds':28}" + "".join(f"{name:>24}" for name in functions))
     results = []
-    order = random.Random(0)
+    order = random.Random()
     for case in args.case:
         batch, tokens, heads = CASES[case]
         inputs = make(batch, tokens, heads, args.keep)

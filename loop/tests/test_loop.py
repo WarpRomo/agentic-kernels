@@ -160,6 +160,15 @@ def test_lessons_on_another_chip(work, monkeypatch):
     assert [x["id"] for x in knowledge.choose(base, PROJECT, "cpu", ["rtx5060"])] == [first]
 
 
+def test_lessons_from_a_wrong_run_stay_out(work):
+    run(work, "2", name="first", rounds=1)
+    (work / "first" / "do-not-merge.txt").write_text("The times were wrong.")
+    base = []
+    with pytest.raises(SystemExit, match="times were wrong"):
+        knowledge.merge(base, work / "first")
+    assert base == []
+
+
 def test_by_hand(work):
     """The way a coding agent drives it."""
     said = call("run", PROJECT, "cpu", "--name", "b", "--rounds", 1)

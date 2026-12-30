@@ -11,6 +11,7 @@ import random
 import sys
 import time
 from pathlib import Path
+from statistics import median
 
 import torch
 
@@ -27,11 +28,36 @@ CASES = {
 }
 
 
+def turn(once, rest=20, least=50):
+    """One kernel's turn: calls that add up to `least` milliseconds. What runs in the first `rest`
+    milliseconds doesn't count, because cores that slept while another kernel ran need time to wake
+    up. A kernel slower than all that runs once."""
+    times, spent = [], 0
+    while spent < rest + least or not times:
+        value = once()
+        if spent >= rest or value >= rest + least:
+            times.append(value)
+        spent += value
+    return median(times)
+
+
+def groups(once, apart=10):
+    """Which kernels take turns with each other: {name: ms of one call} -> lists of names. Those over
+    `apart` times slower than the fastest go first, among themselves. Between fast ones they would
+    let the other cores sleep for a second, and that shows in the next turn, however long it is."""
+    fast = [name for name in once if once[name] <= apart * min(once.values())]
+    return [group for group in ([n for n in once if n not in fast], fast) if group]
+
+
 def milliseconds(run, inputs, least=4):
     """The time of one call. On a GPU, enough calls after each other to last `least` ms."""
     if CHIP == "cpu":
-        run(*inputs)
-        return run.seconds * 1e3
+
+        def once():
+            run(*inputs)
+            return run.seconds * 1e3
+
+        return turn(once)
 
     def several(calls):
         start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
@@ -74,7 +100,7 @@ def main():
     functions = {name: get(name) for name in args.impl}
     for function in functions.values():
         function.calls = {}
-    results, order = [], random.Random(0)
+    results, order = [], random.Random()
     for case in args.case:
         heads, tokens = CASES[case]
         inputs = make(heads, tokens, device=DEVICE)
@@ -83,13 +109,13 @@ def main():
             wrong[name] = error(function(*inputs)[:2], exact)
             assert wrong[name] < 0.003, f"{name} is wrong at {case}: {wrong[name]}"
         times = {name: [] for name in functions}
-        for round_ in range(args.rounds + 1):
-            names = list(functions)
-            order.shuffle(names)
-            for name in names:
-                value = milliseconds(functions[name], inputs)
-                if round_:
-                    times[name].append(value)
+        for names in groups({n: milliseconds(f, inputs) for n, f in functions.items()}):
+            for round_ in range(args.rounds + 1):
+                order.shuffle(names)
+                for name in names:
+                    value = milliseconds(functions[name], inputs)
+                    if round_:
+                        times[name].append(value)
         print(case)
         for name, values in times.items():
             low, mid, high = torch.tensor(values).quantile(torch.tensor([0.25, 0.5, 0.75])).tolist()

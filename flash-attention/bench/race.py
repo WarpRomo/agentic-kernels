@@ -11,12 +11,34 @@ import random
 import sys
 import time
 from pathlib import Path
+from statistics import median
 
 import torch
 
 from attention.build import ROOT
 from attention.reference import errors, reference
 from bench.bench import CASES, git_state
+
+
+def turn(once, rest=20, least=50):
+    """One kernel's turn: calls that add up to `least` milliseconds. What runs in the first `rest`
+    milliseconds doesn't count, because cores that slept while another kernel ran need time to wake
+    up. A kernel slower than all that runs once."""
+    times, spent = [], 0
+    while spent < rest + least or not times:
+        value = once()
+        if spent >= rest or value >= rest + least:
+            times.append(value)
+        spent += value
+    return median(times)
+
+
+def groups(once, apart=10):
+    """Which kernels take turns with each other: {name: ms of one call} -> lists of names. Those over
+    `apart` times slower than the fastest go first, among themselves. Between fast ones they would
+    let the other cores sleep for a second, and that shows in the next turn, however long it is."""
+    fast = [name for name in once if once[name] <= apart * min(once.values())]
+    return [group for group in ([n for n in once if n not in fast], fast) if group]
 
 
 def race(make, about, default, description):
@@ -39,7 +61,7 @@ def race(make, about, default, description):
     }
     print(json.dumps(info, indent=1))
     print(f"{'milliseconds':18}" + "".join(f"{name:>26}" for name in args.impl))
-    results, order = [], random.Random(0)
+    results, order = [], random.Random()
     for case in args.case:
         batch, heads, length, d, causal = CASES[case]
         torch.manual_seed(0)
@@ -52,13 +74,13 @@ def race(make, about, default, description):
             accuracy[name] = errors(answer()[:, :1], exact)
             assert accuracy[name][0] < 0.02, f"{name} is wrong: {accuracy[name]}"
         times = {name: [] for name in args.impl}
-        for round_ in range(args.rounds + 2):
-            names = list(args.impl)
-            order.shuffle(names)
-            for name in names:
-                value = runs[name]()
-                if round_ >= 2:
-                    times[name].append(value)
+        for names in groups({name: turn(runs[name]) for name in args.impl}):
+            for round_ in range(args.rounds + 2):
+                order.shuffle(names)
+                for name in names:
+                    value = turn(runs[name])
+                    if round_ >= 2:
+                        times[name].append(value)
         line = f"{case:18}"
         for values in times.values():
             low, mid, high = torch.tensor(values).quantile(torch.tensor([0.25, 0.5, 0.75])).tolist()

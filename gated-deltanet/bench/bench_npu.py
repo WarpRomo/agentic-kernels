@@ -94,7 +94,7 @@ def main():
     parser.add_argument("--rounds", type=int, default=15)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    runs, results, order = {}, [], random.Random(0)
+    runs, results, order = {}, [], random.Random()
     for name in args.impl:
         runs[name] = (
             OpenVINO(name) if name.startswith("openvino") else Kernel(name.partition("@")[0])

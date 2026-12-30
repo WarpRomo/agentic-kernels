@@ -141,7 +141,10 @@ def write(lessons):
 
 
 def merge(base, run):
-    """Add a finished run's lessons and evidence to the knowledge base. Running it twice is safe."""
+    """Add a finished run's lessons and evidence to the knowledge base. Running it twice is safe.
+    A file do-not-merge.txt in the run says why its lessons can't be trusted, and keeps them out."""
+    if (reason := run / "do-not-merge.txt").exists():
+        raise SystemExit(f"{run.name} is kept out: {reason.read_text(encoding='utf-8').strip()}")
     about = json.loads((run / "run.json").read_text(encoding="utf-8"))
     attempts = [json.loads(x) for x in (run / "attempts.jsonl").read_text().splitlines()]
     if any(e["run"] == run.name for x in base for e in x["evidence"]):

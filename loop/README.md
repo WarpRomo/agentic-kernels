@@ -43,12 +43,20 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 - An agent gets the lessons about its kernel from every chip, and those about its chip from every kernel, 24 at most. The ones with the
   largest measured change come first.
 
+- If a run's results turn out to be wrong, put the reason in a file `do-not-merge.txt` in its folder. Its lessons then can't get into
+  the knowledge base.
+
 ## What the loop checks
 
 - A kernel is timed only after it passes the project's tests. Tests and benchmark come from the project, so an agent can't change them.
 - The new kernel, the best one so far and the plain one take turns, and times are only compared within the same round. If the new
   one is within 6% of the best, both are timed again in two fresh starts, and the median of the three decides. The same code can
   differ by a few percent between starts, so one lucky start shouldn't make a kernel the best.
+- On a CPU, a kernel's turn lasts at least 50 ms, after 20 ms that don't count, and kernels over 10 times slower than the fastest take
+  their turns apart. The plain kernel can run on one core for a second, and the other cores sleep meanwhile. When it took turns with
+  fast kernels that got one short call each, they mostly measured the cores waking up: an exact copy of a kernel came out anywhere from
+  0.86x to 1.19x as fast. Now copies agree within 1.5%, averaged over the sizes, though a single size can
+  still be off by up to 7%.
 - After a round that brought a new best kernel, it also runs hidden checks, if the project has them (`hidden` in `task.toml`). The
   agents never hear about them. A failure is only shown to you and in the report, since a kernel can pass every test it was tuned on and still
   be wrong elsewhere.
@@ -76,9 +84,12 @@ half of the time at sizes no agent was told about.
 - **A chip:** a section in [chips.toml](../chips.toml), a section with the same name in the project's `task.toml`, and a plain starting
   kernel that passes the tests.
 - **A kernel:** a folder with a `task.toml`, like [this one](../log-linear-attention/task.toml). It says how to compile, test and time a kernel.
+- **Check the timing first:** race a *fast* kernel against an exact copy of itself, with the plain one in the same race. The gap between
+  the copies is the smallest gain you can trust. The plain kernel against itself doesn't show it.
 
 ## Safety
 
-The agents write code that runs on your computer, as you, and it isn't sandboxed. A kernel that hangs is stopped after 5 minutes.
+The agents write code that runs on your computer, as you, and it isn't sandboxed. A kernel that hangs is stopped after 5 minutes in the tests
+and after 20 while it's timed.
 
 `python -m pytest loop/tests` tests the loop with a stand-in for the agent.

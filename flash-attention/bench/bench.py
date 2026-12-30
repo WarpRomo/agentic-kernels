@@ -96,7 +96,7 @@ def main():
     print(json.dumps(info, indent=1))
     print(f"{'milliseconds':18}" + "".join(f"{name:>24}" for name in functions))
     results = []
-    order = random.Random(0)
+    order = random.Random()
     for case in args.case:
         batch, heads, length, d, causal = CASES[case]
         torch.manual_seed(0)
