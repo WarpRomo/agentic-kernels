@@ -219,6 +219,15 @@ def test_own_places_on_windows(monkeypatch):
     assert not look("cat /c/temp/tasks/b0iq.output") and look("cat /c/temp/tasks/*.output")
 
 
+def test_reason():
+    said = (
+        "E       NotAllowed: It uses 4800 bytes\nE       more\nFAILED tests/t.py::test_a[/x/02.c-1]"
+    )
+    assert loop.reason(dict(problem=said)) == "test_a: NotAllowed: It uses 4800 bytes"
+    assert loop.reason(dict(problem="one\nstopped after 9 seconds")) == "stopped after 9 seconds"
+    assert loop.reason(dict(problem=None)) == "no message"
+
+
 def test_waits_for_quiet(monkeypatch, capsys):
     seen = iter(["GPU 90%", None, "GPU 80%", None, None, None])
     monkeypatch.setattr(quiet, "busy", lambda: next(seen))

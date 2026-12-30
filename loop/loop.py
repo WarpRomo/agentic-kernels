@@ -106,10 +106,12 @@ def why_stop(run, max_tokens=0):
 
 
 def reason(attempt):
-    """The one line that says most about what went wrong."""
+    """The lines that say most about what went wrong: which test failed, and pytest's first reason."""
     lines = [x.strip() for x in (attempt["problem"] or "").splitlines() if x.strip()]
-    telling = [x for x in lines if x.startswith(("FAILED", "E "))]
-    return " ".join((telling or lines or ["no message"])[-1].split())[:300]
+    failed = [x.split("::")[-1].split("[")[0] for x in lines if x.startswith("FAILED")][-1:]
+    why = [x[2:] for x in lines if x.startswith("E ")][:1]
+    said = failed + why or lines[-1:] or ["no message"]
+    return ": ".join(" ".join(x.split()) for x in said)[:300]
 
 
 def notes(run):
