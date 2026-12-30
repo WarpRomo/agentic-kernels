@@ -5,6 +5,7 @@ goal = "Nothing real."
 read = ["fake.py"]
 compile = "{python} fake.py compile {kernel}"
 check = "{python} fake.py check {kernel}"
+hidden = "{python} fake.py hidden {kernel}"
 time = "{python} fake.py time {output} {cases} -- {kernels}"
 cases = ["small", "large one"]
 new_cases = ["new"]

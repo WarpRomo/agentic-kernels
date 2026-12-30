@@ -24,12 +24,15 @@ from attempt import (
     WORK,
     alone,
     attempt,
+    best_of,
+    command,
     compile_test_time,
     counted,
     load_task,
     now,
     read,
     read_log,
+    run_command,
     write,
 )
 
@@ -77,8 +80,7 @@ def best(run):
     """(speed, file) of the fastest kernel so far. The start counts as 1."""
     about = read(run / "run.json")
     task = load_task(about["project"], about["chip"])
-    found = [(a["speed"], run / a["kernel"]) for a in read_log(run) if a["speed"]]
-    return max([(1.0, ROOT / about["project"] / task["start"]), *found], key=lambda x: x[0])
+    return best_of(run, read_log(run), ROOT / about["project"] / task["start"])
 
 
 def folders(run):
@@ -103,6 +105,13 @@ def why_stop(run, max_tokens=0):
     return None
 
 
+def reason(attempt):
+    """The one line that says most about what went wrong."""
+    lines = [x.strip() for x in (attempt["problem"] or "").splitlines() if x.strip()]
+    telling = [x for x in lines if x.startswith(("FAILED", "E "))]
+    return " ".join((telling or lines or ["no message"])[-1].split())[:300]
+
+
 def notes(run):
     """notes.md: this run's tries and the lessons. Returns the text and the lessons' ids."""
     log, lessons = read_log(run), knowledge.load(run / "lessons.json")
@@ -112,11 +121,11 @@ def notes(run):
     for a in log:
         if a["kind"] == "compile":
             continue
-        result = f"{a['speed']:.2f}x" if a["speed"] else "wrong answers"
+        result = f"{a['speed']:.2f}x" if a["speed"] else f"wrong: {reason(a)}"
         text += f"- Try {a['number']}: {a['idea']} ({result})\n"
-    working = [a for a in log if a["speed"]]
-    if working:
-        top = max(working, key=lambda a: a["speed"])
+    kept = [a for a in log if a["kept"]]
+    if kept:
+        top = kept[-1]
         text += (
             f"\nThe best is try {top['number']}. Where its time goes, and the speedup so far:\n\n"
         )
@@ -148,6 +157,14 @@ def next_round(run):
         shutil.copytree(run / "kernels", folder / "other-chips")
         extra = "\n- `other-chips/`: fast kernels for the same job on other chips, one folder per "
         extra += "chip. Take what fits this chip."
+    earlier = [a for a in read_log(run) if a["kind"] != "compile"]
+    if earlier:
+        (folder / "tries").mkdir()
+        for a in earlier:
+            shutil.copy(run / a["kernel"], folder / "tries")
+        extra += (
+            "\n- `tries/`: the code of every earlier try, by number, also of those that failed."
+        )
     text, ids = notes(run)
     (folder / "notes.md").write_text(text, encoding="utf-8")
     what = "earlier tries, and lessons measured on this and other chips."
@@ -192,6 +209,9 @@ def close(folder, tokens, transcript=None):
     record = dict(round=job["round"], tokens=tokens if tokens >= 0 else None)
     record |= dict(tries=len(counted(mine)), finished=(folder / "finished.json").exists())
     record |= dict(gained=any((a["gain"] or 0) >= knowledge.NOTICEABLE for a in mine))
+    if any(a["kept"] for a in mine) and (said := hidden_check(run)):
+        record["hidden"] = said
+        print("Hidden checks, for you and not for the agents: " + said["result"])
     if transcript:
         steps = read_transcript(transcript)
         record["transcript"] = dict(
@@ -204,6 +224,20 @@ def close(folder, tokens, transcript=None):
     if not record["finished"]:
         print("The agent stopped without lessons. The round counts, but nothing was learned.")
     write(folder / "round.json", record | dict(began=job["began"], ended=now()))
+
+
+def hidden_check(run):
+    """Checks that no agent hears about, on the best kernel. A kernel can pass every test an agent
+    sees and still be wrong elsewhere. This changes nothing in the run. It's there to be known."""
+    about = read(run / "run.json")
+    task, (_, kernel) = load_task(about["project"], about["chip"]), best(run)
+    if "hidden" not in task:
+        return None
+    with alone():
+        words = command(task, "hidden", kernel=kernel)
+        passed, said = run_command(words, ROOT / about["project"], task["env"], 900)
+    result = "passed" if passed else "FAILED"
+    return dict(kernel=kernel.name, result=result, said="" if passed else said[-1500:])
 
 
 # ---- transcripts: what an agent spent, and what it looked at

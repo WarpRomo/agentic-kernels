@@ -25,6 +25,10 @@ import quiet
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path(os.environ.get("AGENT_KERNELS_WORK", ROOT / "work"))
 COMPILE_ERRORS = 3  # free compile errors per try
+CLOSE = 1.06  # a gain or loss smaller than this is timed again
+MORE_STARTS = (
+    2  # how often. Between fresh starts, times of the same code can differ by a few percent
+)
 
 
 def now():
@@ -55,6 +59,12 @@ def read_log(run):
     path = run / "attempts.jsonl"
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
     return [json.loads(x) for x in lines]
+
+
+def best_of(run, log, start):
+    """(speed, file) of the best kernel so far: the last one that beat the best before it."""
+    kept = [a for a in log if a["kept"]]
+    return (kept[-1]["speed"], run / kept[-1]["kernel"]) if kept else (1.0, start)
 
 
 def counted(attempts):
@@ -99,7 +109,7 @@ def time_kernels(task, project, kernels, cases, rounds):
     """Race some kernels. Returns the milliseconds of every round, per case, or what went wrong."""
     with tempfile.TemporaryDirectory() as temporary:
         output = Path(temporary) / "result.json"
-        names = " ".join(shlex.quote(str(k)) for k in kernels)
+        names = " ".join(shlex.quote(str(k)) for k in dict.fromkeys(kernels))
         words = command(task, "time", kernels=names, cases=cases, output=output, rounds=rounds)
         run = lambda: run_command(words, project, task["env"], 1200)  # noqa: E731
         worked, said = quiet.undisturbed(run)
@@ -118,20 +128,40 @@ def speedup(results, new, old):
     return math.exp(sum(map(math.log, cases.values())) / len(cases)), cases
 
 
-def compile_test_time(task, project, kernel, start):
-    """Returns (kind, speed, speed per case, milliseconds per case, what went wrong)."""
+def compare(task, project, kernel, start, best):
+    """Race a kernel against the starting one and the best so far, all in the same rounds. A close
+    call with the best is raced again in fresh starts, and the median start counts.
+    Returns (results, gain of each start, what went wrong)."""
+    results, said = time_kernels(
+        task, project, [start, best, kernel], task["cases"], task["rounds"]
+    )
+    if results is None:
+        return None, [], said
+    gains = [speedup(results, str(kernel), str(best))[0]]
+    if best != kernel and 1 / CLOSE < gains[0] < CLOSE:
+        for _ in range(MORE_STARTS):
+            again, said = time_kernels(task, project, [best, kernel], task["cases"], task["rounds"])
+            if again is None:
+                return None, [], said
+            gains.append(speedup(again, str(kernel), str(best))[0])
+    return results, gains, None
+
+
+def compile_test_time(task, project, kernel, start, best=None):
+    """Returns (kind, speed, speed per case, milliseconds per case, gains, what went wrong)."""
     env = task["env"]
     worked, said = run_command(command(task, "compile", kernel=kernel), project, env)
     if not worked:
-        return "compile", None, {}, {}, said
+        return "compile", None, {}, {}, [], said
     worked, said = run_command(command(task, "check", kernel=kernel), project, env)
     if not worked:
-        return "wrong", None, {}, {}, said
-    results, said = time_kernels(task, project, [start, kernel], task["cases"], task["rounds"])
+        return "wrong", None, {}, {}, [], said
+    results, gains, said = compare(task, project, kernel, start, best or start)
     if results is None:
-        return "timing", None, {}, {}, said
+        return "timing", None, {}, {}, [], said
     speed, cases = speedup(results, str(kernel), str(start))
-    return "ok", speed, cases, {c: median(t[str(kernel)]) for c, t in results.items()}, None
+    times = {c: median(t[str(kernel)]) for c, t in results.items()}
+    return "ok", speed, cases, times, gains, None
 
 
 def plan_of(folder, known):
@@ -185,12 +215,15 @@ def one_try(folder):
         for header in start.parent.glob("*.h"):  # the original ones
             shutil.copy(header, kept.parent)
         began = time.time()
-        kind, speed, cases, times, trouble = compile_test_time(task, project, kept, start)
+        before, best = best_of(run, log, start)
+        found = compile_test_time(task, project, kept, start, best)
+        kind, speed, cases, times, gains, trouble = found
         if kind == "compile" and errors >= COMPILE_ERRORS * about["tries"]:
             kind = "wrong"  # the free compile errors are used up, so this one costs a try
-        before = max([1.0] + [a["speed"] for a in log if a["speed"]])
         record = dict(number=number, round=job["round"], **said, kind=kind, speed=speed)
-        record |= dict(gain=speed and speed / before, cases=cases, milliseconds=times)
+        gain = median(gains) if gains else None
+        record |= dict(gain=gain, gains=gains, kept=bool(gain and gain > 1))
+        record |= dict(cases=cases, milliseconds=times)
         record |= dict(kernel=f"attempts/{kept.name}", problem=trouble and trouble[-1500:])
         record |= dict(seconds=round(time.time() - began, 1), ended=time.time(), time=now())
         with open(run / "attempts.jsonl", "a", encoding="utf-8") as file:
@@ -203,5 +236,8 @@ def one_try(folder):
         what = "gives wrong answers" if kind == "wrong" else "failed while being timed"
         return f"Try {number} {what}. {left}\n{trouble}"
     lines = "\n".join(f"  {c}: {x:.2f}x, {times[c]:.2f} ms" for c, x in cases.items())
-    best = "the best so far" if speed > before else f"the best so far is {before:.2f}x"
-    return f"Try {number} is right, and {speed:.2f}x as fast as the start ({best}). {left}\n{lines}"
+    than = f"{gain:.2f}x as fast as the best before it, which was at {before:.2f}x"
+    than += ". It is the new best" if gain > 1 else ". That one stays the best"
+    if len(gains) > 1:
+        than += f". It was close, so this is the median of {len(gains)} fresh starts"
+    return f"Try {number} is right, and {speed:.2f}x as fast as the start. {left}\n{than}.\n{lines}"

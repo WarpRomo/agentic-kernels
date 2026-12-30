@@ -46,7 +46,13 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 ## What the loop checks
 
 - A kernel is timed only after it passes the project's tests. Tests and benchmark come from the project, so an agent can't change them.
-- The new kernel and the plain one take turns, and each timing is compared with the other one from the same round.
+- The new kernel, the best one so far and the plain one take turns, and times are only compared within the same round. If the new
+  one is within 6% of the best, both are timed again in two fresh starts, and the median of the three decides. The same code can
+  differ by a few percent between starts, so one lucky start shouldn't make a kernel the best.
+- After a round that brought a new best kernel, it also runs hidden checks, if the project has them (`hidden` in `task.toml`). The
+  agents never hear about them. A failure is only shown to you and in the report, since a kernel can pass every test it was tuned on and still
+  be wrong elsewhere.
+- Later agents get the code of all earlier tries in the run, and the reason a wrong one failed.
 - A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do.
 - Agents may not use the web, this repo or other runs. The [agent type](../.claude/agents/kernel-agent.md) for Claude Code has no web
   tools, but it does have a shell. So with a transcript, the loop also lists every tool call that left the agent's folder or could go

@@ -69,7 +69,7 @@ def chart(log):
     best, path = 1.0, f"M{LEFT} {y(1.0):.1f}"
     for i, a in enumerate(log):
         path += f" H{x(i):.1f}"
-        if a["speed"] and a["speed"] > best:
+        if a["kept"]:
             best = a["speed"]
             path += f" V{y(best):.1f}"
     path += f" H{WIDTH - RIGHT}"
@@ -95,12 +95,11 @@ def chart(log):
 
 def table(log):
     lines = ["| # | Round | Idea | Lessons used | Result |", "|---:|---:|---|---|---|"]
-    best = 1.0
     for a in log:
         if a["speed"]:
             result = f"[{a['speed']:.2f}x]({a['kernel']})"
-            if a["speed"] > best:
-                best, result = a["speed"], f"**{result}, new best**"
+            if a["kept"]:
+                result = f"**{result}, new best**"
         else:
             result = f"[{WHY[a['kind']]}]({a['kernel']})"
         idea = a["idea"].replace("|", "/")
@@ -121,7 +120,10 @@ def main():
     page += f"![Speed of every attempt](attempts.svg)\n\n{table(log)}\n"
     page += f"## What the agents learned\n\n{knowledge.write(knowledge.load(run / 'lessons.json'))}"
     (run / "README.md").write_text(page, encoding="utf-8")
-    print(f"{run}: {len(log)} attempts, best {max([a['speed'] for a in passed], default=1):.2f}x")
+    print(
+    best = ([1.0] + [a["speed"] for a in log if a["kept"]])[-1]
+    print(f"{run}: {len(log)} attempts, best {best:.2f}x")
+    )
 
 
 if __name__ == "__main__":

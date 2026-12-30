@@ -173,7 +173,7 @@ class Experiment:
             new = {c: v for c, v in cases.items() if c in chip["new_cases"]}
             best, after = 1.0, []
             for a in log:
-                best = max(best, a["speed"] or 0)
+                best = a["speed"] if a["kept"] else best
                 after.append(round(best, 3))
             everyone.append(
                 x
@@ -183,6 +183,7 @@ class Experiment:
                 | dict(extra_letters=read(run / "run.json")["extra_letters"])
                 | dict(tokens=total(r["tokens"] for r in rounds))
                 | dict(outside=[o for r in rounds for o in r.get("outside", [])])
+                | dict(hidden=[r["hidden"] for r in rounds if "hidden" in r])
             )
         for x in everyone:
             same = [y for y in everyone if y["chip"] == x["chip"]]
@@ -242,6 +243,12 @@ class Experiment:
             page += "## Where the kernels and lessons came from\n\n" + table(sources, ["nothing"])
         page += "\nExtra to read is about how many tokens of lessons and kernels an agent was "
         page += "given, at 4 letters per token.\n"
+        for x in found["runs"]:
+            for h in x["hidden"]:
+                if h["result"] != "passed":
+                    page += (
+                        f"\n**{x['name']} ({x['arm']}): {h['kernel']} fails the hidden checks.**\n"
+                    )
         page += "\n## What became of the lessons\n\n" + lesson_table(found["lessons"])
         for x in found["redone"]:
             page += f"\nRun {x['again']} ({x['arm']}) was done again. {x['why']}\n"

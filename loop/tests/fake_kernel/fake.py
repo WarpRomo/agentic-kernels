@@ -10,5 +10,7 @@ if command == "time":
     json.dump(dict(results=results), open(output, "w"))
 else:
     text = open(rest[0]).read().strip()
+    if command == "hidden" and text == "7":  # right in every test but this one
+        sys.exit("7 is unlucky")
     if text == "broken" and command == "compile" or text == "wrong" and command == "check":
         sys.exit(f"it is {text}")

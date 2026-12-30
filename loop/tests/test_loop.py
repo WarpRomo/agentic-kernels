@@ -7,11 +7,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from statistics import median
 
 import pytest
 
 LOOP = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(LOOP))
+import attempt
 import knowledge
 import quiet
 
@@ -56,7 +58,45 @@ def test_a_run(work):
     subprocess.run([sys.executable, str(LOOP / "report.py"), str(work / "a")], check=True)
     assert "doesn't compile" in (work / "a" / "README.md").read_text()
     notes = (work / "a" / "round-2" / "notes.md").read_text()
-    assert "Make it wrong (wrong answers)" in notes and "The best is try 3" in notes
+    assert "Make it wrong (wrong: it is wrong)" in notes and "The best is try 3" in notes
+    tries = sorted(p.read_text().strip() for p in (work / "a" / "round-2" / "tries").glob("*.cpp"))
+    assert (
+        tries == ["2", "4", "wrong"]
+        and "`tries/`" in (work / "a" / "round-2" / "prompt.md").read_text()
+    )
+    assert not (work / "a" / "round-1" / "tries").exists()
+
+
+def test_checks_for_people_only(work):
+    _, _, rounds = run(work, "2 7\n3\n8", rounds=3)
+    assert [r.get("hidden", {}).get("result") for r in rounds] == ["FAILED", None, "passed"]
+    for name in ("notes.md", "prompt.md"):
+        text = (work / "a" / "round-2" / name).read_text()
+        assert "unlucky" not in text and "idden" not in text
+
+
+@pytest.mark.parametrize(
+    "ratios, gain, starts",
+    [
+        ([1.5], 1.5, 1),
+        ([0.8], 0.8, 1),
+        ([1.04, 0.98, 0.99], 0.99, 3),
+        ([0.97, 1.02, 1.03], 1.02, 3),
+    ],
+)
+def test_close_calls_are_timed_again(monkeypatch, ratios, gain, starts):
+    """One lucky start isn't enough to become the best."""
+    left = iter(ratios)
+
+    def times(task, project, kernels, cases, rounds):
+        ratio = next(left)
+        drift = [1, 1.3, 1.6]  # a clock that drops hits both alike
+        return {"x": {k: [d / (ratio if k == "new" else 1) for d in drift] for k in kernels}}, None
+
+    monkeypatch.setattr(attempt, "time_kernels", times)
+    task = dict(cases=["x"], rounds=3)
+    _, gains, _ = attempt.compare(task, None, "new", "start", "best")
+    assert len(gains) == starts and median(gains) == pytest.approx(gain)
 
 
 def test_tries_run_out(work):
