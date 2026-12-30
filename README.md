@@ -1,10 +1,10 @@
 # Agentic kernels
 
-An agentic system that writes and tunes GPU and CPU kernels, and takes them from one chip to another. The coding agent you
-already have writes the kernels. Tests against an exact reference decide whether a kernel is right, and timing on the real
+An agentic system that writes and tunes kernels and takes them from one chip to another. It runs on GPUs and CPUs today, and is
+built to extend to NPUs and other accelerators. The coding agent you already have writes the kernels. Tests against an exact reference decide whether a kernel is right, and timing on the real
 chip decides whether it is kept. What each agent learned goes into a knowledge base for the next one.
 
-It has been used on an NVIDIA and an Intel GPU, where the agents made
+So far agents have used it on an NVIDIA and an Intel GPU, where they made
 [Gated DeltaNet](gated-deltanet/) up to 17% faster and [Flash Attention](flash-attention/) up to 2x faster than the kernels they started from.
 
 ```mermaid
@@ -35,6 +35,15 @@ A kernel is the small program that does the heavy math on a chip. In each round:
 
 It stops after the number of rounds you set, or after two rounds without a gain. If it's interrupted, the same command
 carries on. [More on the loop and the knowledge base](loop/)
+
+**The loop doesn't depend on the kind of chip.** A chip needs a description for the agent, a way to compile and run a kernel, the
+project's exact tests, and a timer. Where each one stands:
+
+| Chip | Status |
+|---|---|
+| NVIDIA GPU, Intel GPU | Kernels tuned by agents, [with results](#results) |
+| CPU | Works through the loop with plain starting kernels. No agent has tuned one yet |
+| NPU | Planned, not supported yet |
 
 ## Run it with your own coding agent
 
@@ -112,7 +121,7 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 - **What helps an agent most on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
   [experiment](loop/#the-experiment) is built but hasn't run yet.
-- **A third, very different chip.**
+- **An NPU,** as a first chip that is neither a GPU nor a CPU.
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
 - **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 
