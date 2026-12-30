@@ -1,0 +1,19 @@
+# What the loop needs to know about this kernel. See loop/README.md.
+
+[all]
+goal = "The forward pass of Log-Linear Attention: attention without softmax, whose memory of the past is split into levels that double in length. Heads of 64 channels, any number of heads and tokens. The function gets a workspace, whose size a kernel can choose."
+read = ["lla/reference.py", "lla/implementations.py", "lla/inputs.py"]
+check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
+time = "{python} -W ignore -m bench.bench --rounds {rounds} --impl {kernels} --case {cases} --output {output}"
+cases = ["16 heads, 1024 tokens", "64 heads, 1024 tokens", "16 heads, 4096 tokens", "4 heads, 8192 tokens"]
+new_cases = ["16 heads, 2048 tokens", "24 heads, 1536 tokens", "40 heads, 700 tokens", "8 heads, 6000 tokens"]
+
+[rtx5060]
+start = "kernels/nvidia/v0_plain.cu"
+compile = "{python} -m lla.build {kernel} --arch sm_120"
+rounds = 15
+
+[cpu]
+start = "kernels/cpu/v0_plain.cpp"
+compile = "{python} -m lla.build {kernel} --arch cpu"
+rounds = 7

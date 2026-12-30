@@ -1,0 +1,13 @@
+[project]
+name = "log-linear-attention-agents"
+version = "0.0.1"
+description = "Log-Linear Attention for CPUs and GPUs, written and tuned by AI agents"
+requires-python = ">=3.10"
+dependencies = ["numpy", "torch"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
