@@ -48,14 +48,16 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 - A kernel is timed only after it passes the project's tests. Tests and benchmark come from the project, so an agent can't change them.
 - The new kernel and the plain one take turns, and each timing is compared with the other one from the same round.
 - A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do.
-- With a transcript, the loop counts tokens per try and lists every tool call that left the agent's folder or used the web.
+- Agents may not use the web, this repo or other runs. The [agent type](../.claude/agents/kernel-agent.md) for Claude Code has no web
+  tools, but it does have a shell. So with a transcript, the loop also lists every tool call that left the agent's folder or could go
+  online. A run where that happened should be repeated. The transcript also gives the tokens per try.
 - It waits while a game or another program is using the computer, and times again if one starts in the middle. Linux can't see the
   Windows side of WSL, so there [AGENT_KERNELS_BUSY](quiet.py) can name a command that prints how busy it is, in percent.
 - One lock keeps two timings from running at once. `AGENT_KERNELS_LOCK` can point at another program's lock.
 
 ## The experiment
 
-[experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
+**Built, but not run yet, so there are no results.** [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
 neither. Everything else is the same. Runs have meaningless names and a random order, and at the end all best kernels race together,
 half of the time at sizes no agent was told about.
 

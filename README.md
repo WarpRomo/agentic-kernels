@@ -1,7 +1,8 @@
-# GPU kernels written by AI agents
+# Agentic kernels
 
-A kernel is the small program that does the heavy math on a GPU. Here AI agents write one for a given chip, test it
-against an exact answer, race it against the best public version, and improve it. You can run the agents yourself.
+GPU kernels written and tuned by AI agents. A kernel is the small program that does the heavy math on a GPU. Here agents
+write one for a given chip, test it against an exact answer, race it against the best public version, and improve it.
+You can run the agents yourself.
 
 | Project | What it does | Result so far |
 |---|---|---|
@@ -44,6 +45,8 @@ don't depend on the chip.
   [experiment](loop/README.md#the-experiment) is built but hasn't run yet. It starts with
   [Log-Linear Attention](log-linear-attention/), from NVIDIA to a CPU.
 - **A third, very different chip,** such as a Google TPU.
+
+See also [agentic-attention](https://github.com/WarpRomo/agentic-attention), a companion project.
 
 ## Credit
 

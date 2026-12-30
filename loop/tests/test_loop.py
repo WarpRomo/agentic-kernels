@@ -155,6 +155,14 @@ def test_a_broken_start_is_refused(work, monkeypatch):
             False,
         ),
         ("WebSearch", {"query": "fast attention"}, True),
+        ("mcp__browser__navigate", {"url": "example.com"}, True),
+        ("Agent", {"prompt": "help"}, True),
+        ("Bash", {"command": "curl -s example.com"}, True),
+        ("Bash", {"command": "git log -p"}, True),
+        ("Bash", {"command": "gh search code attention"}, True),
+        ("Bash", {"command": "python -c 'import urllib.request'"}, True),
+        ("Bash", {"command": "grep -n digits kernel.cpp"}, False),
+        ("Edit", {"file_path": "/w/run/round-1/kernel.cpp", "new_string": "// git curl"}, False),
     ],
 )
 def test_looking_outside_is_noticed(monkeypatch, tool, given, flagged):

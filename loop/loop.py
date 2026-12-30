@@ -249,9 +249,17 @@ PLACE = re.compile(
     r"(?<![\w.:/<*)-])(?:[a-z]:/|/(?=[a-z])|~/|(?:[\w.-]+/)*\.\.(?=/|\s|$))[^\s\"';|)]*"
 )
 
+# Tools that stay on this computer. Any other one is reported: web search, a browser, more agents.
+LOCAL = set("Read Write Edit Glob Grep Bash PowerShell".split())
+LOCAL |= set("Monitor BashOutput KillShell TaskOutput TaskStop TodoWrite ToolSearch".split())
+ONLINE = re.compile(  # in a shell command
+    r"https?://|github|urllib|import requests|import socket"
+    r"|\b(?:curl|wget|git|gh|ssh|scp|pip|iwr|irm|invoke-webrequest|invoke-restmethod)\b"
+)
+
 
 def outside(steps, folder):
-    """Every tool call that searches the web, or names a place outside the agent's own folder."""
+    """Every tool call that could go online, or names a place outside the agent's own folder."""
     mine = [str(folder), str(HERE), shown(folder), "/dev/null"]
     mine += re.findall(r"\S*/\S*", os.environ.get("AGENT_PYTHON", ""))
     mine = [re.escape(x.replace("\\", "/").lower()) for x in mine]
@@ -263,7 +271,8 @@ def outside(steps, folder):
                 values = [given.get("file_path", "")]
             text = " ".join(map(str, values)).replace("\\", "/").lower()
             places = [x for x in PLACE.findall(text) if ".." in x or not allowed.match(x)]
-            if places or name in ("WebSearch", "WebFetch", "Agent", "Task"):
+            online = name in ("Bash", "PowerShell", "Monitor") and ONLINE.search(text)
+            if places or online or name not in LOCAL:
                 found.append(f"{name}: {' '.join(places) or text[:200]}")
     return found
 

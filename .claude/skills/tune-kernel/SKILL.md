@@ -10,7 +10,7 @@ To tune one kernel on one chip:
 
 1. Run `python loop/loop.py run <project> <chip> --name <new name>`, for example `log-linear-attention cpu`. It tests the
    starting kernel, then prints what to do.
-2. Start one new subagent with exactly the prompt it prints. Add nothing: no hints, no opinions, no summary of earlier rounds.
+2. Start one new subagent with exactly the prompt it prints. Use the type `kernel-agent`, which has no web tools. Add nothing: no hints, no opinions, no summary of earlier rounds.
 3. When the subagent has stopped, note its tokens with the command it printed. Give `--transcript` if your harness keeps a log of
    the subagent. Tell the user about every line that starts with "Outside its folder".
 4. Run the command from step 1 again. Repeat until it says it stopped.

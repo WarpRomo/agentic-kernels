@@ -1,8 +1,9 @@
 """What helps an agent on a new chip: another chip's lessons, its finished kernel, both or neither?
 
-    python loop/experiment.py run experiments/pilot.toml     what to do next, again and again
-    python loop/experiment.py race experiments/pilot.toml    at the end: all best kernels together
-    python loop/experiment.py report experiments/pilot.toml  results.json, a chart and tables
+    python loop/experiment.py run experiments/log-linear-cpu.toml
+
+It prints what to do next, again and again. At the end, `race` with the same file times all best
+kernels together, and `report` writes results.json, a chart and tables.
 
 First, agents work on the source chips with nothing. Their best kernels and lessons are what the
 arms on the target chip get. Every run has a meaningless name and the order is random, so neither
