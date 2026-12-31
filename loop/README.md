@@ -52,15 +52,15 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 
 - A kernel is timed only after it passes the project's tests. Tests and benchmark come from the project, so an agent can't change them.
 - The new kernel, the best one so far, an exact copy of that best and the plain one take turns, and times are only compared within the
-  same round. If the new one is within 6% of the best, they are timed again in two fresh starts, and the median of the three decides.
+  same round. If the new one is within 10% of the best, they are timed again in two fresh starts, and the median of the three decides.
   The same code can differ by a few percent between starts, so one lucky start shouldn't make a kernel the best.
 - **A new best has to beat the best one by more than its exact copy did,** and by at least 1%. The copy shows how far off that
   race is, on that chip, on that day. It is built from the same file, so it can't show what a different place in memory would do.
 - On a CPU, a kernel's turn lasts at least 50 ms, after 20 ms that don't count, and kernels over 10 times slower than the fastest take
   their turns apart. The plain kernel can run on one core for a second, and the other cores sleep meanwhile. When it took turns with
   fast kernels that got one short call each, they mostly measured the cores waking up: an exact copy of a kernel came out anywhere from
-  0.86x to 1.19x as fast. Now copies agree within 1.5%, averaged over the sizes, though a single size can
-  still be off by up to 7%.
+  0.86x to 1.19x as fast. Now copies usually agree within 2%, averaged over
+  the sizes, and 5.4% apart in the worst start so far. Single sizes vary more.
 - After a round that brought a new best kernel, it also runs hidden checks, if the project has them (`hidden` in `task.toml`). The
   agents never hear about them. A failure is only shown to you and in the report, since a kernel can pass every test it was tuned on and still
   be wrong elsewhere.
@@ -76,7 +76,7 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 
 ## The experiment
 
-**Built, but not run yet, so there are no results.** [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
+**Built, but only tried out in a small trial that can't compare anything, so there are no results.** [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
 neither. Everything else is the same. Runs have meaningless names and a random order, and at the end all best kernels race together,
 half of the time at sizes no agent was told about.
 

@@ -46,7 +46,7 @@ project's exact tests, and a timer. Where each one stands:
 | Chip | Status |
 |---|---|
 | NVIDIA GPU, Intel GPU | Kernels tuned by agents, [with results](#results) |
-| CPU | Works through the loop with plain starting kernels. No agent has tuned one yet |
+| CPU | Works through the loop with plain starting kernels. Agents have tuned one in test runs, not published yet |
 | Intel NPU, optional | Kernel tuned by agents. Works, but tested on one laptop and one NPU only. **A faulty kernel can make Windows reset the NPU:** [read this first](gated-deltanet/kernels/npu/#is-it-safe) |
 
 ## Run it with your own coding agent
@@ -90,8 +90,8 @@ other chips and the lessons in your knowledge base that fit. A round can use 100
 runs on your computer as you, [without a sandbox](loop/#safety).
 
 **What to expect today:** the GPU results below come from an earlier version of the loop. The current one adds the knowledge
-base and moving between chips. It passes its tests and has done one run with real agents, on the NPU: two agents, eight tries. Agents
-haven't moved a kernel to another chip with it yet. The knowledge base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Only Claude Code has been used so far.
+base and moving between chips. It passes its tests. Agents have used it on the NPU (two agents, eight tries, [published](gated-deltanet/runs/npu/)) and in a small trial on an
+NVIDIA GPU and a CPU, which was there to find problems in the loop. What carries over between chips hasn't been measured yet. The knowledge base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Only Claude Code has been used so far.
 
 ## Results
 
@@ -119,8 +119,8 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 | Choice | Why | What it costs |
 |---|---|---|
-| **An exact copy of the best kernel is in every race,** and a new kernel has to win by more than the copy is off | Timing on a laptop is easy to get wrong. On our CPU, a copy once came out anywhere from 0.86x to 1.19x as fast as the original, because the slow plain kernel let the other cores fall asleep. After [the fix](loop/#what-the-loop-checks) it's 0.985x to 1.015x | One more kernel to time in each race |
-| **Close calls are timed in three fresh starts,** and the median counts | The same code can differ by a few percent from one start to the next | Up to three times the timing for those tries |
+| **An exact copy of the best kernel is in every race,** and a new kernel has to win by more than the copy is off | Timing on a laptop is easy to get wrong. On our CPU, a copy once came out anywhere from 0.86x to 1.19x as fast as the original, because the slow plain kernel let the other cores fall asleep. After [the fix](loop/#what-the-loop-checks) it's usually within 2%, with 5.4% as the worst of 25 starts. On the GPUs it was within 0.2% in the few starts tried | One more kernel to time in each race |
+| **Close calls are timed in three fresh starts,** and the median counts | The same code can differ by a few percent from one start to the next. In our trial, a gain of 7% in one start turned out to be 1% | Up to three times the timing for those tries |
 | **Tests first, timing after,** plus hidden checks that agents never hear about | A fast kernel that is wrong is worthless, and one can pass every test it was tuned on and still be wrong elsewhere | Someone has to write an exact reference and hard inputs for each kernel |
 | **A new agent every round,** with notes instead of a long conversation | A run can stop and carry on at any point, and what an agent knows is in files that anyone can read | Each agent has to understand the kernel again |
 | **Agents write the lessons, the loop writes the numbers** | An agent's opinion of its own work isn't evidence | A try can change several things at once, so a gain still doesn't prove one lesson right |
@@ -136,7 +136,7 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 ## What's next
 
 - **What helps an agent most on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
-  [experiment](loop/#the-experiment) is built but hasn't run yet.
+  [experiment](loop/#the-experiment) is built. So far only a small trial of it has run, too small to answer the question.
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
 - **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 

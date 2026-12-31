@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import time
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -64,18 +64,26 @@ def git_state(root):
     }
 
 
+def installed(package):
+    """Its version, or None. Tuning a kernel doesn't need the packages it's compared with here."""
+    try:
+        return version(package)
+    except PackageNotFoundError:
+        return None
+
+
 def environment():
-    fla = Path(find_spec("fla").origin).parent.parent
+    fla = find_spec("fla")
     return {
         "gpu": torch.cuda.get_device_name(0),
         "arch": device_arch(),
         "driver": smi("driver_version"),
         "torch": torch.__version__,
         "cuda": torch.version.cuda,
-        "triton": version("triton"),
-        "tilelang": version("tilelang"),
-        "flash_qla": version("flash-qla"),
-        "fla_commit": git_state(fla)["commit"],
+        "triton": installed("triton"),
+        "tilelang": installed("tilelang"),
+        "flash_qla": installed("flash-qla"),
+        "fla_commit": fla and git_state(Path(fla.origin).parent.parent)["commit"],
         "python": platform.python_version(),
         "system": platform.platform(),
         **git_state(ROOT),
