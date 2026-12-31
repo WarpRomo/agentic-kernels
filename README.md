@@ -5,6 +5,10 @@ and is built to extend to other accelerators. The coding agent you already have 
 reference decide whether a kernel is right, and timing on the real chip decides whether it is kept. What each agent learned goes
 into a knowledge base for the next one.
 
+Part of three connected projects: this one, [agentic-attention](https://github.com/WarpRomo/agentic-attention), an agentic system for
+improving ML compilers, and [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs), which checks and proves
+optimizations in Lean.
+
 **Three kinds of chip work today: GPU, CPU and NPU.**
 
 | Kind | Chip | Status |
@@ -149,9 +153,6 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
   [experiment](loop/#the-experiment) is built. So far only a small trial of it has run, too small to answer the question.
 - **A real model.** Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers. How much faster does the whole model get?
 - **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
-
-See also [agentic-attention](https://github.com/WarpRomo/agentic-attention), a companion project where agents improve a compiler
-instead of single kernels.
 
 ## Built on
 
