@@ -3,6 +3,7 @@
 [all]
 goal = "Attention, the core step of every transformer: softmax(q k^T / sqrt(D)) v, with or without a causal mask. Heads of 64 or 128 channels."
 check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
+hidden = "{python} -W ignore -m pytest hidden -q -x -p no:cacheprovider --impl {kernel}"  # agents never hear about it
 
 [cpu]
 start = "kernels/cpu/v0_plain.cpp"

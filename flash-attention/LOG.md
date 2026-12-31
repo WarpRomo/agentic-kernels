@@ -54,6 +54,12 @@ Six broken copies of v3 were tested.
 - One still passes: it raises the overflow limit to 1e30. That's harmless, because a real overflow
   still triggers the correction.
 
+## Hidden checks
+
+`hidden/` mixes what the tests try one at a time, with other sizes. The loop runs it on every new best kernel, and agents never hear about it. A
+copy of the Intel GPU's v3 whose reference moves slightly late in long inputs passes all 57 tests and fails here. All kernels tried pass: v0 and v3 on the
+Intel GPU, v0 on the CPU, and v1, v3 and v4 on the NVIDIA GPU.
+
 ## Intel GPU
 
 Milliseconds at 2,048 tokens, from `results/intel-laptop-gpu-versions.json` (6 rounds).
