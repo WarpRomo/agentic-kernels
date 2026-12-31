@@ -1,7 +1,7 @@
 # Flash Attention, written by AI agents
 
 This is attention, the core step of every transformer, written from scratch by Claude Code for two different
-chips. On an NVIDIA GPU it keeps up with PyTorch's best kernels. On an Intel laptop GPU it's 1.3 to 2.1x faster
+chips. On an NVIDIA GPU it keeps up with PyTorch's best kernels. On an Intel laptop GPU it's 1.3 to 2.0x faster
 than PyTorch.
 
 ![Speed compared with PyTorch](results/chart.svg)
@@ -17,7 +17,8 @@ than PyTorch.
 | Kernel | Written by |
 |---|---|
 | NVIDIA GPU v1 to v4, Intel GPU v0 to v2 | Claude Code, directly in one session |
-| **Intel GPU v3, the best** | [The agent loop](../loop/): three agents, two rounds, 24 attempts |
+| **Intel GPU v3, the best for 64 channels** | [The agent loop](../loop/): three agents, two rounds, 24 attempts, starting from v2 |
+| **Intel GPU v4, the best for 128 channels with a causal mask** | [The agent loop, one long run](runs/intel-long/): two agents one after the other, 11 attempts, starting from the plain v0 |
 
 On the Intel GPU, v2 lost to PyTorch in 4 of 16 tests. So three agents got that kernel, the finished NVIDIA one and the lessons from
 both, and were asked to fix the slow cases:
@@ -26,6 +27,10 @@ both, and were asked to fix the slow cases:
 
 The big win was simple: ask memory for 512 bytes at a time, not 32. Fitting more rows into each thread helped at first,
 but not once the reads were fixed. [Every attempt](runs/intel/) is saved, with its idea and code.
+
+**Then the same job from zero.** Two agents got only the plain kernel and none of our other kernels or lessons. The first reached 18.9x
+the speed of the plain kernel, the second 19.2x. That puts v4 level with v3 overall: 7 to 13% faster with a causal mask at 128 channels, up to 3%
+slower at 64. [What they tried, and their journals](runs/intel-long/)
 
 ## The idea
 
@@ -99,8 +104,9 @@ Every number is in [RESULTS.md](RESULTS.md).
 | `kernels/nvidia/v1_textbook.cu` | The usual method. Read this first |
 | `kernels/nvidia/v3_less_waiting.cu` | The best NVIDIA kernel |
 | `kernels/intel/v0_plain.cl` | The formula, written the obvious way. New runs of the loop on the Intel GPU start here |
-| `kernels/intel/v3_agent_loop.cl` | The best kernel for the Intel GPU, from the agent loop |
-| `runs/intel/` | Everything the agents tried |
+| `kernels/intel/v3_agent_loop.cl` | Best on the Intel GPU for 64 channels |
+| `kernels/intel/v4_long_run.cl` | Best on the Intel GPU for 128 channels with a causal mask |
+| `runs/intel/`, `runs/intel-long/` | Everything the agents tried |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, including what failed |
 | `attention/reference.py` | The exact answer in 64-bit floats |

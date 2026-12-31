@@ -1,0 +1,12 @@
+{
+ "project": "flash-attention",
+ "chip": "intel",
+ "rounds": 8,
+ "tries": 10,
+ "patience": 0,
+ "looks": 40,
+ "journal": true,
+ "longest": 333,
+ "extra_letters": 0,
+ "began": "2026-12-31 01:50:49 -0800"
+}

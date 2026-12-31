@@ -102,7 +102,7 @@ NVIDIA GPU and a CPU, which was there to find problems in the loop. What carries
 
 | Project | What it does | NVIDIA GPU (RTX 5060) | Intel GPU (built into a Core Ultra 7 255HX) |
 |---|---|---|---|
-| [flash-attention](flash-attention/) | The core step of every transformer | About level with PyTorch's best kernels | 1.3 to 2.1x faster than PyTorch |
+| [flash-attention](flash-attention/) | The core step of every transformer | About level with PyTorch's best kernels | 1.3 to 2.0x faster than PyTorch |
 | [gated-deltanet](gated-deltanet/) | Attention with a memory that never grows, used in Qwen3.5 | 11% faster than FlashQLA on average, 1.5 to 2.5x faster than flash-linear-attention's own kernels | |
 | [sampler](sampler/) | Picks which tokens a model may choose next | 1.2 to 1.7x faster than vLLM when many tokens are kept, usually up to 18% slower when few are | |
 
@@ -118,7 +118,8 @@ NVIDIA GPU and a CPU, which was there to find problems in the loop. What carries
 Attention on the Intel GPU.
 
 This is the run on the Intel GPU: three agents, two rounds, 24 tries. Each dot is one try, compared with the kernel they
-started from. [Every try, with its idea and code](flash-attention/runs/intel/)
+started from. [Every try, with its idea and code](flash-attention/runs/intel/). [A later run](flash-attention/runs/intel-long/) began at the plain kernel
+and got as far in 11 tries.
 
 ![Speed of every try on the Intel GPU](flash-attention/runs/intel/attempts.svg)
 
@@ -126,7 +127,7 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 | | Kernels |
 |---|---|
-| **By the agent loop** | Gated DeltaNet v5 for the NVIDIA GPU and Flash Attention v3 for the Intel GPU, the fastest here for their job, and Gated DeltaNet v2 for the Intel NPU |
+| **By the agent loop** | Gated DeltaNet v5 for the NVIDIA GPU and Flash Attention v3 and v4 for the Intel GPU, the fastest here for their job, and Gated DeltaNet v2 for the Intel NPU |
 | **By Claude Code directly, in one session** | All the others, including the ones the agents started from, plus the references, tests, benchmarks and the loop |
 
 ## Design choices

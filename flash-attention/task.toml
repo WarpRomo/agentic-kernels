@@ -18,7 +18,7 @@ rounds = 7
 [intel]
 setup = "How to set it up: flash-attention/README.md, under \"Try it\"."
 start = "kernels/intel/v0_plain.cl"
-best = "kernels/intel/v3_agent_loop.cl"
+best = "kernels/intel/v4_long_run.cl"
 read = ["attention/reference.py", "attention/intel.py"]
 compile = "{python} -m attention.intel {kernel}"
 report = "{python} -m attention.intel {kernel} --report"

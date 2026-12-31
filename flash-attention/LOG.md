@@ -89,6 +89,20 @@ v3 for the Intel GPU came from [a run of the agent loop](runs/intel/) on the D 1
 - **Asking for data one step early** was slower (0.78x), probably because it needs more registers.
 - **Q and the output taking turns in registers** was the worst (0.61x).
 
+### One long run from the plain kernel
+
+v4 for the Intel GPU came from [a second run](runs/intel-long/), with agents that didn't get v1 to v3 or their lessons. They had 10 tries per round,
+40 quick timings that don't count as tries, and a journal for the next agent. In all they used about 288,000 tokens.
+
+- **The first agent found almost everything:** 18.9x the plain kernel, in 6 tries. It came to the same main ideas as v3: several rows of Q per
+  thread, K packed on its side, and one guessed maximum per row. The largest of the first block is what our NVIDIA kernels use too.
+- **The second added 2%.** With a mask, 8 rows per thread are best, because 8 divides the 16 keys of a block. Without one, 6 are. The kernel now holds both.
+- **A faster conversion was wrong:** widening K and V with integer instructions looked 1% faster, but turns infinities into ordinary
+  numbers. The agent found that itself, and checking for infinities cost more than it saved.
+- **We planned 8 rounds and stopped after 2,** once we had seen both results. So this doesn't show that a third round would have brought nothing.
+- **Against v3:** we had set 1.05x as the bar for "ahead". In three fresh starts on 8 sizes it was 1.03x, on all 16 sizes 1.01x. So: level overall,
+  with a clear lead only where there's a mask and 128 channels.
+
 ## Next
 - A chip with stronger matrix units. Guessing the maximum should help more where the matrix units are faster compared with
   the rest of the chip. That's a prediction, not a result.
