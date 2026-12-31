@@ -19,11 +19,15 @@ tune a kernel on your chip. It follows [these instructions](../.claude/skills/tu
 round. Other coding agents can follow the same file, but that is untested. It uses up tokens of your plan.
 
 ```
+python loop/loop.py setup                                         # what works here, and what is missing
 python loop/loop.py run log-linear-attention cpu --name first     # what to do next, again and again
 python loop/report.py work/first                                  # a page with every try
 python loop/knowledge.py merge work/first                         # keep the lessons
-python loop/knowledge.py show log-linear-attention                # read them
+python loop/knowledge.py page                                     # read them, in knowledge.md
+python loop/loop.py port flash-attention --from intel --to cpu --name moved
 ```
+
+`port` takes one kernel to another chip. Agents there start from the plain kernel, and get the fast one and the lessons that fit to read.
 
 `python loop/loop.py status work/first` says how far a run is, and if its agent has been silent for too long.
 
@@ -39,6 +43,17 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 | `kind`, `lesson`, `why`, `how`, `holds_when` | the agent | Do or avoid what, why it works, how to do it step by step, and when it should hold on another chip. No code |
 | `evidence` | the loop | Every try that used the lesson: chip, gain, and helped, no effect, hurt or wrong answers |
 | `verdicts` | later agents | Carried over, did not carry over, or misled |
+
+A lesson also shows its **status**, which the loop works out from the evidence of *other* runs than the one it comes from:
+
+| Status | When |
+|---|---|
+| seen in one run only | Nobody else has tried it |
+| repeated on the same chip, held on another chip | It helped again, with the number of tries |
+| did not help again | Later tries used it without a gain. It still goes to agents, but last, and with that warning |
+| a warning from one run | It says what to avoid. Tries that heed it can't test it |
+
+If the same tries rest on several lessons, each says so, because the gain can't be split between them.
 
 - **Gain** compares a try with the best one before it in the same run. Less than 3% either way counts as no effect. A try can change more
   than one thing, so a gain isn't proof that one lesson caused it.
@@ -90,9 +105,9 @@ half of the time at sizes no agent was told about.
 
 ## Add a chip or a kernel
 
-- **A chip:** a section in [chips.toml](../chips.toml), a section with the same name in the project's `task.toml`, and a plain starting
-  kernel that passes the tests.
-- **A kernel:** a folder with a `task.toml`, like [this one](../log-linear-attention/task.toml). It says how to compile, test and time a kernel.
+[template/](../template/) is a small project that runs as it is. Copy it for a new kernel, and replace one part after the other. It also
+lists what a new chip needs. `python loop/loop.py setup <project> <chip>` says what is still missing.
+
 - **Check the timing first:** race a *fast* kernel against an exact copy of itself, with the plain one in the same race. The gap between
   the copies is the smallest gain you can trust. The plain kernel against itself doesn't show it.
 

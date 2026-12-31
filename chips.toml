@@ -1,26 +1,34 @@
 # The chips the loop knows. To add yours, copy a section, and add a section with the same name to a
-# project's task.toml. Agents get `about` word for word.
+# project's task.toml. Agents get `about` word for word. `python loop/loop.py setup` says what is missing:
+# it looks for the chip with `find`, which prints its name, and `called` is a part of the name of the chip described here.
 
 [rtx5060]
 about = "NVIDIA RTX 5060 Laptop GPU, 8 GB. 26 SMs (3,328 lanes in all, groups of 32 run together), 48 KB of shared memory per block at most, 256 registers of 32 bits per lane at most, FP16 and BF16 matrix units (mma.sync)."
 language = "CUDA C++, compiled by nvcc 13.2 with -O3 -std=c++17"
 suffix = ".cu"
 env = { CHIP = "nvidia" }
+find = "nvidia-smi --query-gpu=name --format=csv,noheader"
+called = "RTX 5060"
 
 [intel]
 about = "Intel graphics built into a Core Ultra 7 255HX (0x7d67), sharing the computer's memory. 64 execution units with 8 threads each, or 4 with 256 registers of 32 bytes. Sub-groups of 16 or 32. FP16 math. No matrix units (no XMX)."
 language = "OpenCL C 3.0 with Intel's sub-group extensions, compiled by Intel's driver with 256 registers per thread"
 suffix = ".cl"
 env = { CHIP = "intel" }
+find = """{python} -c "import pyopencl as cl; print(*[d.name for p in cl.get_platforms() for d in p.get_devices(cl.device_type.GPU) if 'Intel' in d.vendor], sep=chr(10))" """
+called = "0x7d67"
 
 [cpu]
 about = "Intel Core Ultra 7 255HX processor. 20 cores, 8 fast and 12 small, one thread each. AVX2, FMA, F16C and AVX-VNNI: 16 vector registers of 256 bits. No AVX-512, no AMX, no FP16 math (only conversion). 30 MB of L3 cache shared by all cores, 3 MB of L2 per fast core and 4 MB per four small cores."
 language = "C++17 with OpenMP and intrinsics, compiled by g++ 13 with -O3 -march=native -fopenmp"
 suffix = ".cpp"
 env = { CHIP = "cpu" }
+find = "grep -m1 'model name' /proc/cpuinfo"
+called = "Ultra 7 255HX"
 
 [npu]
 about = "Intel AI Boost, the NPU in a Core Ultra 7 255HX (NPU 3720). A kernel runs on its 4 small programmable cores (ACT-SHAVE), one invocation each, with no way to talk to each other. Each has two input blocks and one output block of 128 KB in fast on-chip memory, which is copied in and out for every launch. Vectors of 128 bits: 4 numbers in FP32. The compiler doesn't seem to turn plain loops into vectors by itself. The matrix hardware next to the cores can't be used from a kernel. Its clock and the cost of each instruction aren't documented."
 language = "C (gnu11) with clang's and gcc's common vector extensions, such as __attribute__((vector_size(16))) and __builtin_convertvector, compiled by Intel's compiler at -O2. The same file is first run on the processor by gcc, with memory checks, at most 60 million steps per core and at most 4,096 bytes of stack. Too much stack or a step out of bounds counts as a compile error. No assembly, no other includes, no #if, no ## in macros, no __builtin_shave functions. Load and store FP16 as single numbers of __fp16, or as vectors of short that you convert yourself: so far, kernels with vectors of __fp16 crashed this compiler or gave NaN, and it has no _Float16 and no half."
 suffix = ".c"
 env = { CHIP = "npu" }
+find = "printenv NPU_PYTHON"

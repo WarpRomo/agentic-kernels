@@ -59,6 +59,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install numpy pytest
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 python -m pytest loop/tests     # tries the loop itself, with a stand-in for the agent
+python loop/loop.py setup       # what works on this computer, and what is missing
 ```
 
 For a GPU, follow the setup in the README of [flash-attention](flash-attention/#try-it) (Intel) or
@@ -71,8 +72,8 @@ haven't tested installing npunlock, OpenVINO and Intel's MoviTools from scratch.
 | `flash-attention` | `cpu`, `intel` |
 | `gated-deltanet` | `rtx5060`, `npu` |
 
-The descriptions in [chips.toml](chips.toml) are of our laptop. If your chip is a different one, change them first, because the
-agents rely on them. On another NVIDIA GPU, also change `sm_120` in the project's `task.toml`.
+The descriptions in [chips.toml](chips.toml) are of our laptop. If your chip is a different one, `setup` says so. Change the description
+first, because the agents rely on it. On another NVIDIA GPU, also change `sm_120` in the project's `task.toml`.
 
 Then open the repo in Claude Code and ask for what you want. It follows [these instructions](.claude/skills/tune-kernel/SKILL.md)
 and starts a new subagent for each round.
@@ -80,13 +81,14 @@ and starts a new subagent for each round.
 | You want to | Ask your agent | Or run |
 |---|---|---|
 | **Tune a kernel** | "Tune log-linear-attention on my CPU" | `python loop/loop.py run log-linear-attention cpu --name first` |
-| **Take a kernel to another chip** | "Take the Intel flash-attention kernel to my CPU" | `python loop/loop.py run flash-attention cpu --name moved --give both` |
+| **Take a kernel to another chip** | "Take the Intel flash-attention kernel to my CPU" | `python loop/loop.py port flash-attention --from intel --to cpu --name moved` |
 | **See every try** | "Show me the report" | `python loop/report.py work/first` |
 | **Keep the lessons** | "Add the lessons to the knowledge base" | `python loop/knowledge.py merge work/first` |
-| **Add a chip or a kernel** | "Add my chip to flash-attention" | [What it takes](loop/#add-a-chip-or-a-kernel) |
+| **Read the lessons** | "What have the agents learned?" | `python loop/knowledge.py page` |
+| **Add a chip or a kernel** | "Add my chip to flash-attention" | [Start from the template](template/) |
 
-`run` prints what to do next, and you run it again after each round. `--give both` hands the agents the finished kernels from
-other chips and the lessons in your knowledge base that fit. A round can use 100,000 tokens of your plan. The agents' code
+`run` prints what to do next, and you run it again after each round. `port` hands the agents the finished kernel from
+the other chip and the lessons in your knowledge base that fit. A round can use 100,000 tokens of your plan. The agents' code
 runs on your computer as you, [without a sandbox](loop/#safety).
 
 **What to expect today:** the GPU results below come from an earlier version of the loop. The current one adds the knowledge

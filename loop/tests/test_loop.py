@@ -16,6 +16,7 @@ sys.path.insert(0, str(LOOP))
 import attempt
 import knowledge
 import quiet
+import setup
 
 import loop
 
@@ -208,6 +209,65 @@ def test_lessons_on_another_chip(work, monkeypatch):
     )
     assert base[0]["verdicts"][0]["chip"] == "cpu"
     assert [x["id"] for x in knowledge.choose(base, PROJECT, "cpu", ["rtx5060"])] == [first]
+
+
+def lesson(kind, *evidence):
+    said = [dict(chip=c, run=r, number=n, gain=g, effect=e) for c, r, n, g, e in evidence]
+    words = dict(
+        id="k/a/1", kernel="k", learned_on="a", lesson="x", why="x", how="x", holds_when="x"
+    )
+    return words | dict(kind=kind, evidence=said, verdicts=[])
+
+
+def test_status_comes_from_other_runs():
+    first = ("a", "one", 1, 2.0, "helped")
+    say = lambda *more, kind="do": knowledge.status(lesson(kind, first, *more))  # noqa: E731
+    assert say() == "seen in one run only"
+    assert say(("a", "one", 2, 1.5, "helped")) == "seen in one run only"  # its own run
+    assert "repeated on the same chip, in 1 of 1" in say(("a", "two", 1, 1.2, "helped"))
+    mixed = say(("b", "two", 1, 1.2, "helped"), ("b", "three", 1, 0.7, "hurt"))
+    assert mixed == "held on another chip, b, in 1 of 2 later tries"
+    assert "DID NOT HELP AGAIN in 1 later tries, on b" in say(("b", "two", 1, 1.0, "no effect"))
+    assert "don't test it" in say(("b", "two", 1, 1.2, "helped"), kind="avoid")
+
+
+def test_lessons_that_failed_come_last_and_say_so():
+    failed = lesson("do", ("a", "one", 1, 9.0, "helped"), ("b", "two", 1, 1.0, "no effect"))
+    fine = lesson("do", ("a", "three", 1, 1.1, "helped")) | dict(id="k/a/2")
+    twin = lesson("do", ("a", "three", 1, 1.1, "helped")) | dict(id="k/a/3")
+    found = knowledge.choose([failed, fine, twin], "k", "b")
+    assert [x["id"] for x in found] == ["k/a/2", "k/a/3", "k/a/1"]
+    text = knowledge.write(found)
+    assert "DID NOT HELP AGAIN" in text and "The same tries also used k/a/3" in text
+
+
+def test_port(work, monkeypatch):
+    """A kernel and its lessons go to another chip with one command."""
+    said = call("port", PROJECT, "--from", "rtx5060", "--to", "cpu", "--name", "p", "--rounds", 1)
+    assert "plain.cu from rtx5060 and 0 lessons" in said and "only the kernel moves" in said
+    assert (work / "p" / "round-1" / "other-chips" / "rtx5060" / "kernel.cu").exists()
+    again = call("port", PROJECT, "--from", "rtx5060", "--to", "cpu", "--name", "p")
+    assert str(work / "p" / "round-1") in again
+    said = call("port", PROJECT, "--from", "rtx5060", "--to", "abacus", "--name", "q", fails=True)
+    assert "no section [abacus]" in said and not (work / "q").exists()
+
+
+def test_setup(monkeypatch):
+    ok, said = setup.try_out(PROJECT, "cpu")
+    assert ok and "ready" in said
+    assert "no section [abacus]" in setup.unfinished(PROJECT, "abacus")[0]
+    assert "template/" in setup.unfinished("nowhere", "cpu")[0]
+    assert "package numpy isn't" in setup.in_words("ModuleNotFoundError: No module named 'numpy'")
+    task = dict(find="echo Some Chip", env={})
+    assert setup.find_chip(task) == (True, "Some Chip")
+    assert not setup.find_chip(dict(find="false", env={}))[0]
+    assert not setup.find_chip(dict(find="no-such-program", env={}))[0]
+
+
+def test_every_project_is_finished():
+    for project in setup.projects():
+        for chip in setup.sections(LOOP.parent / project / "task.toml"):
+            assert chip == "all" or not setup.unfinished(project, chip)
 
 
 def test_lessons_from_a_wrong_run_stay_out(work):

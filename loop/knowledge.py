@@ -2,6 +2,7 @@
 
     python loop/knowledge.py show [kernel] [--chip cpu]
     python loop/knowledge.py merge <a run's folder>
+    python loop/knowledge.py page                       # knowledge.md, to read all of it
 
 Agents write the words and the loop writes the numbers. A lesson says what to do, why it works, how
 to do it and when it should hold. Its evidence is a list of measured tries. When an agent uses a
@@ -115,7 +116,38 @@ def choose(lessons, project, chip, only_from=None):
     def strength(x):
         return max((abs((e["gain"] or 1) - 1) for e in x["evidence"]), default=0)
 
-    return sorted(found, key=lambda x: -strength(x))[:SHOWN]
+    # those that didn't help again come last, still with that warning
+    return sorted(found, key=lambda x: (status(x).startswith("DID NOT"), -strength(x)))[:SHOWN]
+
+
+def chips(lesson):
+    """Every chip a lesson was tried on."""
+    return {e["chip"] for e in lesson["evidence"]}
+
+
+def status(lesson):
+    """What the measured tries of other runs say about a lesson, worked out here and never written
+    by an agent. A warning can't be tested by tries that heed it, so it stays as it is."""
+    first = lesson["evidence"][0]
+    if lesson["kind"] == "avoid":
+        return "a warning from one run. Later tries that heed it don't test it"
+    later = [e for e in lesson["evidence"] if e["run"] != first["run"] and e["effect"] != "failed"]
+    if not later:
+        return "seen in one run only"
+    good = [e for e in later if e["effect"] == "helped"]
+    if not good:
+        places = ", ".join(sorted({e["chip"] for e in later}))
+        return f"DID NOT HELP AGAIN in {len(later)} later tries, on {places}"
+    share = f"in {len(good)} of {len(later)} later tries"
+    if others := sorted({e["chip"] for e in good} - {lesson["learned_on"]}):
+        return f"held on another chip, {', '.join(others)}, {share}"
+    return f"repeated on the same chip, {share}"
+
+
+def shared(lesson, lessons):
+    """Other lessons that rest on the same tries. A gain can't be split between them."""
+    tries = lambda x: {(e["run"], e["number"]) for e in x["evidence"]}  # noqa: E731
+    return [x["id"] for x in lessons if x is not lesson and tries(x) & tries(lesson)]
 
 
 def measured(lesson):
@@ -133,7 +165,9 @@ def write(lessons):
     for x in lessons:
         text += f"**{x['id']}** ({x['kind']}): {x['lesson']}\n"
         text += f"- Why: {x['why']}\n- How: {x['how']}\n- Should hold when: {x['holds_when']}\n"
-        text += f"- Measured: {measured(x)}\n"
+        text += f"- Measured: {measured(x)}\n- Status: {status(x)}\n"
+        if others := shared(x, lessons):
+            text += f"- The same tries also used {', '.join(others)}, so the change may be due to those\n"
         for v in x["verdicts"]:
             text += f"- On {v['chip']} it {v['verdict']}. {v['note']}".rstrip() + "\n"
         text += "\n"
@@ -177,6 +211,7 @@ def main():
     show = commands.add_parser("show")
     show.add_argument("kernel", nargs="?")
     show.add_argument("--chip", help="only lessons learned on this chip")
+    commands.add_parser("page")
     commands.add_parser("merge").add_argument("run", type=Path)
     args = parser.parse_args()
     lessons = load()
@@ -184,6 +219,13 @@ def main():
         new = merge(lessons, args.run.resolve())
         save(lessons)
         print(f"{len(new)} new lessons, {len(lessons)} in all.")
+    elif args.command == "page":
+        page = "# What agents have learned so far\n\nAgents wrote the words. The loop measured the tries and "
+        page += "worked out each status.\n\n"
+        for kernel in sorted({x["kernel"] for x in lessons}):
+            page += f"## {kernel}\n\n" + write([x for x in lessons if x["kernel"] == kernel])
+        BASE.with_suffix(".md").write_text(page, encoding="utf-8", newline="\n")
+        print(f"{len(lessons)} lessons in {BASE.with_suffix('.md')}")
     else:
         found = [x for x in lessons if args.kernel in (None, x["kernel"])]
         print(write([x for x in found if args.chip in (None, x["learned_on"])]))

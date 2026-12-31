@@ -18,11 +18,14 @@ To tune one kernel on one chip:
 4. Run the command from step 1 again. Repeat until it says it stopped.
 5. Show the user the result, and ask if its lessons should go in the knowledge base: `python loop/knowledge.py merge <run folder>`.
 
+If anything fails before the first agent starts, run `python loop/loop.py setup <project> <chip>`. It says what is missing.
+
+To take a kernel to another chip, use `python loop/loop.py port <project> --from <chip> --to <chip> --name <new name>` in steps 1 and 4.
+
 To run the experiment, use `python loop/experiment.py run experiments/<file>.toml` in steps 1 and 4. It works through many runs. At the
 end run `race` and then `report` with the same file. If a subagent read something it shouldn't have, repeat that run with `redo`.
 
-To add a chip, add a section to `chips.toml` and to the project's `task.toml`, and write a plain starting kernel that passes the
-tests. [loop/README.md](../../../loop/README.md) has the details.
+To add a chip or a kernel, follow [template/README.md](../../../template/README.md), and run `setup` until it says `ready`.
 
 Claude Code gives all subagents of a session one scratchpad. Set `AGENT_KERNELS_SCRATCH` to its path, as the loop sees it, in every
 command. The loop then empties it before and after each agent, so keep no files of your own there.

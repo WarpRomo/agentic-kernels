@@ -21,6 +21,7 @@ from pathlib import Path
 
 import knowledge
 import quiet
+import setup
 from attempt import (
     LONGEST,
     ROOT,
@@ -57,6 +58,8 @@ def shown(path):
 
 def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
     """Make a run's folder. lessons: what the agents get to know. kernels: [(chip, file)]."""
+    if missing := setup.unfinished(project, chip):
+        raise SystemExit("\n".join(missing))
     task = load_task(project, chip)
     usual, task["rounds"] = task["rounds"], 1  # only to see that it works
     start = ROOT / project / task["start"]
@@ -354,7 +357,7 @@ ONLINE = re.compile(  # in a shell command
 )
 
 
-# How a real absolute path starts here, also in Git Bash. Without this, a line break written as \\n in a script counts.
+# How a real absolute path starts, also in Git Bash. A line break in a script, \\n, isn't one.
 TOPS = {x.name.lower() for x in Path("/").iterdir()} | set("cdefgh")
 
 
@@ -427,9 +430,31 @@ def run_agent(folder, agent):
         close(folder, -1)
 
 
+def source(project, chip):
+    """The best kernel a project has for a chip, or the starting one if that's all there is."""
+    task = load_task(project, chip)
+    return ROOT / project / task.get("best", task["start"])
+
+
 def materials(args):
     """What --give means: lessons and kernels from the knowledge base and from earlier runs."""
     lessons, kernels = [], []
+    if args.command == "port":
+        for chip in (args.source, args.chip):
+            if missing := setup.unfinished(args.project, chip):
+                raise SystemExit("\n".join(missing))
+        kernel = args.kernel or source(args.project, args.source)
+        wanted = load_task(args.project, args.source)["suffix"]
+        if not kernel.exists() or kernel.suffix != wanted:
+            raise SystemExit(f"{kernel} isn't a {wanted} file.")
+        # what was learned about this kernel there, and about the new chip with other kernels
+        known = knowledge.choose(knowledge.load(), args.project, args.chip)
+        lessons = [x for x in known if args.source in (x["learned_on"], *knowledge.chips(x))]
+        lessons += [x for x in known if x["learned_on"] == args.chip and x not in lessons]
+        print(f"The agents get {kernel.name} from {args.source} and {len(lessons)} lessons.")
+        if not lessons:
+            print("The knowledge base has none that fit yet, so only the kernel moves.")
+        return lessons, [(args.source, kernel)]
     if args.give in ("lessons", "both"):
         lessons = knowledge.choose(knowledge.load(), args.project, args.chip)
     if args.give in ("kernel", "both"):
@@ -445,15 +470,24 @@ def materials(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
+    c = commands.add_parser("setup", help="what works on this computer, and what is missing")
+    c.add_argument("project", nargs="?")
+    c.add_argument("chip", nargs="?")
     c = commands.add_parser("run", help="start a run, or carry on with it")
+    p = commands.add_parser("port", help="take a kernel and its lessons to another chip")
     c.add_argument("project", help="a folder with a task.toml")
     c.add_argument("chip", help="a section of chips.toml")
-    c.add_argument("--name", required=True, help="the run's folder")
     c.add_argument("--give", choices=GIVE, default="lessons", help="what agents get to start with")
-    c.add_argument("--rounds", type=int, default=3)
-    c.add_argument("--tries", type=int, default=4, help="per round")
-    c.add_argument("--max-tokens", type=int, default=0)
-    c.add_argument("--agent", help="a command that starts an agent, instead of your coding agent")
+    p.add_argument("project", help="a folder with a task.toml")
+    p.add_argument("--from", dest="source", required=True, help="the chip it's fast on")
+    p.add_argument("--to", dest="chip", required=True, help="the new chip")
+    p.add_argument("--kernel", type=Path, help="another kernel than the project's best one")
+    for c in (c, p):
+        c.add_argument("--name", required=True, help="the run's folder")
+        c.add_argument("--rounds", type=int, default=3)
+        c.add_argument("--tries", type=int, default=4, help="per round")
+        c.add_argument("--max-tokens", type=int, default=0)
+        c.add_argument("--agent", help="a command that starts agents, instead of your coding agent")
     c = commands.add_parser("status", help="how far a run is, and if it's stuck")
     c.add_argument("run", type=Path, help="the run's folder")
     for name in ("try", "finish"):
@@ -466,6 +500,8 @@ def main():
 
     if args.command == "try":
         return print(attempt(args.folder.resolve()))
+    if args.command == "setup":
+        return not setup.setup(args.project, args.chip)
     if args.command == "status":
         return print(status(args.run.resolve()))
     if args.command == "finish":

@@ -1,0 +1,3 @@
+# pytest needs this to find its folder when a kernel is somewhere else
+[tool.pytest.ini_options]
+testpaths = ["tests"]

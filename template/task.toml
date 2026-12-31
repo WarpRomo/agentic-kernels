@@ -1,0 +1,16 @@
+# What the loop needs to know about this kernel. {python}, {kernel} and so on are filled in by the loop.
+
+[all]
+goal = "Multiply a matrix by a vector, in 32 bits. Any number of rows and columns."
+read = ["job/reference.py", "job/run.py"]
+check = "{python} -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
+time = "{python} bench.py --rounds {rounds} --impl {kernels} --case {cases} --output {output}"
+cases = ["500 x 500", "3000 x 1000"]
+new_cases = ["2000 x 700"]
+
+[cpu]
+start = "kernels/cpu/v0_plain.cpp"
+# best = "kernels/cpu/v1.cpp"      once there is one. Agents on other chips can get it
+compile = "{python} -m job.run {kernel}"
+rounds = 7
+setup = "See template/README.md."
