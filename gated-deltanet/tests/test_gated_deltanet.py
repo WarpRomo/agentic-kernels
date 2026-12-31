@@ -13,13 +13,13 @@ def random_state(batch, heads):
     return torch.randn(batch, heads, 128, 128, device=DEVICE)
 
 
-def check(run, inputs, state=None):
+def check(run, inputs, state=None, limit=LIMIT):
     out, final = run(*inputs, state)
     exact_out, exact_final = reference(*inputs, state)
     assert out.shape == exact_out.shape and final.shape == exact_final.shape
     assert out.isfinite().all() and final.isfinite().all()
-    assert error(out, exact_out) < LIMIT
-    assert error(final, exact_final) < LIMIT
+    assert error(out, exact_out) < limit
+    assert error(final, exact_final) < limit
 
 
 @pytest.mark.parametrize("tokens", [1, 2, 15, 17, 31, 32, 33, 63, 64, 65, 100, 1000])
@@ -59,6 +59,17 @@ def test_repeated_key(run):
     k[:] = k[:, :1]
     q[:] = k
     check(run, (q, k, v, gate, torch.ones_like(beta)))
+
+
+@pytest.mark.parametrize("fade", [0, 1])
+def test_similar_keys(run, fade):
+    """Every token corrects almost all earlier ones, but not exactly. Numbers inside a chunk can
+    then grow very large and cancel, which neither random nor equal keys show. Without fading, this
+    is hard in 16 bits: FlashQLA is off by 0.013 here and flash-linear-attention by 0.021."""
+    q, k, v, gate, beta = make(1, 256, 2)
+    k = torch.nn.functional.normalize(k.float() + 2 * k[:, :1].float(), dim=-1).bfloat16()
+    q = torch.nn.functional.normalize(k.float() + 0.3 * q.float(), dim=-1).bfloat16()
+    check(run, (q, k, v, gate * fade, torch.ones_like(beta)), random_state(1, 2), 0.01)
 
 
 def test_two_halves_equal_one_pass(run):

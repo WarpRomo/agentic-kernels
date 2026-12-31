@@ -32,6 +32,20 @@ gave 1.03x to 1.17x. The main lessons:
 - **Working in windows that fit the L2 cache lost too** (0.80x and 0.85x).
 - **Nobody timed the two steps separately,** so most explanations are guesses. Three agents asked for that.
 
+## Similar keys
+
+The tests had random keys and equal keys, but no similar ones, where every token corrects almost all earlier ones. Now they do. When such
+a memory also never fades, 16-bit numbers get tight. The output's error on 256 tokens, over three random inputs:
+
+| Kernel | Error |
+|---|---|
+| flash-linear-attention's own (commit 5f3f99b) | 2.05 to 2.12% |
+| FlashQLA (commit fd1f14f) | 1.28 to 1.31% |
+| v5 | 0.86 to 0.87% |
+| One token at a time in 32 bits, storing 16-bit results | 0.28% |
+
+So this case has a limit of 1% instead of 0.6%. All five CUDA kernels and the three C kernels for the NPU pass.
+
 ## Next
 
 - Always use 16-bit sums, and race that in full.
