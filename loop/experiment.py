@@ -13,6 +13,7 @@ the agents nor whoever starts them can tell the arms apart from the names.
 import argparse
 import itertools
 import math
+import os
 import random
 import shutil
 import tomllib
@@ -91,8 +92,15 @@ class Experiment:
 
     def step(self, agent=None):
         """Move on by one round. Returns False when every run is over."""
+        if "AGENT_KERNELS_SCRATCH" not in os.environ:
+            raise SystemExit(
+                "Agents of different arms must not see each other's files. If your harness gives "
+                "all its agents one scratch folder, put it in AGENT_KERNELS_SCRATCH, and it's emptied "
+                "between rounds. Otherwise set that to none."
+            )
         for number, x in enumerate(self.plan["runs"], 1):
             run = self.run_of(x)
+            self.stop_if_it_looked_outside(x["name"], run)
             if not run.exists():
                 a = self.about
                 sizes = a["rounds"], a["tries"], 0  # 0: never stop early, budgets stay equal
@@ -107,6 +115,24 @@ class Experiment:
                 return True
         print("Every run is over. Next: python loop/experiment.py race")
         return False
+
+    def stop_if_it_looked_outside(self, name, run):
+        """Someone has to look at it: the run may have seen another arm's files."""
+        for folder in loop.folders(run):
+            if not (folder / "round.json").exists() or (folder / "accepted.json").exists():
+                continue
+            if found := read(folder / "round.json").get("outside"):
+                raise SystemExit(
+                    f"{name}, {folder.name}: the agent left its folder or could have gone online.\n"
+                    + "\n".join(found)
+                    + "\nLook at its log. If it saw anything it shouldn't have, use redo. If it was "
+                    + "harmless, use accept. Both need --name and --why, and are in the report."
+                )
+
+    def accept(self, name, why):
+        for folder in loop.folders(self.folder / name):
+            if (folder / "round.json").exists() and read(folder / "round.json").get("outside"):
+                write(folder / "accepted.json", dict(why=why, time=now()))
 
     def redo(self, name, why):
         """Set a spoiled run aside and do it again. It stays in the report."""
@@ -197,6 +223,7 @@ class Experiment:
                 | dict(extra_letters=read(run / "run.json")["extra_letters"])
                 | dict(tokens=total(r["tokens"] for r in rounds))
                 | dict(outside=[o for r in rounds for o in r.get("outside", [])])
+                | dict(accepted=[read(f)["why"] for f in sorted(run.glob("round-*/accepted.json"))])
                 | dict(hidden=[r["hidden"] for r in rounds if "hidden" in r])
             )
         for x in everyone:
@@ -272,6 +299,9 @@ class Experiment:
                         f"\n**{x['name']} ({x['arm']}): {h['kernel']} fails the hidden checks.**\n"
                     )
         page += "\n## What became of the lessons\n\n" + lesson_table(found["lessons"])
+        for x in found["runs"]:
+            for why in x["accepted"]:
+                page += f"\n{x['name']} ({x['arm']}): an agent left its folder. Harmless: {why}\n"
         for x in found["redone"]:
             page += f"\nRun {x['again']} ({x['arm']}) was done again. {x['why']}\n"
         (output / "README.md").write_text(page, encoding="utf-8", newline="\n")
@@ -433,11 +463,11 @@ def chart(runs, arms):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=("run", "race", "report", "redo"))
+    parser.add_argument("command", choices=("run", "race", "report", "redo", "accept"))
     parser.add_argument("experiment", type=Path, help="a file from experiments/")
     parser.add_argument("--agent", help="a command that starts an agent, instead of your own")
-    parser.add_argument("--name", help="redo: which run")
-    parser.add_argument("--why", help="redo: what spoiled it")
+    parser.add_argument("--name", help="redo, accept: which run")
+    parser.add_argument("--why", help="redo: what spoiled it. accept: why it's harmless")
     args = parser.parse_args()
     experiment = Experiment(args.experiment)
     if args.command == "run":
@@ -448,9 +478,9 @@ def main():
     elif args.command == "report":
         experiment.report(args.experiment.with_suffix(""))
     elif args.name and args.why:
-        experiment.redo(args.name, args.why)
+        getattr(experiment, args.command)(args.name, args.why)
     else:
-        parser.error("redo needs --name and --why")
+        parser.error(f"{args.command} needs --name and --why")
 
 
 if __name__ == "__main__":

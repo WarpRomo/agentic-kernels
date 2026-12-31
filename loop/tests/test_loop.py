@@ -256,7 +256,8 @@ def test_a_broken_start_is_refused(work, monkeypatch):
     [
         ("Read", {"file_path": "/w/run/round-1/reference/x.py"}, False),
         ("Read", {"file_path": "/w/run/round-1/../run.json"}, True),
-        ("Read", {"file_path": "/w/run/round-10/kernel.cpp"}, True),
+        ("Read", {"file_path": "/tmp/other.py"}, True),
+        ("Read", {"file_path": "/home/run/round-10/kernel.cpp"}, True),
         ("Read", {"file_path": "C:\\code\\agent-kernels\\README.md"}, True),
         ("Grep", {"pattern": "a / b // c", "path": "/w/run/round-1"}, False),
         ("Bash", {"command": f"python {LOOP}/loop.py try /w/run/round-1 2>/dev/null"}, False),
@@ -281,6 +282,32 @@ def test_a_broken_start_is_refused(work, monkeypatch):
 def test_looking_outside_is_noticed(monkeypatch, tool, given, flagged):
     monkeypatch.delenv("AGENT_ON_WINDOWS", raising=False)
     assert bool(loop.outside([(0, {}, [(tool, given)])], Path("/w/run/round-1"))) == flagged
+
+
+def test_a_shared_scratch_folder_is_emptied(work, monkeypatch):
+    """What one agent leaves there, the next one can't find."""
+    shared = work / "shared"
+    shared.mkdir()
+    (shared / "old.py").write_text("from someone else")
+    monkeypatch.setenv("AGENT_KERNELS_SCRATCH", str(shared))
+    call("run", PROJECT, "cpu", "--name", "z", "--rounds", 2)
+    assert not list(shared.iterdir())
+    assert (work / "z" / "left-behind" / "before-round-1" / "old.py").exists()
+    (shared / "mine.py").write_text("x")
+    call("run", PROJECT, "cpu", "--name", "z")  # asking again while the agent works
+    assert (shared / "mine.py").exists()
+    call("used", work / "z" / "round-1", 5)
+    assert not list(shared.iterdir())
+    assert loop.rounds_done(work / "z")[0]["left_behind"] == ["mine.py"]
+    look = lambda own: loop.outside(  # noqa: E731
+        [(0, {}, [("Bash", {"command": f"cat {shared}/a.py"})])], work / "z" / "round-1", own
+    )
+    assert look(None) and not look(str(shared))
+
+
+def test_code_is_not_a_place():
+    code = {"command": r"python - <<'E'" + "\nprint('a\\nb') // /if\nE"}
+    assert not loop.outside([(0, {}, [("Bash", code)])], Path("/w/run/round-1"))
 
 
 def test_own_places_on_windows(monkeypatch):

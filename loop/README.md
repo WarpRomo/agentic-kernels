@@ -70,6 +70,10 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 - Agents may not use the web, this repo or other runs. The [agent type](../.claude/agents/kernel-agent.md) for Claude Code has no web
   tools, but it does have a shell. So with a transcript, the loop also lists every tool call that left the agent's folder or could go
   online. A run where that happened should be repeated. The transcript also gives the tokens per try.
+- **Agents can't read each other's leftovers.** Some harnesses give all subagents one scratch folder. Name it in `AGENT_KERNELS_SCRATCH`, and
+  the loop moves everything in it away before and after each agent. Use a folder that nothing else needs, and one run at a time. An
+  experiment doesn't start until this is set (`none` if there is no such folder), and it stops when an agent left its folder, until someone
+  has looked at the log and used `accept` or `redo`.
 - It waits while a game or another program is using the computer, and times again if one starts in the middle. Linux can't see the
   Windows side of WSL, so there [AGENT_KERNELS_BUSY](quiet.py) can name a command that prints how busy it is, in percent.
 - One lock keeps two timings from running at once. `AGENT_KERNELS_LOCK` can point at another program's lock.

@@ -31,6 +31,7 @@ def call(work, *words, fails=False):
     env = os.environ | {"AGENT_KERNELS_WORK": str(work)}
     env.pop("AGENT_KERNELS_LOCK", None)
     env.pop("AGENT_ON_WINDOWS", None)
+    env.setdefault("AGENT_KERNELS_SCRATCH", "none")
     done = subprocess.run(command, capture_output=True, text=True, env=env)
     assert (done.returncode != 0) == fails, done.stdout + done.stderr
     return done.stdout + done.stderr
@@ -79,6 +80,31 @@ def test_a_whole_experiment(tmp_path):
     assert extra["nothing"] == 0 and extra["both"] == extra["kernel"] + extra["lessons"] > 0
     assert "came out 1.000x to 1.000x as fast" in page and "12.00x to 12.00x" in page
     assert "can't show which arm" in page and (tmp_path / "small" / "cpu.svg").exists()
+
+
+def test_looking_outside_stops_it(tmp_path):
+    file = tmp_path / "small.toml"
+    file.write_text(ABOUT.format(repeats=1))
+    (tmp_path / "plan").write_text("2 peek 4\n8\n" + "3\n4\n" * 4)
+    agent = ["--agent", f"{sys.executable} {LOOP}/tests/fake_agent.py {tmp_path / 'plan'}"]
+    said = call(tmp_path, "run", file, *agent, fails=True)
+    assert "agent-kernels/readme.md" in said and "use redo" in said
+    name = json.loads((tmp_path / "small" / "plan.json").read_text())["runs"][0]["name"]
+    call(tmp_path, "accept", file, "--name", name, "--why", "It read the README.")
+    assert "Every run is over" in call(tmp_path, "run", file, *agent)
+    call(tmp_path, "race", file)
+    call(tmp_path, "report", file)
+    assert "Harmless: It read the README." in (tmp_path / "small" / "README.md").read_text()
+
+
+def test_it_asks_about_a_shared_scratch_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_KERNELS_SCRATCH", "")
+    file = tmp_path / "small.toml"
+    file.write_text(ABOUT.format(repeats=1))
+    e = experiment.Experiment(file)
+    monkeypatch.delenv("AGENT_KERNELS_SCRATCH")
+    with pytest.raises(SystemExit, match="must not see each other"):
+        e.step()
 
 
 def test_redo(tmp_path):

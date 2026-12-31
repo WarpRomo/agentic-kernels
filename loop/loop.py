@@ -210,6 +210,33 @@ def finish(folder):
     return f"Finished. {len(new)} new lessons saved."
 
 
+def scratch():
+    """A folder that the harness gives to all its agents alike, so one could read what another left.
+    AGENT_KERNELS_SCRATCH names it. "none" says there is no such folder."""
+    place = os.environ.get("AGENT_KERNELS_SCRATCH")
+    return None if place in (None, "", "none") else Path(place)
+
+
+def empty_scratch(run, name):
+    """Move everything in the shared scratch folder to the run, away from the next agent."""
+    if not scratch() or not (found := sorted(scratch().iterdir())):
+        return []
+    kept = run / "left-behind" / name
+    kept.mkdir(parents=True, exist_ok=True)
+    for file in found:
+        shutil.move(file, kept / file.name)
+    return [f.name for f in found]
+
+
+def begin(folder):
+    """Just before an agent starts. Asking again while it works must not take its files away."""
+    job = read(folder / "job.json")
+    if "scratch" not in job:
+        empty_scratch(folder.parent, f"before-{folder.name}")
+        write(folder / "job.json", job | dict(scratch=str(scratch() or "")))
+    quiet.wait()
+
+
 def close(folder, tokens, transcript=None):
     """Write down how a round went, once its agent has stopped. From here on it counts."""
     run, job = folder.parent, read(folder / "job.json")
@@ -227,10 +254,11 @@ def close(folder, tokens, transcript=None):
         record["transcript"] = dict(
             total=spent(steps), per_try={a["number"]: spent(steps, a["ended"]) for a in mine}
         )
-        record["outside"] = outside(steps, folder)
+        record["outside"] = outside(steps, folder, job.get("scratch"))
         for call in record["outside"]:
             print(f"Outside its folder: {call}")
         shutil.copy(transcript, folder / "transcript.jsonl")
+    record["left_behind"] = empty_scratch(run, folder.name)
     if not record["finished"]:
         print("The agent stopped without lessons. The round counts, but nothing was learned.")
     write(folder / "round.json", record | dict(began=job["began"], ended=now()))
@@ -326,9 +354,19 @@ ONLINE = re.compile(  # in a shell command
 )
 
 
-def outside(steps, folder):
-    """Every tool call that could go online, or names a place outside the agent's own folder."""
+# How a real absolute path starts here, also in Git Bash. Without this, a line break written as \\n in a script counts.
+TOPS = {x.name.lower() for x in Path("/").iterdir()} | set("cdefgh")
+
+
+def real(place):
+    return place[0] != "/" or ".." in place or place.split("/")[1] in TOPS
+
+
+def outside(steps, folder, own_scratch=None):
+    """Every tool call that could go online, or names a place outside the agent's own folder. The
+    scratch folder counts as its own if it was empty when the agent started."""
     mine = [str(folder), str(HERE), shown(folder), "/dev/null"]
+    mine += [own_scratch, shown(own_scratch)] if own_scratch else []
     mine += re.findall(r"\S*/\S*", os.environ.get("AGENT_PYTHON", ""))
     mine = [x.replace("\\", "/").lower() for x in mine]
     mine += [re.sub(r"^(?:/mnt)?/([a-z])/|^([a-z]):/", r"/\1\2/", x) for x in mine]  # in Git Bash
@@ -342,6 +380,7 @@ def outside(steps, folder):
                 values = [given.get("file_path", "")]
             text = " ".join(map(str, values)).replace("\\", "/").lower()
             places = [x for x in PLACE.findall(text) if ".." in x or not allowed.match(x)]
+            places = [x for x in places if real(x)]
             online = name in ("Bash", "PowerShell", "Monitor") and ONLINE.search(text)
             if places or online or name not in LOCAL:
                 found.append(f"{name}: {' '.join(places) or text[:200]}")
@@ -364,7 +403,7 @@ def advance(run, max_tokens=0):
 
 
 def hand_over(folder, again):
-    quiet.wait()
+    begin(folder)
     print("\n1. Start one new subagent with exactly this prompt, and nothing else:\n")
     print(f"   Read {shown(folder / 'prompt.md')} and do what it says.")
     print(
@@ -376,7 +415,7 @@ def hand_over(folder, again):
 
 def run_agent(folder, agent):
     """Start an agent by command, with its prompt at the end, and wait for it."""
-    quiet.wait()
+    begin(folder)
     prompt = (folder / "prompt.md").read_text(encoding="utf-8")
     log = folder / "agent.jsonl"
     with open(log, "w", encoding="utf-8") as output:

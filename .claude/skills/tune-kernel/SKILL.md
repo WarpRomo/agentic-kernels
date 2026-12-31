@@ -24,6 +24,9 @@ end run `race` and then `report` with the same file. If a subagent read somethin
 To add a chip, add a section to `chips.toml` and to the project's `task.toml`, and write a plain starting kernel that passes the
 tests. [loop/README.md](../../../loop/README.md) has the details.
 
+Claude Code gives all subagents of a session one scratchpad. Set `AGENT_KERNELS_SCRATCH` to its path, as the loop sees it, in every
+command. The loop then empties it before and after each agent, so keep no files of your own there.
+
 Rules:
 - Never write or fix a kernel or a lesson yourself, also not when an agent is stuck.
 - If the loop itself has a bug, fix it in a general way and tell the user. In an experiment, start every arm again after that.
