@@ -1,6 +1,7 @@
 # What the loop needs to know about this kernel. See loop/README.md.
 
 [rtx5060]
+setup = "How to set it up: gated-deltanet/README.md, under \"Try it\"."
 goal = "The forward pass of Gated DeltaNet, for heads of 128 channels."
 start = "kernels/nvidia/v4_wide_slices.cu"
 best = "kernels/nvidia/v5_agent_loop.cu"
@@ -12,6 +13,7 @@ cases = ["1x 4096 tokens, 16 heads", "1x 4096 tokens, 32 heads", "1x 32768 token
 rounds = 25
 
 [npu]
+setup = "How to set it up, and the risks: gated-deltanet/kernels/npu/README.md."
 goal = "The forward pass of Gated DeltaNet, for heads of 128 channels. One launch runs your kernel on 4 cores at once, and each core takes one head and up to 128 tokens. Longer texts and more heads are more launches, and the state is carried from one to the next. The layout of the inputs and the output is fixed and explained at the top of the starting kernel."
 start = "kernels/npu/v0_plain.c"
 best = "kernels/npu/v2_agents.c"

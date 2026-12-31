@@ -14,6 +14,7 @@ new_cases = ["1024 x64", "1024 x128 causal", "2048 x64", "512 x128"]
 rounds = 7
 
 [intel]
+setup = "How to set it up: flash-attention/README.md, under \"Try it\"."
 start = "kernels/intel/v2_short_q.cl"
 best = "kernels/intel/v3_agent_loop.cl"
 read = ["attention/reference.py", "attention/intel.py"]

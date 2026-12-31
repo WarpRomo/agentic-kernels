@@ -10,6 +10,7 @@ cases = ["16 heads, 1024 tokens", "64 heads, 1024 tokens", "16 heads, 4096 token
 new_cases = ["16 heads, 2048 tokens", "24 heads, 1536 tokens", "40 heads, 700 tokens", "8 heads, 6000 tokens"]
 
 [rtx5060]
+setup = "How to set it up: log-linear-attention/README.md, under \"Try it\"."
 start = "kernels/nvidia/v0_plain.cu"
 compile = "{python} -m lla.build {kernel} --arch sm_120"
 rounds = 15
