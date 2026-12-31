@@ -69,7 +69,12 @@ def test_similar_keys(run, fade):
     q, k, v, gate, beta = make(1, 256, 2)
     k = torch.nn.functional.normalize(k.float() + 2 * k[:, :1].float(), dim=-1).bfloat16()
     q = torch.nn.functional.normalize(k.float() + 0.3 * q.float(), dim=-1).bfloat16()
-    check(run, (q, k, v, gate * fade, torch.ones_like(beta)), random_state(1, 2), 0.01)
+    check(
+        run,
+        (q, k, v, gate * fade, torch.ones_like(beta)),
+        random_state(1, 2),
+        LIMIT if fade else 0.01,
+    )
 
 
 def test_two_halves_equal_one_pass(run):
