@@ -20,6 +20,8 @@ To tune one kernel on one chip:
 
 If anything fails before the first agent starts, run `python loop/loop.py setup <project> <chip>`. It says what is missing.
 
+For a long run, add `--long` in steps 1 and 4: more tries per agent, and a journal that the next one carries on. It uses far more tokens per round.
+
 To take a kernel to another chip, use `python loop/loop.py port <project> --from <chip> --to <chip> --name <new name>` in steps 1 and 4.
 
 To run the experiment, use `python loop/experiment.py run experiments/<file>.toml` in steps 1 and 4. It works through many runs. At the

@@ -104,7 +104,8 @@ class Experiment:
             if not run.exists():
                 a = self.about
                 sizes = a["rounds"], a["tries"], 0  # 0: never stop early, budgets stay equal
-                loop.create(run, self.project, x["chip"], *sizes, *self.materials(x))
+                more = dict(looks=a.get("looks", 0), journal=a.get("journal", False))
+                loop.create(run, self.project, x["chip"], *sizes, *self.materials(x), **more)
             folder, _ = loop.advance(run)
             if folder:
                 print(f"\nRun {number} of {len(self.plan['runs'])}, {folder.name}.")

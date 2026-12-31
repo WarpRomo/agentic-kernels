@@ -6,6 +6,7 @@ The same file is in every project, so that each folder works on its own.
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -70,6 +71,29 @@ def build(source: Path, arch: str, defines=()) -> Path:
     return target
 
 
+def report(source: Path, arch: str) -> str:
+    """What the compiler did with the registers: values that don't fit are moved to memory."""
+    if arch.startswith("gfx"):
+        return ""
+    if arch == "cpu":
+        lines = subprocess.run(
+            ["objdump", "-d", "--no-show-raw-insn", str(build(source, arch))],
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+        vectors = [x for x in lines if "%ymm" in x or "%zmm" in x]
+        stack = [x for x in vectors if re.search(r"\((%rsp|%rbp)\)", x)]
+        return (
+            f"{len(stack)} of {len(vectors)} vector instructions use the stack, in the whole file."
+        )
+    words = command(source, Path(os.devnull), arch)
+    words = [x for x in words if x != "-shared"] + ["-cubin", "-Xptxas", "-v"]
+    done = subprocess.run(words, capture_output=True, text=True)
+    lines = [x.removeprefix("ptxas info    : ").strip() for x in done.stderr.splitlines()]
+    names = [x for x in lines if x.startswith("Compiling entry function") or "registers" in x]
+    return "\n".join(re.sub(r"Compiling entry function '(\S+)'.*", r"\1:", x) for x in names)
+
+
 def device_arch() -> str:
     import torch
 
@@ -83,8 +107,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--arch", required=True)
+    parser.add_argument("--report", action="store_true", help="also say what became of registers")
     args = parser.parse_args()
     try:
-        print(build(args.source.resolve(), args.arch))
+        path = build(args.source.resolve(), args.arch)
+        print(report(args.source.resolve(), args.arch) if args.report else path)
     except subprocess.CalledProcessError:  # the compiler has already said why
         raise SystemExit(1) from None

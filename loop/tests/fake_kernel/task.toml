@@ -7,6 +7,7 @@ compile = "{python} fake.py compile {kernel}"
 check = "{python} fake.py check {kernel}"
 hidden = "{python} fake.py hidden {kernel}"
 time = "{python} fake.py time {output} {cases} -- {kernels}"
+report = "{python} fake.py report {kernel}"
 cases = ["small", "large one"]
 new_cases = ["new"]
 rounds = 3

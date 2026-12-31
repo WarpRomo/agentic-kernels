@@ -8,6 +8,8 @@ if command == "time":
     times = {k: [12 / float(open(k).read())] * 3 for k in kernels}
     results = [dict(case=c, milliseconds=times) for c in cases]
     json.dump(dict(results=results), open(output, "w"))
+elif command == "report":
+    print("3 registers left")
 else:
     text = open(rest[0]).read().strip()
     if command == "hidden" and text == "7":  # right in every test but this one

@@ -29,6 +29,7 @@ COMPILE_ERRORS = 3  # free compile errors per try
 CLOSE = 1.10  # a gain or loss smaller than this is timed again
 MORE_STARTS = 2  # how often. Times of the same code can differ by a few percent between starts
 LEAST = 1.01  # a smaller gain never makes a new best, however quiet the computer is
+LOOK = 120  # seconds for one quick look
 LONGEST = 1200  # seconds for one timing. A run lowers it, once it knows how long its start takes
 
 
@@ -191,6 +192,70 @@ def compile_test_time(task, project, kernel, start, best=None):
     return "ok", speed, cases, times, gains, errors, None
 
 
+def report(task, project, kernel):
+    """What the compiler or a check says about a kernel, such as registers that didn't fit. Empty if
+    the project has no `report` command for this chip."""
+    if "report" not in task:
+        return ""
+    worked, said = run_command(command(task, "report", kernel=kernel), project, task["env"])
+    return said.strip() if worked else ""
+
+
+def look(folder, case=None):
+    """A quick timing of one size against the best kernel so far. It isn't a try: nothing is tested
+    exactly, one start decides nothing, and it can't make a new best."""
+    run, job = folder.parent, read(folder / "job.json")
+    about = read(run / "run.json")
+    task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
+    case = case or task["cases"][0]
+    if (folder / "round.json").exists() or (folder / "finished.json").exists():
+        return "This round is over."
+    if case not in task["cases"]:
+        return "Choose one of these sizes: " + ", ".join(f'"{c}"' for c in task["cases"])
+    log = run / "looks.jsonl"
+    with alone():
+        seen = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+        left = about.get("looks", 0) - sum(x["round"] == job["round"] and x["counts"] for x in seen)
+        if left <= 0:
+            return "No looks left in this round. Tries still work."
+        kernel = run / "looks" / f"{len(seen) + 1:03}{task['suffix']}"
+        kernel.parent.mkdir(exist_ok=True)
+        shutil.copy(folder / f"kernel{task['suffix']}", kernel)
+        start = project / task["start"]
+        for header in start.parent.glob("*.h"):  # the original ones
+            shutil.copy(header, kernel.parent)
+        _, best = best_of(run, read_log(run), start)
+        began, times = time.time(), None
+        words = command(task, "compile", kernel=kernel)
+        compiled, said = run_command(words, project, task["env"])
+        if compiled:
+            both = [kernel] if kernel.read_bytes() == best.read_bytes() else [best, kernel]
+            # ANY_ANSWER: a kernel with a part left out shows what that part costs
+            quick = task | dict(longest=LOOK, env=task["env"] | {"ANY_ANSWER": "1"})
+            times, said = time_kernels(quick, project, both, [case], min(3, task["rounds"]))
+        record = dict(number=len(seen) + 1, round=job["round"], case=case, counts=compiled)
+        if times:
+            took = {name: median(t) for name, t in times[case].items()}
+            record |= dict(milliseconds=took[str(kernel)], best=took[str(both[0])])
+        record |= dict(seconds=round(time.time() - began, 1), time=now())
+        with open(log, "a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+        facts = report(task, project, kernel) if compiled else ""
+    left = f"Looks left: {left - compiled}."
+    if not compiled:
+        return f"It doesn't compile. That didn't use up a look. {left}\n{said}"
+    if not times:
+        return f"It failed or was far too slow. {left}\n{said}"
+    mine, old = record["milliseconds"], record["best"]
+    text = f"{case}: {mine:.3f} ms. "
+    if len(both) == 2:
+        text += f"The best so far takes {old:.3f} ms, so this is {old / mine:.2f}x as fast. "
+    else:
+        text += "This is the best so far, unchanged. "
+    text += f"Only a hint: answers not checked, one start, one size. {left}"
+    return text + (f"\n{facts}" if facts else "")
+
+
 def plan_of(folder, known):
     """The agent's own words about this try, from try.json."""
     try:
@@ -283,4 +348,6 @@ def one_try(folder):
         than += ". That one stays the best"
     if len(gains) > 1:
         than += f". It was close, so this is the median of {len(gains)} fresh starts"
+    facts = report(task, project, kept) if about.get("looks") else ""
+    lines += f"\n{facts}" if facts else ""
     return f"Try {number} is right, and {speed:.2f}x as fast as the start. {left}\n{than}.\n{lines}"

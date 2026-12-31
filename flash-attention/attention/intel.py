@@ -4,6 +4,7 @@ Takes and returns ordinary CPU tensors. `run.seconds` holds the time the GPU spe
 call, packing included and copies to and from the CPU excluded.
 """
 
+import ctypes
 import itertools
 import math
 import re
@@ -86,7 +87,31 @@ class Kernel:
         return torch.from_numpy(result)
 
 
+def spilled(kernel, device):
+    """Bytes per thread that didn't fit in registers and went to memory. pyopencl doesn't know this
+    question, so it goes to the OpenCL library that pyopencl has loaded. None if there is no answer."""
+    loaded = [x.split()[-1] for x in open("/proc/self/maps") if "libOpenCL" in x]
+    if not loaded:
+        return None
+    answer, pointer = ctypes.c_uint64(), ctypes.c_void_p
+    ask = ctypes.CDLL(loaded[0]).clGetKernelWorkGroupInfo
+    code = ask(
+        pointer(kernel.int_ptr),
+        pointer(device.int_ptr),
+        0x4109,  # CL_KERNEL_SPILL_MEM_SIZE_INTEL
+        ctypes.c_size_t(8),
+        ctypes.byref(answer),
+        None,
+    )
+    return None if code else answer.value
+
+
 if __name__ == "__main__":  # only compile, to see the compiler's errors
     kernel = Kernel(Path(sys.argv[1]))
     for d, causal in itertools.product((64, 128), (False, True)):
-        kernel.program(d, causal)
+        rows, pack, attention = kernel.program(d, causal)
+        if "--report" in sys.argv:
+            what = f"{d} channels, {'causal' if causal else 'no mask'}, {rows} rows per group"
+            sizes = (spilled(k, kernel.device) for k in (pack, attention))
+            print(f"{what}: bytes per thread that didn't fit in registers:", end=" ")
+            print("pack {}, attention {}".format(*sizes))

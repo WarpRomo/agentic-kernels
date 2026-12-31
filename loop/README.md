@@ -34,6 +34,15 @@ python loop/loop.py port flash-attention --from intel --to cpu --name moved
 `--give nothing`, `kernel`, `lessons` or `both` chooses what agents start with: finished kernels from other chips, lessons, or
 neither. Add `--agent "<command>"` to start agents by command instead. The prompt is added at the end.
 
+## What agents can do besides a try
+
+- **Quick looks:** 8 per round, or `--looks <number>`. A look times one size against the best kernel so far, in about 15 seconds here plus any waiting. Its answers
+  aren't checked, so an agent can leave a part out to see what it costs. A look can't make a new best.
+- **What became of the registers:** looks and tries also show what the project's `report` command says. That is registers per lane on an NVIDIA GPU, bytes that didn't fit in
+  registers on an Intel GPU, vector instructions that use the stack on a CPU, and steps and stack on the NPU.
+- **Long runs:** `--long` gives each agent 10 tries, 40 looks and a journal. The next agent carries on from the journal. This is new: it passes its tests, but no agent has
+  used it yet.
+
 ## The knowledge base
 
 Everything is in `knowledge.json`, one list of lessons. **Agents write the words, the loop writes the numbers.**

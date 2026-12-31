@@ -420,3 +420,40 @@ def test_asking_twice_counts_once(work):
     said = [p.communicate()[0] for p in both]
     assert said[0] == said[1] and "3 tries left" in said[0]
     assert len((work / "d" / "attempts.jsonl").read_text().splitlines()) == 1
+
+
+def test_a_look_is_not_a_try(work):
+    call("run", PROJECT, "cpu", "--name", "a", "--rounds", 2, "--looks", 2)
+    folder = work / "a" / "round-1"
+    assert "look " in (folder / "prompt.md").read_text()
+    (folder / "kernel.cpp").write_text("3")
+    said = call("look", folder)
+    assert "3.00x as fast" in said and "3 registers left" in said and "Looks left: 1" in said
+    (folder / "kernel.cpp").write_text("broken")
+    assert "Looks left: 1" in call("look", folder)
+    (folder / "kernel.cpp").write_bytes((LOOP / "tests/fake_kernel/kernels/plain.cpp").read_bytes())
+    assert "unchanged" in call("look", folder, "--case", "large one")
+    assert "Choose one" in call("look", folder, "--case", "new")  # a size agents never hear about
+    assert "No looks left" in call("look", folder)
+    assert not (work / "a" / "attempts.jsonl").exists()
+    assert "0 of 4 tries used" in call("status", work / "a")
+
+
+def test_a_long_run_keeps_a_journal(work):
+    call("run", PROJECT, "cpu", "--name", "a", "--rounds", 3, "--long")
+    about = attempt.read(work / "a" / "run.json")
+    assert about["tries"] == 10 and about["looks"] == 40 and about["journal"]
+    first = work / "a" / "round-1"
+    assert "`journal.md`" in (first / "prompt.md").read_text()
+    (first / "journal.md").write_text("Loads are the limit.")
+    loop.close(first, 5)
+    call("run", PROJECT, "cpu", "--name", "a")
+    second = work / "a" / "round-2"
+    assert (second / "journal.md").read_text() == "Loads are the limit."
+
+
+def test_nothing_new_without_looks(work):
+    call("run", PROJECT, "cpu", "--name", "a", "--looks", 0)
+    prompt = (work / "a" / "round-1" / "prompt.md").read_text()
+    assert "Quick looks" not in prompt and "journal" not in prompt
+    assert "No looks left" in call("look", work / "a" / "round-1")

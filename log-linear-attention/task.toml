@@ -13,9 +13,11 @@ new_cases = ["16 heads, 2048 tokens", "24 heads, 1536 tokens", "40 heads, 700 to
 setup = "How to set it up: gated-deltanet/README.md, under \"Try it\"."
 start = "kernels/nvidia/v0_plain.cu"
 compile = "{python} -m lla.build {kernel} --arch sm_120"
+report = "{python} -m lla.build {kernel} --arch sm_120 --report"
 rounds = 15
 
 [cpu]
 start = "kernels/cpu/v0_plain.cpp"
 compile = "{python} -m lla.build {kernel} --arch cpu"
+report = "{python} -m lla.build {kernel} --arch cpu --report"
 rounds = 7

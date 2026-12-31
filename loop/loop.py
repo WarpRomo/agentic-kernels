@@ -33,6 +33,7 @@ from attempt import (
     compile_test_time,
     counted,
     load_task,
+    look,
     now,
     read,
     read_log,
@@ -42,6 +43,7 @@ from attempt import (
 
 HERE = Path(__file__).resolve()
 PATIENCE = 2  # rounds in a row without a gain, then the run stops
+LONG = dict(tries=10, looks=40)  # per round, for `run --long`
 GIVE = ("nothing", "kernel", "lessons", "both")
 
 
@@ -56,7 +58,9 @@ def shown(path):
 # ---- a run
 
 
-def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
+def create(
+    run, project, chip, rounds, tries, patience, lessons=(), kernels=(), looks=0, journal=False
+):
     """Make a run's folder. lessons: what the agents get to know. kernels: [(chip, file)]."""
     if missing := setup.unfinished(project, chip):
         raise SystemExit("\n".join(missing))
@@ -80,6 +84,7 @@ def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
     knowledge.save(list(lessons), run / "given.json")
     knowledge.save(list(lessons), run / "lessons.json")
     about = dict(project=project, chip=chip, rounds=rounds, tries=tries, patience=patience)
+    about |= dict(looks=looks, journal=journal)
     # One round of the start took `clock`, tests included. Far more than that means a kernel hangs
     about["longest"] = round(min(LONGEST, max(300, usual * clock)))
     code = [p.read_text(encoding="utf-8") for p in run.glob("kernels/*/*")]
@@ -178,6 +183,15 @@ def next_round(run):
         extra += (
             "\n- `tries/`: the code of every earlier try, by number, also of those that failed."
         )
+    if about.get("journal"):
+        before = [f / "journal.md" for f in folders(run)[:-1] if (f / "journal.md").exists()]
+        said = before[-1].read_text(encoding="utf-8") if before else "# Journal\n\nEmpty so far.\n"
+        (folder / "journal.md").write_text(said, encoding="utf-8")
+        extra += (
+            "\n- `journal.md`: what the agents before you measured, suspect and would try next."
+        )
+        extra += " **Keep it up to date after every try and look:** the agent after you only knows "
+        extra += "what is in it. Shorten what is settled."
     text, ids = notes(run)
     (folder / "notes.md").write_text(text, encoding="utf-8")
     what = "earlier tries, and lessons measured on this and other chips."
@@ -185,10 +199,27 @@ def next_round(run):
     fill |= dict(folder=shown(folder), suffix=task["suffix"], extra=extra, tries=about["tries"])
     fill |= dict(notes=what if ids else "earlier tries.", inside=folder)
     fill |= dict(command=f"{os.environ.get('AGENT_PYTHON', 'python')} {HERE}")
+    fill |= dict(looks=looks_text(about, task, fill["command"], folder))
     prompt = (HERE.parent / "prompt.md").read_text(encoding="utf-8").format(**fill)
     (folder / "prompt.md").write_text(prompt, encoding="utf-8")
     write(folder / "job.json", dict(round=number, lessons=ids, began=now()))
     return folder
+
+
+def looks_text(about, task, base, folder):
+    if not about.get("looks"):
+        return ""
+    sizes = ", ".join(f'"{c}"' for c in task["cases"])
+    text = "\n**Quick looks.** To find out where the time goes, or if an idea is worth a try, run "
+    text += f"`{base} look {folder} --case {shlex.quote(task['cases'][0])}`. It times `kernel"
+    text += f"{task['suffix']}` at one size against the best so far"
+    text += ", and says what the compiler did with it" if "report" in task else ""
+    text += f". You have {about['looks']} looks. They aren't tries: nothing is tested exactly, and "
+    text += (
+        "only a try can make a new best. You may also look at kernels that leave a part out, to "
+    )
+    text += f"see what that part costs. Sizes: {sizes}.\n"
+    return text
 
 
 def finish(folder):
@@ -485,13 +516,18 @@ def main():
     for c in (c, p):
         c.add_argument("--name", required=True, help="the run's folder")
         c.add_argument("--rounds", type=int, default=3)
-        c.add_argument("--tries", type=int, default=4, help="per round")
+        c.add_argument("--tries", type=int, help="per round, 4 if not given")
+        c.add_argument("--looks", type=int, help="quick timings per round that aren't tries, 8")
+        c.add_argument("--long", action="store_true", help="many tries per agent, and a journal")
         c.add_argument("--max-tokens", type=int, default=0)
         c.add_argument("--agent", help="a command that starts agents, instead of your coding agent")
     c = commands.add_parser("status", help="how far a run is, and if it's stuck")
     c.add_argument("run", type=Path, help="the run's folder")
-    for name in ("try", "finish"):
-        commands.add_parser(name).add_argument("folder", type=Path)
+    for name in ("try", "finish", "look"):
+        c = commands.add_parser(name)
+        c.add_argument("folder", type=Path)
+        if name == "look":
+            c.add_argument("--case", help="one of the project's sizes")
     c = commands.add_parser("used", help="close a round: what its agent used")
     c.add_argument("folder", type=Path)
     c.add_argument("tokens", type=int)
@@ -500,6 +536,8 @@ def main():
 
     if args.command == "try":
         return print(attempt(args.folder.resolve()))
+    if args.command == "look":
+        return print(look(args.folder.resolve(), args.case))
     if args.command == "setup":
         return not setup.setup(args.project, args.chip)
     if args.command == "status":
@@ -511,7 +549,11 @@ def main():
     run = WORK / args.name
     if not run.exists():
         lessons, kernels = materials(args)
-        create(run, args.project, args.chip, args.rounds, args.tries, PATIENCE, lessons, kernels)
+        usual = LONG if args.long else dict(tries=4, looks=8)
+        tries = usual["tries"] if args.tries is None else args.tries
+        looks = usual["looks"] if args.looks is None else args.looks
+        more = dict(looks=looks, journal=args.long)
+        create(run, args.project, args.chip, args.rounds, tries, PATIENCE, lessons, kernels, **more)
     while True:
         folder, stop = advance(run, args.max_tokens)
         if stop:

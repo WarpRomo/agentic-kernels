@@ -175,6 +175,7 @@ def first_look(source):
             rehearsal.launch(first, second)
     finally:
         rehearsal.close()
+    return rehearsal.steps, rehearsal.stack
 
 
 def windows(path):
@@ -370,11 +371,20 @@ if __name__ == "__main__":
         description="Compile a kernel for the processor and the NPU, without running it."
     )
     parser.add_argument("source", type=Path)
-    source = parser.parse_args().source.resolve()
+    parser.add_argument(
+        "--report", action="store_true", help="say what the check on the processor saw"
+    )
+    args = parser.parse_args()
+    source = args.source.resolve()
     try:
-        first_look(source)
+        steps, stack = first_look(source)
     except NotAllowed as error:
         sys.exit(str(error))
+    if args.report:
+        print(
+            f"On the processor, one core took {steps:,} steps (branches and loop rounds) and {stack:,} bytes of stack."
+        )
+        sys.exit()
     words = [
         os.environ["NPU_PYTHON"],
         windows(Path(__file__).with_name("npu_server.py")),
