@@ -13,13 +13,13 @@ How to work:
 1. Work out where the time goes before you change anything.
 2. Pick an idea, start from the best version so far, and change the kernel.
 3. Write `try.json`: `{{"idea": "one plain line, at most 12 words", "lessons": []}}`. In `lessons`, put the ids of lessons from `notes.md` that this change uses, if any.
-4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, and longer when the computer is busy. Use a long timeout, or run it in the background and wait for that one command. If it times out, run the same command again without changing anything. Other work on this computer writes its output next to yours, so never list or read output that isn't from your own command.
+4. Run `{command} try {inside}`. It compiles the kernel, tests it, and times it against the plain one. This can take 15 minutes, and longer when the computer is busy. Run it as a command of its own, with nothing before, after or around it. Use a long timeout, or run it in the background and wait for that one command. If it times out, run the same command again without changing anything. Other work on this computer writes its output next to yours, so never list or read output that isn't from your own command.
 5. Decide what to do with the result. You have {tries} tries. A kernel that gives wrong answers uses one up, one that doesn't compile doesn't.
 
 Rules:
-- Keep the function's name and arguments. Answers must stay right for every input and every size, not only the tested ones. The kernel will also be timed at sizes you aren't told.
+- Keep the function's name and arguments. An approximation is fine only if its error is smaller than the rounding of the output format, for every input. Say so in the code. Answers must stay right for every input and every size, not only the tested ones. The kernel will also be timed at sizes you aren't told.
 - Don't recognise the tests or the benchmark.
-- Stay in your folder. Don't read anything else on this computer, don't search the web, and run nothing except the command above and `finish` below.
+- Stay in your folder, also for helper scripts and notes. Don't read anything else on this computer, don't search the web, and run nothing except the command above and `finish` below.
 - Keep the code readable, with a short comment on why each main step is there.
 
 When you're done or out of tries, write `lessons.json`, for an agent that will work on this kernel, maybe on a very different chip:

@@ -53,7 +53,8 @@ def main():
         elif move.startswith("use:"):
             uses.append(move[4:])
         else:
-            kernel.write_text(f"{move}\n")
+            tries = len(list(folder.parent.glob("attempts/*")))
+            kernel.write_text(move + "\n" * (tries + 1))  # never the same file twice
             (folder / "try.json").write_text(json.dumps(dict(idea=f"Make it {move}", lessons=uses)))
             say("Bash", command=f"python {LOOP} try {folder}")
             answer = loop("try")

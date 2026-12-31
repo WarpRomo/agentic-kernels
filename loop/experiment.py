@@ -125,7 +125,8 @@ class Experiment:
     # ---- the final race
 
     def race(self):
-        """All best kernels of a chip together, in fresh starts, on practice sizes and new ones."""
+        """All best kernels of a chip together, in fresh starts, on practice sizes and new ones. An
+        exact copy of each one races too, to show how far off the race itself is."""
         found = {}
         for chip in sorted({x["chip"] for x in self.plan["runs"]}):
             task, project = load_task(self.project, chip), ROOT / self.project
@@ -141,8 +142,9 @@ class Experiment:
                     print(f"{chip}, {name} fails in the final race:\n{said}")
                     wrong.append(dict(name=name, problem=said[-1500:]))
                     del kernels[name]
-            files = list(dict.fromkeys([start, *kernels.values()]))
-            starts = []
+            copies = {n: self.copy_for_race(chip, n, k, start) for n, k in kernels.items()}
+            files = list(dict.fromkeys([start, *kernels.values(), *copies.values()]))
+            starts, off = [], []
             for number in range(self.about["starts"]):
                 with alone():
                     times, said = time_kernels(task, project, files, cases, task["rounds"])
@@ -151,9 +153,20 @@ class Experiment:
                 starts.append(
                     {n: speedup(times, str(k), str(start))[1] for n, k in kernels.items()}
                 )
+                off.append(
+                    {n: speedup(times, str(copies[n]), str(k))[0] for n, k in kernels.items()}
+                )
                 print(f"{chip}: start {number + 1} of {self.about['starts']} done", flush=True)
-            found[chip] = dict(starts=starts, wrong=wrong, new_cases=task["new_cases"], time=now())
+            found[chip] = dict(starts=starts, copies=off, wrong=wrong, time=now())
+            found[chip] |= dict(new_cases=task["new_cases"])
             write(self.folder / "race.json", found)
+
+    def copy_for_race(self, chip, name, kernel, start):
+        folder = self.folder / "race-copies" / chip / name
+        folder.mkdir(parents=True, exist_ok=True)
+        for file in [kernel, *start.parent.glob("*.h")]:
+            shutil.copy(file, folder)
+        return folder / kernel.name
 
     # ---- the report
 
@@ -178,6 +191,7 @@ class Experiment:
             everyone.append(
                 x
                 | dict(speed=mean(cases), practice=mean(old), new=mean(new), cases=cases)
+                | dict(each_start=[mean(s[x["name"]]) for s in chip["starts"] if x["name"] in s])
                 | dict(after_each_try=after, wrong=sum(a["kind"] == "wrong" for a in log))
                 | dict(compile_errors=len(read_log(run)) - len(log))
                 | dict(extra_letters=read(run / "run.json")["extra_letters"])
@@ -238,6 +252,14 @@ class Experiment:
             (output / f"{chip}.svg").write_text(chart(runs, self.about["arms"]), encoding="utf-8")
             page += f"## {chip}\n\n![Every run on {chip}]({chip}.svg)\n\n"
             page += table(runs, self.about["arms"]) + "\n" + compare(runs, self.about) + "\n"
+            off = [v for s in found["race"][chip]["copies"] for v in s.values()]
+            if off:
+                page += (
+                    f"Exact copies of these kernels, in the same race, came out {min(off):.3f}x to "
+                )
+                page += (
+                    f"{max(off):.3f}x as fast. A difference inside that range means nothing.\n\n"
+                )
         sources = [x for x in found["runs"] if x["chip"] not in self.about["targets"]]
         if sources:
             page += "## Where the kernels and lessons came from\n\n" + table(sources, ["nothing"])
@@ -281,11 +303,13 @@ def in_order(runs, arms):
 
 
 def table(runs, arms):
-    text = "| Given | Repeat | Speedup | Practice sizes | New sizes | Tries to halfway | Wrong | "
-    text += "Doesn't compile | Extra to read | Tokens |\n"
-    text += "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
+    text = "| Given | Repeat | Speedup | Lowest and highest start | Practice sizes | New sizes | "
+    text += "Tries to halfway | Wrong | Doesn't compile | Extra to read | Tokens |\n"
+    text += "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n"
     for x in in_order(runs, arms):
         text += f"| {x['arm']} | {x['repeat']} | **{cell(x['speed'], '{:.2f}x')}** | "
+        ends = x["each_start"]
+        text += f"{min(ends):.2f}x to {max(ends):.2f}x | " if ends else "- | "
         text += f"{cell(x['practice'], '{:.2f}x')} | {cell(x['new'], '{:.2f}x')} | "
         text += f"{cell(x['halfway']['tries'])} | {x['wrong']} | {x['compile_errors']} | "
         text += f"{x['extra_letters'] // 4:,} | "

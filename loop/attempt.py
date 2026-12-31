@@ -27,9 +27,9 @@ WORK = Path(os.environ.get("AGENT_KERNELS_WORK", ROOT / "work"))
 NEEDS_SOMEONE = 75  # a project's command ends with this when its chip must not be used for now
 COMPILE_ERRORS = 3  # free compile errors per try
 CLOSE = 1.06  # a gain or loss smaller than this is timed again
-MORE_STARTS = (
-    2  # how often. Between fresh starts, times of the same code can differ by a few percent
-)
+MORE_STARTS = 2  # how often. Times of the same code can differ by a few percent between starts
+LEAST = 1.01  # a smaller gain never makes a new best, however quiet the computer is
+LONGEST = 1200  # seconds for one timing. A run lowers it, once it knows how long its start takes
 
 
 def now():
@@ -101,7 +101,8 @@ def run_command(words, folder, env, seconds=300):
             timeout=seconds,
         )
     except subprocess.TimeoutExpired:
-        return False, f"stopped after {seconds} seconds"
+        said = f"stopped after {seconds} seconds. It probably hangs: a loop that never ends, or "
+        return False, said + "cores that wait for each other"
     output = (done.stdout + done.stderr).replace(f"{ROOT}/", "").replace(f"{sys.prefix}/", "")
     output = "\n".join(output.splitlines()[-40:])[-4000:]
     if done.returncode == NEEDS_SOMEONE:  # not the kernel's fault for sure, so it isn't logged
@@ -115,7 +116,8 @@ def time_kernels(task, project, kernels, cases, rounds):
         output = Path(temporary) / "result.json"
         names = " ".join(shlex.quote(str(k)) for k in dict.fromkeys(kernels))
         words = command(task, "time", kernels=names, cases=cases, output=output, rounds=rounds)
-        run = lambda: run_command(words, project, task["env"], 1200)  # noqa: E731
+        longest = task.get("longest", LONGEST)
+        run = lambda: run_command(words, project, task["env"], longest)  # noqa: E731
         worked, said = quiet.undisturbed(run)
         if not worked:
             return None, said
@@ -132,40 +134,61 @@ def speedup(results, new, old):
     return math.exp(sum(map(math.log, cases.values())) / len(cases)), cases
 
 
-def compare(task, project, kernel, start, best):
-    """Race a kernel against the starting one and the best so far, all in the same rounds. A close
-    call with the best is raced again in fresh starts, and the median start counts.
-    Returns (results, gain of each start, what went wrong)."""
-    results, said = time_kernels(
-        task, project, [start, best, kernel], task["cases"], task["rounds"]
-    )
-    if results is None:
-        return None, [], said
-    gains = [speedup(results, str(kernel), str(best))[0]]
-    if best != kernel and 1 / CLOSE < gains[0] < CLOSE:
-        for _ in range(MORE_STARTS):
-            again, said = time_kernels(task, project, [best, kernel], task["cases"], task["rounds"])
-            if again is None:
-                return None, [], said
-            gains.append(speedup(again, str(kernel), str(best))[0])
-    return results, gains, None
+@contextlib.contextmanager
+def exact_copy(kernel, folder):
+    """The same kernel under another name. What a race says about the two is the race's own error."""
+    copy = folder / f"copy-of-best{kernel.suffix}"
+    shutil.copy(kernel, copy)
+    try:
+        yield copy
+    finally:
+        copy.unlink()
+
+
+def compare(task, project, kernel, start, best, copy):
+    """Race a kernel against the starting one, the best so far and an exact copy of that best, all in
+    the same rounds. A close call is raced again in fresh starts, and the median start counts.
+    Returns (results, gain of each start, how far off the copy was in each, what went wrong)."""
+    results, gains, errors = None, [], []
+    for kernels in [[start, best, copy, kernel]] + [[best, copy, kernel]] * MORE_STARTS:
+        times, said = time_kernels(task, project, kernels, task["cases"], task["rounds"])
+        if times is None:
+            return None, [], [], said
+        results = results or times
+        gains.append(speedup(times, str(kernel), str(best))[0])
+        off = speedup(times, str(copy), str(best))[0]
+        errors.append(max(off, 1 / off))
+        close = max(CLOSE, errors[0])
+        if best == kernel or not 1 / close < gains[0] < close:
+            break
+    return results, gains, errors, None
+
+
+def needed(errors):
+    """The gain that makes a new best: more than an exact copy of the old one showed."""
+    return max([LEAST, *errors])
 
 
 def compile_test_time(task, project, kernel, start, best=None):
-    """Returns (kind, speed, speed per case, milliseconds per case, gains, what went wrong)."""
+    """Returns (kind, speed, speed per case, milliseconds per case, gains, the copy's errors, what
+    went wrong)."""
     env = task["env"]
     worked, said = run_command(command(task, "compile", kernel=kernel), project, env)
     if not worked:
-        return "compile", None, {}, {}, [], said
+        return "compile", None, {}, {}, [], [], said
     worked, said = run_command(command(task, "check", kernel=kernel), project, env)
     if not worked:
-        return "wrong", None, {}, {}, [], said
-    results, gains, said = compare(task, project, kernel, start, best or start)
+        return "wrong", None, {}, {}, [], [], said
+    if best:
+        with exact_copy(best, kernel.parent) as copy:
+            results, gains, errors, said = compare(task, project, kernel, start, best, copy)
+    else:
+        results, gains, errors, said = compare(task, project, kernel, start, start, start)
     if results is None:
-        return "timing", None, {}, {}, [], said
+        return "timing", None, {}, {}, [], [], said
     speed, cases = speedup(results, str(kernel), str(start))
     times = {c: median(t[str(kernel)]) for c, t in results.items()}
-    return "ok", speed, cases, times, gains, None
+    return "ok", speed, cases, times, gains, errors, None
 
 
 def plan_of(folder, known):
@@ -200,6 +223,7 @@ def one_try(folder):
     run, job = folder.parent, read(folder / "job.json")
     about = read(run / "run.json")
     task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
+    task["longest"] = about.get("longest", LONGEST)
     if (folder / "round.json").exists() or (folder / "finished.json").exists():
         return "This round is over."
     said, problem = plan_of(folder, job["lessons"])
@@ -211,22 +235,29 @@ def one_try(folder):
         used, errors = len(counted(mine)), len(mine) - len(counted(mine))
         if used >= about["tries"]:
             return "No tries left. Write lessons.json and finish."
+        start = project / task["start"]
+        code = (folder / f"kernel{task['suffix']}").read_bytes()
+        known = [("the starting kernel", start)]
+        known += [(f"try {a['number']}", run / a["kernel"]) for a in counted(log)]
+        for name, file in known:
+            if file.read_bytes() == code:
+                return f"This is exactly {name}. Change it first. That didn't use up a try."
         number = len(log) + 1
         kept = run / "attempts" / f"{number:02}{task['suffix']}"
         kept.parent.mkdir(exist_ok=True)
         shutil.copy(folder / f"kernel{task['suffix']}", kept)
-        start = project / task["start"]
         for header in start.parent.glob("*.h"):  # the original ones
             shutil.copy(header, kept.parent)
         began = time.time()
         before, best = best_of(run, log, start)
         found = compile_test_time(task, project, kept, start, best)
-        kind, speed, cases, times, gains, trouble = found
+        kind, speed, cases, times, gains, copy_off, trouble = found
         if kind == "compile" and errors >= COMPILE_ERRORS * about["tries"]:
             kind = "wrong"  # the free compile errors are used up, so this one costs a try
         record = dict(number=number, round=job["round"], **said, kind=kind, speed=speed)
         gain = median(gains) if gains else None
-        record |= dict(gain=gain, gains=gains, kept=bool(gain and gain > 1))
+        kept_now = bool(gain and gain > needed(copy_off))
+        record |= dict(gain=gain, gains=gains, copy_off=copy_off, kept=kept_now)
         record |= dict(cases=cases, milliseconds=times)
         record |= dict(kernel=f"attempts/{kept.name}", problem=trouble and trouble[-1500:])
         record |= dict(seconds=round(time.time() - began, 1), ended=time.time(), time=now())
@@ -241,7 +272,15 @@ def one_try(folder):
         return f"Try {number} {what}. {left}\n{trouble}"
     lines = "\n".join(f"  {c}: {x:.2f}x, {times[c]:.2f} ms" for c, x in cases.items())
     than = f"{gain:.2f}x as fast as the best before it, which was at {before:.2f}x"
-    than += ". It is the new best" if gain > 1 else ". That one stays the best"
+    if kept_now:
+        than += ". It is the new best"
+    elif gain > 1:
+        than += (
+            f". A new best needs more than {needed(copy_off):.3f}x here, because an exact copy of "
+        )
+        than += f"the best one came out up to {100 * (max(copy_off) - 1):.1f}% off. That one stays"
+    else:
+        than += ". That one stays the best"
     if len(gains) > 1:
         than += f". It was close, so this is the median of {len(gains)} fresh starts"
     return f"Try {number} is right, and {speed:.2f}x as fast as the start. {left}\n{than}.\n{lines}"

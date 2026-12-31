@@ -115,6 +115,17 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 | **By the agent loop** | Gated DeltaNet v5 and Flash Attention v3 for Intel, the fastest here for their job, and Gated DeltaNet v2 for the NPU |
 | **By Claude Code directly, in one session** | All the others, including the ones the agents started from, plus the references, tests, benchmarks and the loop |
 
+## Design choices
+
+| Choice | Why | What it costs |
+|---|---|---|
+| **An exact copy of the best kernel is in every race,** and a new kernel has to win by more than the copy is off | Timing on a laptop is easy to get wrong. On our CPU, a copy once came out anywhere from 0.86x to 1.19x as fast as the original, because the slow plain kernel let the other cores fall asleep. After [the fix](loop/#what-the-loop-checks) it's 0.985x to 1.015x | One more kernel to time in each race |
+| **Close calls are timed in three fresh starts,** and the median counts | The same code can differ by a few percent from one start to the next | Up to three times the timing for those tries |
+| **Tests first, timing after,** plus hidden checks that agents never hear about | A fast kernel that is wrong is worthless, and one can pass every test it was tuned on and still be wrong elsewhere | Someone has to write an exact reference and hard inputs for each kernel |
+| **A new agent every round,** with notes instead of a long conversation | A run can stop and carry on at any point, and what an agent knows is in files that anyone can read | Each agent has to understand the kernel again |
+| **Agents write the lessons, the loop writes the numbers** | An agent's opinion of its own work isn't evidence | A try can change several things at once, so a gain still doesn't prove one lesson right |
+| **Speedups are averaged over sizes with the geometric mean** | The slowest size can take 30 times longer than the fastest, so adding up times would only show the slowest | The average isn't the speedup of any real workload, so every project also lists each size |
+
 ## Limitations
 
 - Measured on one laptop, with random inputs and one layer at a time. No whole model was timed.
@@ -131,6 +142,17 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 See also [agentic-attention](https://github.com/WarpRomo/agentic-attention), a companion project where agents improve a compiler
 instead of single kernels.
+
+## Built on
+
+- **How we time:** [Hoefler and Belli](https://htor.inf.ethz.ch/publications/img/hoefler-scientific-benchmarking.pdf) (SC 2015) on measuring and
+  reporting performance, [Kalibera and Jones](https://kar.kent.ac.uk/33611/) (ISMM 2013) on repeating at the level that varies, for us
+  a fresh start, and Mytkowicz et al., "Producing Wrong Data Without Doing Anything Obviously Wrong!" (ASPLOS 2009), on harmless-looking
+  details that decide a result. Our geometric means go against Hoefler and Belli's advice to average times instead of ratios, for the reason above.
+- **Agents that write kernels and keep what they learn** are an active field. [ARTISAN](https://arxiv.org/abs/2612.36066) keeps a guide only if
+  fresh agents do well with it. [KOPE](https://arxiv.org/abs/2608.25570) and [Kanon](https://arxiv.org/abs/2612.41831) measured lessons
+  that moved between chips. All three are preprints.
+- **The kernels:** each project's README lists the papers and code it learned from.
 
 ## Credit
 

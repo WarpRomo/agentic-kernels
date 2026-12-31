@@ -13,6 +13,8 @@ To tune one kernel on one chip:
 2. Start one new subagent with exactly the prompt it prints. Use the type `kernel-agent`, which has no web tools. Add nothing: no hints, no opinions, no summary of earlier rounds.
 3. When the subagent has stopped, note its tokens with the command it printed. Give `--transcript` if your harness keeps a log of
    the subagent. Tell the user about every line that starts with "Outside its folder".
+   While it works, run `python loop/loop.py status <run folder>` every 15 minutes or so. An agent can hang on a command of its own. If
+   it says so, look at what the agent is running, and tell the user before you stop anything.
 4. Run the command from step 1 again. Repeat until it says it stopped.
 5. Show the user the result, and ask if its lessons should go in the knowledge base: `python loop/knowledge.py merge <run folder>`.
 

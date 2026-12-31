@@ -8,6 +8,7 @@ everything is read back from it, so an interrupted run carries on where it was.
 """
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -15,11 +16,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import knowledge
 import quiet
 from attempt import (
+    LONGEST,
     ROOT,
     WORK,
     alone,
@@ -54,11 +57,14 @@ def shown(path):
 
 def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
     """Make a run's folder. lessons: what the agents get to know. kernels: [(chip, file)]."""
-    task = load_task(project, chip) | dict(rounds=1)  # only to see that it works
+    task = load_task(project, chip)
+    usual, task["rounds"] = task["rounds"], 1  # only to see that it works
     start = ROOT / project / task["start"]
     print(f"Testing the starting kernel, {start.name}.", flush=True)
     with alone():
+        clock = time.time()
         kind, *_, problem = compile_test_time(task, ROOT / project, start, start)
+        clock = time.time() - clock
     if kind != "ok":  # a broken setup, so don't spend agents on it
         raise SystemExit(f"The starting kernel fails ({kind}):\n{problem}")
     run.mkdir(parents=True)
@@ -71,6 +77,8 @@ def create(run, project, chip, rounds, tries, patience, lessons=(), kernels=()):
     knowledge.save(list(lessons), run / "given.json")
     knowledge.save(list(lessons), run / "lessons.json")
     about = dict(project=project, chip=chip, rounds=rounds, tries=tries, patience=patience)
+    # One round of the start took `clock`, tests included. Far more than that means a kernel hangs
+    about["longest"] = round(min(LONGEST, max(300, usual * clock)))
     code = [p.read_text(encoding="utf-8") for p in run.glob("kernels/*/*")]
     about["extra_letters"] = len(knowledge.write(lessons)) + sum(map(len, code))
     write(run / "run.json", about | dict(began=now()))
@@ -106,7 +114,7 @@ def why_stop(run, max_tokens=0):
 
 
 def reason(attempt):
-    """The lines that say most about what went wrong: which test failed, and pytest's first reason."""
+    """What says most about what went wrong: which test failed, and pytest's first reason."""
     lines = [x.strip() for x in (attempt["problem"] or "").splitlines() if x.strip()]
     failed = [x.split("::")[-1].split("[")[0] for x in lines if x.startswith("FAILED")][-1:]
     why = [x[2:] for x in lines if x.startswith("E ")][:1]
@@ -240,6 +248,30 @@ def hidden_check(run):
         passed, said = run_command(words, ROOT / about["project"], task["env"], 900)
     result = "passed" if passed else "FAILED"
     return dict(kernel=kernel.name, result=result, said="" if passed else said[-1500:])
+
+
+def status(run):
+    """One line on how far a run is. An agent can hang on a command of its own, and then nothing
+    else would show it."""
+    about, (speed, _) = read(run / "run.json"), best(run)
+    text = f"{len(rounds_done(run))} of {about['rounds']} rounds done, best {speed:.2f}x the start."
+    for folder in folders(run):
+        if (folder / "round.json").exists() or not (folder / "job.json").exists():
+            continue
+        job = read(folder / "job.json")
+        tries = len(counted([a for a in read_log(run) if a["round"] == job["round"]]))
+        text += f" {folder.name}: {tries} of {about['tries']} tries used, "
+        with open(folder / "try.lock", "a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return text + "and one is running or waiting for a quiet computer."
+        files = [f for f in folder.rglob("*") if f.is_file() and f.name != "try.lock"]
+        still = (time.time() - max(f.stat().st_mtime for f in files)) / 60
+        text += f"none running, nothing written for {still:.0f} minutes."
+        if still > 15:
+            text += " Look at the agent: it may be stuck."
+    return text
 
 
 # ---- transcripts: what an agent spent, and what it looked at
@@ -383,6 +415,8 @@ def main():
     c.add_argument("--tries", type=int, default=4, help="per round")
     c.add_argument("--max-tokens", type=int, default=0)
     c.add_argument("--agent", help="a command that starts an agent, instead of your coding agent")
+    c = commands.add_parser("status", help="how far a run is, and if it's stuck")
+    c.add_argument("run", type=Path, help="the run's folder")
     for name in ("try", "finish"):
         commands.add_parser(name).add_argument("folder", type=Path)
     c = commands.add_parser("used", help="close a round: what its agent used")
@@ -393,6 +427,8 @@ def main():
 
     if args.command == "try":
         return print(attempt(args.folder.resolve()))
+    if args.command == "status":
+        return print(status(args.run.resolve()))
     if args.command == "finish":
         return print(finish(args.folder.resolve()))
     if args.command == "used":

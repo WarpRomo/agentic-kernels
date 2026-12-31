@@ -47,10 +47,10 @@ def run(work, plan, *more, chip="cpu", name="a", rounds=2):
 
 
 def test_a_run(work):
-    said, log, rounds = run(work, "2 wrong 4\n4.04 broken 8")
+    said, log, rounds = run(work, "2 wrong 4\n4.08 broken 8")
     assert "8.00x the start" in said and "2 rounds done" in said
     assert [a["kind"] for a in log] == ["ok", "wrong", "ok", "ok", "compile", "ok"]
-    assert [a["gain"] and round(a["gain"], 2) for a in log] == [2, None, 2, 1.01, None, 1.98]
+    assert [a["gain"] and round(a["gain"], 2) for a in log] == [2, None, 2, 1.02, None, 1.96]
     assert [r["tries"] for r in rounds] == [3, 2]  # what didn't compile isn't counted
     lessons = knowledge.load(work / "a" / "lessons.json")
     assert [x["evidence"][0]["effect"] for x in lessons] == ["helped", "helped"]
@@ -91,12 +91,62 @@ def test_close_calls_are_timed_again(monkeypatch, ratios, gain, starts):
     def times(task, project, kernels, cases, rounds):
         ratio = next(left)
         drift = [1, 1.3, 1.6]  # a clock that drops hits both alike
+        assert "copy" in kernels
         return {"x": {k: [d / (ratio if k == "new" else 1) for d in drift] for k in kernels}}, None
 
     monkeypatch.setattr(attempt, "time_kernels", times)
     task = dict(cases=["x"], rounds=3)
-    _, gains, _ = attempt.compare(task, None, "new", "start", "best")
+    _, gains, errors, _ = attempt.compare(task, None, "new", "start", "best", "copy")
+    assert errors == [1] * starts
     assert len(gains) == starts and median(gains) == pytest.approx(gain)
+
+
+@pytest.mark.parametrize("copy, gain, best", [(1.0, 1.02, 1.02), (1.05, 1.02, 1), (1.0, 1.005, 1)])
+def test_a_gain_must_beat_the_copy(work, monkeypatch, copy, gain, best):
+    """An exact copy of the best kernel races too. A gain no larger than its error is no gain."""
+    loop.create(work / "g", PROJECT, "cpu", 1, 4, 0)
+    folder, _ = loop.advance(work / "g")
+    (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
+    (folder / "kernel.cpp").write_text("2")
+
+    def times(task, project, kernels, cases, rounds):
+        speed = lambda k: copy if "copy-of" in str(k) else gain if "01" in str(k) else 1  # noqa: E731
+        return {"x": {str(k): [1 / speed(k)] * 3 for k in kernels}}, None
+
+    monkeypatch.setattr(attempt, "time_kernels", times)
+    said = attempt.one_try(folder)
+    assert loop.best(work / "g")[0] == pytest.approx(best)
+    assert ("new best needs more" in said) == (best == 1)
+    assert [p.name for p in (work / "g" / "attempts").iterdir()] == ["01.cpp"]  # the copy is gone
+
+
+def test_an_unchanged_kernel_costs_nothing(work):
+    call("run", PROJECT, "cpu", "--name", "u", "--rounds", 1)
+    folder = work / "u" / "round-1"
+    (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
+    assert "exactly the starting kernel" in call("try", folder)
+    (folder / "kernel.cpp").write_text("2")
+    assert "3 tries left" in call("try", folder)
+    assert "exactly try 1" in call("try", folder)
+    assert len(attempt.read_log(work / "u")) == 1
+
+
+def test_status_notices_a_stuck_agent(work):
+    call("run", PROJECT, "cpu", "--name", "s", "--rounds", 1)
+    folder = work / "s" / "round-1"
+    said = call("status", work / "s")
+    assert "0 of 1 rounds done" in said and "0 of 4 tries used" in said and "stuck" not in said
+    for file in folder.rglob("*"):
+        os.utime(file, (time.time() - 1800,) * 2)
+    assert "30 minutes. Look at the agent" in call("status", work / "s")
+    with open(folder / "try.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert "one is running" in call("status", work / "s")
+
+
+def test_a_kernel_that_hangs_is_stopped():
+    worked, said = attempt.run_command(["sleep", "9"], ".", {}, seconds=0.2)
+    assert not worked and "probably hangs" in said
 
 
 def test_a_sick_chip_stops_everything(work):
@@ -176,6 +226,7 @@ def test_by_hand(work):
     assert "Start one new subagent" in said and str(folder / "prompt.md") in said
     assert str(folder) in call("run", PROJECT, "cpu", "--name", "b")  # nothing lost, nothing new
     assert "try.json first" in call("try", folder)
+    (folder / "kernel.cpp").write_text("2")
     (folder / "try.json").write_text('{"idea": "x", "lessons": ["made-up"]}')
     assert "weren't given: made-up" in call("try", folder)
     (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
@@ -270,6 +321,7 @@ def test_asking_twice_counts_once(work):
     call("run", PROJECT, "cpu", "--name", "d", "--rounds", 1)
     folder = work / "d" / "round-1"
     (folder / "try.json").write_text('{"idea": "x", "lessons": []}')
+    (folder / "kernel.cpp").write_text("2")
     (work / "chip.lock").touch()
     with open(work / "chip.lock", "w") as lock:  # keeps the first one waiting
         fcntl.flock(lock, fcntl.LOCK_EX)

@@ -25,6 +25,8 @@ python loop/knowledge.py merge work/first                         # keep the les
 python loop/knowledge.py show log-linear-attention                # read them
 ```
 
+`python loop/loop.py status work/first` says how far a run is, and if its agent has been silent for too long.
+
 `--give nothing`, `kernel`, `lessons` or `both` chooses what agents start with: finished kernels from other chips, lessons, or
 neither. Add `--agent "<command>"` to start agents by command instead. The prompt is added at the end.
 
@@ -49,9 +51,11 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
 ## What the loop checks
 
 - A kernel is timed only after it passes the project's tests. Tests and benchmark come from the project, so an agent can't change them.
-- The new kernel, the best one so far and the plain one take turns, and times are only compared within the same round. If the new
-  one is within 6% of the best, both are timed again in two fresh starts, and the median of the three decides. The same code can
-  differ by a few percent between starts, so one lucky start shouldn't make a kernel the best.
+- The new kernel, the best one so far, an exact copy of that best and the plain one take turns, and times are only compared within the
+  same round. If the new one is within 6% of the best, they are timed again in two fresh starts, and the median of the three decides.
+  The same code can differ by a few percent between starts, so one lucky start shouldn't make a kernel the best.
+- **A new best has to beat the best one by more than its exact copy did,** and by at least 1%. The copy shows how far off that
+  race is, on that chip, on that day. It is built from the same file, so it can't show what a different place in memory would do.
 - On a CPU, a kernel's turn lasts at least 50 ms, after 20 ms that don't count, and kernels over 10 times slower than the fastest take
   their turns apart. The plain kernel can run on one core for a second, and the other cores sleep meanwhile. When it took turns with
   fast kernels that got one short call each, they mostly measured the cores waking up: an exact copy of a kernel came out anywhere from
@@ -61,7 +65,8 @@ Everything is in `knowledge.json`, one list of lessons. **Agents write the words
   agents never hear about them. A failure is only shown to you and in the report, since a kernel can pass every test it was tuned on and still
   be wrong elsewhere.
 - Later agents get the code of all earlier tries in the run, and the reason a wrong one failed.
-- A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do.
+- A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do. Handing in an unchanged kernel costs
+  nothing and isn't timed.
 - Agents may not use the web, this repo or other runs. The [agent type](../.claude/agents/kernel-agent.md) for Claude Code has no web
   tools, but it does have a shell. So with a transcript, the loop also lists every tool call that left the agent's folder or could go
   online. A run where that happened should be repeated. The transcript also gives the tokens per try.
@@ -90,6 +95,7 @@ half of the time at sizes no agent was told about.
 ## Safety
 
 The agents write code that runs on your computer, as you, and it isn't sandboxed. A kernel that hangs is stopped after 5 minutes in the tests
-and after 20 while it's timed.
+and after at most 20 while it's timed. Each run sets that second limit from how long its starting kernel takes, and it is
+never below 5 minutes.
 
 `python -m pytest loop/tests` tests the loop with a stand-in for the agent.

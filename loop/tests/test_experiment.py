@@ -65,7 +65,7 @@ def test_a_whole_experiment(tmp_path):
         assert ("other-chips" in prompt) == gets_kernel
         assert "arm" not in prompt.replace("harm", "")
         if gets_kernel:
-            assert (folder / "other-chips/rtx5060/kernel.cu").read_text() == "8\n"
+            assert (folder / "other-chips/rtx5060/kernel.cu").read_text().strip() == "8"
 
     call(tmp_path, "race", file)
     call(tmp_path, "report", file)
@@ -77,6 +77,7 @@ def test_a_whole_experiment(tmp_path):
     page = (tmp_path / "small" / "README.md").read_text()
     extra = {x["arm"]: x["extra_letters"] for x in runs}
     assert extra["nothing"] == 0 and extra["both"] == extra["kernel"] + extra["lessons"] > 0
+    assert "came out 1.000x to 1.000x as fast" in page and "12.00x to 12.00x" in page
     assert "can't show which arm" in page and (tmp_path / "small" / "cpu.svg").exists()
 
 

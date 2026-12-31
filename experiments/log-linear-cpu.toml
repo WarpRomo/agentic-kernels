@@ -8,5 +8,5 @@ main = [["lessons", "nothing"], ["lessons", "kernel"]]  # the other comparisons 
 repeats = 5
 rounds = 2
 tries = 4
-starts = 5
+starts = 7  # an interval from ranks needs more than 5 (Hoefler and Belli, SC'15)
 seed = 2
