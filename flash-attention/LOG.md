@@ -54,7 +54,7 @@ Six broken copies of v3 were tested.
 - One still passes: it raises the overflow limit to 1e30. That's harmless, because a real overflow
   still triggers the correction.
 
-## Intel
+## Intel GPU
 
 Milliseconds at 2,048 tokens, from `results/intel-laptop-gpu-versions.json` (6 rounds).
 
@@ -70,11 +70,11 @@ Milliseconds at 2,048 tokens, from `results/intel-laptop-gpu-versions.json` (6 r
 - **v2's idea did nothing.** It looked like a win at first, but only because it was tuned at 5 rows
   and v1 wasn't. With the same row counts they tie.
 - **A crash at 4,096 tokens** looked like PyTorch's fault. It was ours: under WSL2, one copy of 32 MB or
-  more between CPU and GPU crashes Intel's driver. Copying in 8 MB pieces works.
+  more between CPU and GPU crashes the Intel GPU's driver. Copying in 8 MB pieces works.
 
 ### The agent loop
 
-Intel v3 came from [a run of the agent loop](runs/intel/) on the D 128 cases, starting from v2. Its best quick timing was 1.72x.
+v3 for the Intel GPU came from [a run of the agent loop](runs/intel/) on the D 128 cases, starting from v2. Its best quick timing was 1.72x.
 
 - **Bigger reads won:** 256 bytes per request instead of 32, then 512. Packing K a block at a time came along with it, and
   the two were never timed apart.
@@ -87,4 +87,4 @@ Intel v3 came from [a run of the agent loop](runs/intel/) on the D 128 cases, st
 - A chip with stronger matrix units. Guessing the maximum should help more where the matrix units are faster compared with
   the rest of the chip. That's a prediction, not a result.
 - NVIDIA: keep Q in shared memory at D 128, to free registers for wider blocks.
-- Intel: look at the compiled code. The agents think the math itself is the limit now, but nobody has checked.
+- Intel GPU: look at the compiled code. The agents think the math itself is the limit now, but nobody has checked.

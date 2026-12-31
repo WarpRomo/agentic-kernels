@@ -8,18 +8,18 @@ than PyTorch.
 
 | Chip | Compared with | Faster | About the same (within 2%) | Slower |
 |---|---|---:|---:|---:|
-| NVIDIA RTX 5060 Laptop | PyTorch's Flash Attention | 9 | 9 | 2 |
-| NVIDIA RTX 5060 Laptop | PyTorch's cuDNN kernel | 10 | 7 | 3 |
-| Intel GPU in the same laptop | PyTorch | 16 | 0 | 0 |
+| NVIDIA GPU (RTX 5060 Laptop) | PyTorch's Flash Attention | 9 | 9 | 2 |
+| NVIDIA GPU (RTX 5060 Laptop) | PyTorch's cuDNN kernel | 10 | 7 | 3 |
+| Intel GPU (built into a Core Ultra 7 255HX) | PyTorch | 16 | 0 | 0 |
 
 ## Who wrote what
 
 | Kernel | Written by |
 |---|---|
-| NVIDIA v1 to v4, Intel v1 and v2 | Claude Code, directly in one session |
-| **Intel v3, the best** | [The agent loop](../loop/): three agents, two rounds, 24 attempts |
+| NVIDIA GPU v1 to v4, Intel GPU v0 to v2 | Claude Code, directly in one session |
+| **Intel GPU v3, the best** | [The agent loop](../loop/): three agents, two rounds, 24 attempts |
 
-Intel v2 lost to PyTorch in 4 of 16 tests. So three agents got that kernel, the finished NVIDIA one and the lessons from
+On the Intel GPU, v2 lost to PyTorch in 4 of 16 tests. So three agents got that kernel, the finished NVIDIA one and the lessons from
 both, and were asked to fix the slow cases:
 
 ![Speed of every attempt, compared with v2](runs/intel/attempts.svg)
@@ -75,7 +75,7 @@ Intel's [GPU runtime](https://github.com/intel/compute-runtime/releases). Then r
 ## How it was measured
 
 - Every kernel gets the same random inputs, and takes turns in random order so heat affects all alike.
-- The numbers are medians of 30 rounds on NVIDIA and 12 on Intel, from 512 to 8,192 tokens (4,096 on Intel).
+- The numbers are medians of 30 rounds on the NVIDIA GPU and 12 on the Intel GPU, from 512 to 8,192 tokens (4,096 on the Intel GPU).
 - Our kernels have to pass every test against an exact 64-bit answer before they're timed.
 - On NVIDIA, the same kernel timed twice differed by at most 0.9%.
 
@@ -83,12 +83,12 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 ## Where it's slower, and what it can't do
 
-- **NVIDIA:** up to 4% slower than PyTorch in 5 of the 40 comparisons. PyTorch is already at about 90% of
+- **NVIDIA GPU:** up to 4% slower than PyTorch in 5 of the 40 comparisons. PyTorch is already at about 90% of
   what this GPU can do, so nobody can win by much.
-- **Intel:** not slower in any of the 16 tests. But PyTorch may not be tuned for this chip, so the lead could shrink on
+- **Intel GPU:** not slower in any of the 16 tests. But PyTorch may not be tuned for this chip, so the lead could shrink on
   other Intel GPUs.
-- **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on Intel.
-- Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on Intel). No dropout, padding mask or gradients.
+- **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on the Intel GPU.
+- Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on the Intel GPU). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
 - Random inputs, one layer at a time. No whole model was timed.
 
@@ -98,7 +98,8 @@ Every number is in [RESULTS.md](RESULTS.md).
 |---|---|
 | `kernels/nvidia/v1_textbook.cu` | The usual method. Read this first |
 | `kernels/nvidia/v3_less_waiting.cu` | The best NVIDIA kernel |
-| `kernels/intel/v3_agent_loop.cl` | The best Intel kernel, from the agent loop |
+| `kernels/intel/v0_plain.cl` | The formula, written the obvious way. New runs of the loop on the Intel GPU start here |
+| `kernels/intel/v3_agent_loop.cl` | The best kernel for the Intel GPU, from the agent loop |
 | `runs/intel/` | Everything the agents tried |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, including what failed |

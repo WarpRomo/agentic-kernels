@@ -9,7 +9,7 @@
 <line x1="730.0" x2="730.0" y1="48" y2="308" stroke="#e7e7e7" stroke-width="1"/><text x="730.0" y="326" font-size="12" fill="#666666" text-anchor="middle">2.5x</text>
 <text x="434.0" y="345" font-size="12" fill="#666666" text-anchor="end">← ours slower</text>
 <text x="450.0" y="345" font-size="12" fill="#666666" text-anchor="start">ours faster →</text>
-<text x="16" y="94.0" font-size="14" fill="#191919">NVIDIA RTX 5060</text><text x="16" y="111.0" font-size="12" fill="#666666">vs PyTorch's Flash kernel</text>
+<text x="16" y="94.0" font-size="14" fill="#191919">NVIDIA GPU (RTX 5060)</text><text x="16" y="111.0" font-size="12" fill="#666666">vs PyTorch's Flash kernel</text>
 <circle cx="434.3" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.96x</title></circle>
 <circle cx="437.5" cy="86.1" r="5" fill="#257de0" stroke="#ffffff"><title>0.98x</title></circle>
 <circle cx="440.0" cy="105.9" r="5" fill="#257de0" stroke="#ffffff"><title>0.99x</title></circle>
@@ -30,7 +30,7 @@
 <circle cx="453.8" cy="66.3" r="5" fill="#257de0" stroke="#ffffff"><title>1.06x</title></circle>
 <circle cx="459.9" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.09x</title></circle>
 <circle cx="475.1" cy="96.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.17x</title></circle>
-<text x="16" y="178.0" font-size="14" fill="#191919">NVIDIA RTX 5060</text><text x="16" y="195.0" font-size="12" fill="#666666">vs PyTorch's cuDNN kernel</text>
+<text x="16" y="178.0" font-size="14" fill="#191919">NVIDIA GPU (RTX 5060)</text><text x="16" y="195.0" font-size="12" fill="#666666">vs PyTorch's cuDNN kernel</text>
 <circle cx="435.8" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>0.97x</title></circle>
 <circle cx="436.5" cy="170.1" r="5" fill="#257de0" stroke="#ffffff"><title>0.97x</title></circle>
 <circle cx="436.9" cy="189.9" r="5" fill="#257de0" stroke="#ffffff"><title>0.97x</title></circle>
@@ -51,7 +51,7 @@
 <circle cx="469.4" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.14x</title></circle>
 <circle cx="481.0" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.20x</title></circle>
 <circle cx="504.3" cy="180.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.32x</title></circle>
-<text x="16" y="262.0" font-size="14" fill="#191919">Intel laptop GPU</text><text x="16" y="279.0" font-size="12" fill="#666666">vs PyTorch</text>
+<text x="16" y="262.0" font-size="14" fill="#191919">Intel GPU</text><text x="16" y="279.0" font-size="12" fill="#666666">in a Core Ultra 7 255HX, vs PyTorch</text>
 <circle cx="492.4" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.26x</title></circle>
 <circle cx="507.9" cy="264.0" r="5" fill="#257de0" stroke="#ffffff"><title>1.34x</title></circle>
 <circle cx="510.4" cy="254.1" r="5" fill="#257de0" stroke="#ffffff"><title>1.36x</title></circle>

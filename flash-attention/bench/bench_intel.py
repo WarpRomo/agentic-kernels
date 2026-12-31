@@ -1,4 +1,4 @@
-"""Race the Intel kernels against PyTorch on an Intel GPU.
+"""Race the Intel GPU kernels against PyTorch on an Intel GPU.
 
 Same method as bench.py: random turns, warm-up first, everything checked against the 64-bit
 answer. Times come from the GPU's own clock, without copies to or from the CPU. For our kernels

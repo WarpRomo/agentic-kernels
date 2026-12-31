@@ -73,9 +73,9 @@ def main():
         folder + "chart.svg",
         "Speed compared with PyTorch. Each dot is one test.",
         [
-            ("NVIDIA RTX 5060", "vs PyTorch's Flash kernel", speeds(nvidia, "v3", "pytorch-flash")),
-            ("NVIDIA RTX 5060", "vs PyTorch's cuDNN kernel", speeds(nvidia, "v3", "pytorch-cudnn")),
-            ("Intel laptop GPU", "vs PyTorch", speeds(intel, "v3", "pytorch-onednn")),
+            ("NVIDIA GPU (RTX 5060)", "vs PyTorch's Flash kernel", speeds(nvidia, "v3", "pytorch-flash")),
+            ("NVIDIA GPU (RTX 5060)", "vs PyTorch's cuDNN kernel", speeds(nvidia, "v3", "pytorch-cudnn")),
+            ("Intel GPU", "in a Core Ultra 7 255HX, vs PyTorch", speeds(intel, "v3", "pytorch-onednn")),
         ],
         end=2.5,
     )

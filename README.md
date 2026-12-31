@@ -5,11 +5,14 @@ and is built to extend to other accelerators. The coding agent you already have 
 reference decide whether a kernel is right, and timing on the real chip decides whether it is kept. What each agent learned goes
 into a knowledge base for the next one.
 
-So far agents have used it on an NVIDIA and an Intel GPU, where they made
-[Gated DeltaNet](gated-deltanet/) up to 17% faster and [Flash Attention](flash-attention/) up to 2x faster than the kernels they
-started from. On an Intel NPU, their Gated DeltaNet kernel is about 17.7x faster than plain C and about 3x faster than the one Claude
-Code wrote directly, also at four sizes the agents never saw, but OpenVINO is still 4.5 to 8.5x faster, because it can use the NPU's
-matrix hardware.
+**Three kinds of chip work today: GPU, CPU and NPU.**
+
+| Kind | Chip | Status |
+|---|---|---|
+| **GPU** | NVIDIA GPU (RTX 5060) | Tuned by agents, [with results](#results) |
+| **GPU** | Intel GPU (built into a Core Ultra 7 255HX) | Tuned by agents, [with results](#results) |
+| **CPU** | Tried on the Core Ultra 7 255HX | Works through the loop. Agents have tuned a kernel in test runs, but no CPU results are published yet |
+| **NPU** | Intel NPU (NPU 3720, in the same Core Ultra 7 255HX) | Optional. Tuned by agents, [with results](#results), on one laptop only. **A faulty kernel can make Windows reset the NPU:** [read this first](gated-deltanet/kernels/npu/#is-it-safe) |
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 420}}}%%
@@ -41,13 +44,7 @@ It stops after the number of rounds you set, or after two rounds without a gain.
 carries on. [More on the loop and the knowledge base](loop/)
 
 **The loop doesn't depend on the kind of chip.** A chip needs a description for the agent, a way to compile and run a kernel, the
-project's exact tests, and a timer. Where each one stands:
-
-| Chip | Status |
-|---|---|
-| NVIDIA GPU, Intel GPU | Kernels tuned by agents, [with results](#results) |
-| CPU | Works through the loop with plain starting kernels. Agents have tuned one in test runs, not published yet |
-| Intel NPU, optional | Kernel tuned by agents. Works, but tested on one laptop and one NPU only. **A faulty kernel can make Windows reset the NPU:** [read this first](gated-deltanet/kernels/npu/#is-it-safe) |
+project's exact tests, and a timer.
 
 ## Run it with your own coding agent
 
@@ -62,14 +59,14 @@ python -m pytest loop/tests     # tries the loop itself, with a stand-in for the
 python loop/loop.py setup       # what works on this computer, and what is missing
 ```
 
-For a GPU, follow the setup in the README of [flash-attention](flash-attention/#try-it) (Intel) or
-[gated-deltanet](gated-deltanet/#try-it) (NVIDIA). An Intel NPU needs [more setup](gated-deltanet/kernels/npu/#set-it-up), and we
+For a GPU, follow the setup in the README of [flash-attention](flash-attention/#try-it) (Intel GPU) or
+[gated-deltanet](gated-deltanet/#try-it) (NVIDIA GPU). An Intel NPU needs [more setup](gated-deltanet/kernels/npu/#set-it-up), and we
 haven't tested installing npunlock, OpenVINO and Intel's MoviTools from scratch. These are ready to run:
 
 | Project | Chips |
 |---|---|
 | `log-linear-attention` | `cpu`, `rtx5060` |
-| `flash-attention` | `cpu`, `intel` |
+| `flash-attention` | `cpu`, `intel` (the GPU) |
 | `gated-deltanet` | `rtx5060`, `npu` |
 
 The descriptions in [chips.toml](chips.toml) are of our laptop. If your chip is a different one, `setup` says so. Change the description
@@ -81,7 +78,7 @@ and starts a new subagent for each round.
 | You want to | Ask your agent | Or run |
 |---|---|---|
 | **Tune a kernel** | "Tune log-linear-attention on my CPU" | `python loop/loop.py run log-linear-attention cpu --name first` |
-| **Take a kernel to another chip** | "Take the Intel flash-attention kernel to my CPU" | `python loop/loop.py port flash-attention --from intel --to cpu --name moved` |
+| **Take a kernel to another chip** | "Take the Intel GPU's flash-attention kernel to my CPU" | `python loop/loop.py port flash-attention --from intel --to cpu --name moved` |
 | **See every try** | "Show me the report" | `python loop/report.py work/first` |
 | **Keep the lessons** | "Add the lessons to the knowledge base" | `python loop/knowledge.py merge work/first` |
 | **Read the lessons** | "What have the agents learned?" | `python loop/knowledge.py page` |
@@ -97,13 +94,24 @@ NVIDIA GPU and a CPU, which was there to find problems in the loop. What carries
 
 ## Results
 
-Our best kernels against public ones, on one laptop:
+**GPUs.** Our best kernels against public ones, on one laptop:
 
-| Project | What it does | NVIDIA RTX 5060 | Intel GPU |
+| Project | What it does | NVIDIA GPU (RTX 5060) | Intel GPU (built into a Core Ultra 7 255HX) |
 |---|---|---|---|
 | [flash-attention](flash-attention/) | The core step of every transformer | About level with PyTorch's best kernels | 1.3 to 2.1x faster than PyTorch |
 | [gated-deltanet](gated-deltanet/) | Attention with a memory that never grows, used in Qwen3.5 | 11% faster than FlashQLA on average, 1.5 to 2.5x faster than flash-linear-attention's own kernels | |
 | [sampler](sampler/) | Picks which tokens a model may choose next | 1.2 to 1.7x faster than vLLM when many tokens are kept, usually up to 18% slower when few are | |
+
+**NPU.** The agents' kernel for the Intel NPU in the same laptop, against three others:
+
+| Project | Plain C | The kernel Claude Code wrote directly | OpenVINO, Intel's own software |
+|---|---|---|---|
+| [gated-deltanet on the NPU](gated-deltanet/kernels/npu/) | About 17.7x faster | About 3x faster | **4.5 to 8.5x slower.** OpenVINO uses the NPU's matrix hardware, which a C kernel can't |
+
+**CPU.** There are no published CPU results yet.
+
+**What the agents added** to the GPU kernels they started from: up to 17% for Gated DeltaNet on the NVIDIA GPU, and up to 2x for Flash
+Attention on the Intel GPU.
 
 This is the run on the Intel GPU: three agents, two rounds, 24 tries. Each dot is one try, compared with the kernel they
 started from. [Every try, with its idea and code](flash-attention/runs/intel/)
@@ -114,7 +122,7 @@ started from. [Every try, with its idea and code](flash-attention/runs/intel/)
 
 | | Kernels |
 |---|---|
-| **By the agent loop** | Gated DeltaNet v5 and Flash Attention v3 for Intel, the fastest here for their job, and Gated DeltaNet v2 for the NPU |
+| **By the agent loop** | Gated DeltaNet v5 for the NVIDIA GPU and Flash Attention v3 for the Intel GPU, the fastest here for their job, and Gated DeltaNet v2 for the Intel NPU |
 | **By Claude Code directly, in one session** | All the others, including the ones the agents started from, plus the references, tests, benchmarks and the loop |
 
 ## Design choices
