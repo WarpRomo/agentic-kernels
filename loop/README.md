@@ -76,6 +76,9 @@ If the same tries rest on several lessons, each says so, because the gain can't 
   fast kernels that got one short call each, they mostly measured the cores waking up: an exact copy of a kernel came out anywhere from
   0.86x to 1.19x as fast. Now copies usually agree within 2%, averaged over
   the sizes, and 5.4% apart in the worst start so far. Single sizes vary more.
+- Log-Linear Attention's CPU tests and the template also look for threads that wait for each other forever. In our trial, three kernels passed every
+  other test and then hung in the timing. The test calls a kernel for a while, also with more threads than cores, and fails all three of
+  them, every time in four attempts each.
 - After a round that brought a new best kernel, it also runs hidden checks, if the project has them (`hidden` in `task.toml`). The
   agents never hear about them. A failure is only shown to you and in the report, since a kernel can pass every test it was tuned on and still
   be wrong elsewhere.
