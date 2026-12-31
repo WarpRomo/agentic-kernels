@@ -14,6 +14,8 @@
 // v2 keeps Q in registers as FP16 instead of FP32. That leaves room for more rows, which
 // matters most with a head size of 128.
 //
+// ROWS 64:7 128:5
+//
 // Build options: -DD=64 or 128, -DM=<rows of Q per sub-group>, -DCAUSAL=0 or 1
 #pragma OPENCL EXTENSION cl_khr_fp16 : enable
 #pragma OPENCL EXTENSION cl_intel_subgroups : enable

@@ -2,6 +2,8 @@
 
 24 attempts, 1 failed. Speeds are compared with the kernel the run started from, in quick timings.
 
+To run one of these files that has no `// ROWS` line, add `// ROWS 64:7 128:5`. That was the default at the time.
+
 ![Speed of every attempt](attempts.svg)
 
 | # | Round | Agent | Idea | Result |

@@ -33,9 +33,9 @@ class Kernel:
     def __init__(self, source, rows=None):
         self.source = source.read_text()
         self.rows = rows  # rows of Q per sub-group, or None for the default
-        # A kernel can set its own default with a line like "// ROWS 64:7 128:5".
+        # A kernel sets its own default with a line like "// ROWS 64:1 128:1".
         line = re.search(r"// ROWS 64:(\d+) 128:(\d+)", self.source)
-        self.default = {64: int(line[1]), 128: int(line[2])} if line else {64: 7, 128: 5}
+        self.default = {64: int(line[1]), 128: int(line[2])} if line else {64: 1, 128: 1}
         self.device = find_device()
         self.context = cl.Context([self.device])
         profiling = cl.command_queue_properties.PROFILING_ENABLE
@@ -45,7 +45,7 @@ class Kernel:
 
     def program(self, d, causal):
         if (d, causal) not in self.programs:
-            rows = self.rows or self.default[d]  # measured, see LOG.md
+            rows = self.rows or self.default[d]
             options = f"-DD={d} -DM={rows} -DCAUSAL={int(causal)} -cl-std=CL3.0"
             options += " -cl-mad-enable -cl-intel-256-GRF-per-thread"
             built = cl.Program(self.context, self.source).build(options)
