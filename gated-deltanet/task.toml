@@ -36,6 +36,7 @@ read = ["gdn/reference.py", "gdn/graph.py", "gdn/graph_server.py", "gdn/inputs.p
 compile = "{python} -m gdn.graph {kernel}"
 report = "{python} -m gdn.graph {kernel} --report"
 why = "{python} -m gdn.graph {kernel} --why"
+look_seconds = 300  # compiling a graph takes long
 check = "{python} -W ignore -m pytest tests/test_gated_deltanet.py -q -x -p no:cacheprovider --impl {kernel}"
 time = "{python} -W ignore -m bench.bench_npu --rounds {rounds} --impl {kernels} --output {output} --case {cases}"
 cases = ["1x 128 tokens, 4 heads", "1x 1024 tokens, 4 heads", "1x 1024 tokens, 16 heads"]

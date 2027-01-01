@@ -30,7 +30,7 @@ COMPILE_ERRORS = 3  # free compile errors per try
 CLOSE = 1.10  # a gain or loss smaller than this is timed again
 MORE_STARTS = 2  # how often. Times of the same code can differ by a few percent between starts
 LEAST = 1.01  # a smaller gain never makes a new best, however quiet the computer is
-LOOK = 120  # seconds for one quick look
+LOOK = 70  # seconds for one quick look, if the project's `look_seconds` doesn't say more
 LONGEST = 1200  # seconds for one timing. A run lowers it, once it knows how long its start takes
 
 HELD = []  # the locks, while this program has them
@@ -216,12 +216,14 @@ def compile_test_time(task, project, kernel, start, best=None):
     return "ok", speed, cases, times, gains, errors, None
 
 
-def report(task, project, kernel):
+def report(task, project, kernel, seconds=300):
     """What the compiler or a check says about a kernel, such as registers that didn't fit. Empty if
     the project has no `report` command for this chip."""
     if "report" not in task:
         return ""
-    worked, said = run_command(command(task, "report", kernel=kernel), project, task["env"])
+    worked, said = run_command(
+        command(task, "report", kernel=kernel), project, task["env"], seconds
+    )
     return said.strip() if worked else ""
 
 
@@ -246,7 +248,8 @@ def look(folder, case=None):
     if case not in task["cases"]:
         return "Choose one of these sizes: " + ", ".join(f'"{c}"' for c in task["cases"])
     log = run / "looks.jsonl"
-    with alone(short=True):
+    limit = task.get("look_seconds", LOOK)
+    with alone(short=limit <= LOOK):
         seen = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
         left = about.get("looks", 0) - sum(x["round"] == job["round"] and x["counts"] for x in seen)
         if left <= 0:
@@ -259,12 +262,16 @@ def look(folder, case=None):
             shutil.copy(header, kernel.parent)
         _, best = best_of(run, read_log(run), start)
         began, times = time.time(), None
+
+        def left_over():
+            return max(5, round(limit - (time.time() - began)))
+
         words = command(task, "compile", kernel=kernel)
-        compiled, said = run_command(words, project, task["env"])
+        compiled, said = run_command(words, project, task["env"], limit)
         if compiled:
             both = [kernel] if kernel.read_bytes() == best.read_bytes() else [best, kernel]
             # ANY_ANSWER: a kernel with a part left out shows what that part costs
-            quick = task | dict(longest=LOOK, env=task["env"] | {"ANY_ANSWER": "1"})
+            quick = task | dict(longest=left_over(), env=task["env"] | {"ANY_ANSWER": "1"})
             times, said = time_kernels(quick, project, both, [case], min(3, task["rounds"]))
         record = dict(number=len(seen) + 1, round=job["round"], case=case, counts=compiled)
         if times:
@@ -273,7 +280,7 @@ def look(folder, case=None):
         record |= dict(seconds=round(time.time() - began, 1), time=now())
         with open(log, "a", encoding="utf-8") as file:
             file.write(json.dumps(record) + "\n")
-        facts = report(task, project, kernel) if compiled else ""
+        facts = report(task, project, kernel, left_over()) if compiled else ""
     left = f"Looks left: {left - compiled}."
     if not compiled:
         return f"It doesn't compile. That didn't use up a look. {left}\n{said}"

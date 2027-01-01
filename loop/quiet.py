@@ -75,3 +75,6 @@ def undisturbed(timing, looks=5, pause=2, aside=None):
                 return result
             time.sleep(pause)
         print("Something else started, so these times don't count.", flush=True)
+        if aside:
+            with aside():
+                time.sleep(ASIDE)

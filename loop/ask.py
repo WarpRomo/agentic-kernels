@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ASKS = 4  # per round
-SECONDS = 100
+SECONDS = 80  # it's short work for the lock, see attempt.alone
 
 
 def tools():
