@@ -85,4 +85,8 @@ def get(name):
         from gdn.npu import Kernel
 
         return Kernel(base, on_npu=not name.endswith(":rehearsal"))
+    if base.endswith(".py"):
+        from gdn.graph import Graph
+
+        return Graph(base, "CPU" if name.endswith(":cpu") else "NPU")
     return compiled(Path(base).resolve()) if base.endswith(".cu") else IMPLEMENTATIONS[base]

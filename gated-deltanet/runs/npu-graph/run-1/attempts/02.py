@@ -1,0 +1,93 @@
+"""Gated DeltaNet as an OpenVINO graph for the NPU: whole chunks of tokens at once, with a triangular inverse.
+
+build(op, heads, tokens) returns the graph for one run, with these inputs and outputs, all FP16:
+  in:  q, k, v [heads, tokens, 128], gate (log of the decay), beta [heads, tokens, 1], state [heads, 128, 128]
+  out: the output, shaped like v, and the new state
+TOKENS lists the lengths of a run. A text takes the longest run that fits, again and again, and the state is
+carried from one to the next. A rest too short for any run is filled up with gate = beta = 0, which
+changes nothing.
+More than HEADS heads are split into groups.
+
+The math of a chunk. Let fade[t, j] = exp(gate[j+1] + ... + gate[t]), what is left at t of something
+written at j, and kept[t] the same for the state S from before the chunk. The corrections W then obey
+    W[t] = beta[t] * (V[t] - kept[t] * K[t] S - sum over j < t of fade[t, j] * (K[t] . K[j]) * W[j])
+which is (I + L) W = B with L strictly lower triangular. So W = inverse(I + L) B, all in matrix products.
+As every token shrinks or keeps the state, the inverse's entries stay below about 1: safe in FP16.
+
+The matrix hardware wants the second factor of a product transposed, so everything is kept in the
+orientation that makes each product an a @ b.T: the state as S.T, the corrections as W.T.
+"""
+
+import numpy as np
+
+# The compiler inside the NPU driver gets some graphs wrong, PLUGIN is OpenVINO's own
+TOKENS, HEADS, CONFIG = [16, 64, 256], 16, {"NPU_COMPILER_TYPE": "PLUGIN"}
+CHUNK = 64
+
+
+def build(op, heads, tokens):
+    given = [op.parameter([heads, tokens, d], np.float16) for d in (128, 128, 128, 1, 1)]
+    given.append(op.parameter([heads, 128, 128], np.float16))
+    n = min(CHUNK, tokens)
+    half = lambda x: op.constant(np.asarray(x, np.float16))  # noqa: E731
+    shape = lambda a, *s: op.reshape(a, np.array(s, np.int64), False)  # noqa: E731
+    turn = lambda a: op.transpose(a, np.array([0, 2, 1]))  # noqa: E731
+    times = lambda a, b: op.matmul(a, b, False, True)  # a @ b.T  # noqa: E731
+    cut = lambda a, axis, i, j: op.slice(a, [i], [j], [1], [axis])  # noqa: E731
+
+    t, j, s = np.ogrid[:n, :n, :n]
+    # Which gates add up to which exponent. Sums, not differences of running sums: those would cancel.
+    between = ((s > j) & (s <= t)).reshape(n * n, n)
+    before = np.tri(n)
+    t, j = t[..., 0], j[..., 0]
+    lower = half(j <= t)
+    # levels[i] is the part of L that joins two solved blocks of 2**i tokens
+    levels = [half((t >> i + 1 == j >> i + 1) & (t >> i > j >> i)) for i in range(n.bit_length() - 1)]
+
+    # The compiler fails on some numbers of heads (2, for one), so heads of zeros fill up a multiple of 4
+    asked, heads = heads, -(-heads // 4) * 4
+    q, k, v, gate, beta, state = given
+    if heads > asked:
+        empty = lambda x: half(np.zeros([heads - asked, *list(x.get_output_shape(0))[1:]]))  # noqa: E731
+        q, k, v, gate, beta, state = (op.concat([x, empty(x)], 0) for x in given)
+
+    # exp(-20) is already 0 in FP16. The clamp keeps the sums in range.
+    gates = op.clamp(gate, -20.0, 0.0)
+    R, outs = turn(state), []
+    for a in range(0, tokens, n):
+        q1, k1, v1, g1, b1 = (cut(x, 1, a, a + n) for x in (q, k, v, gates, beta))
+        g1 = shape(g1, heads, n)
+        fade = shape(op.exp(times(g1, half(between))), heads, n, n)
+        fade = op.multiply(fade, lower)
+        kept = op.exp(times(g1, half(before)))
+
+        # Inverse of I + L: solved blocks of 1, 2, 4... tokens are joined two by two,
+        # X - X @ (L between the two) @ X. Y is X.T, computed too as that is cheaper than turning X.
+        L = op.multiply(op.multiply(times(k1, k1), fade), b1)
+        X = op.subtract(half(np.eye(n)[None]), op.multiply(L, levels[0]))
+        Y = turn(X)
+        for level in levels[1:]:
+            joined = times(Y, op.multiply(L, level))
+            X, Y = op.subtract(X, times(X, joined)), op.subtract(Y, times(joined, X))
+
+        # What the old state gets wrong, then the corrections
+        recalled = op.multiply(times(R, k1), shape(kept, heads, 1, n))
+        B = op.multiply(op.subtract(turn(v1), recalled), shape(b1, heads, 1, n))
+        W = times(B, X)
+
+        # Look up in the old state and in the chunk's own corrections
+        old = op.multiply(times(q1, R), shape(kept, heads, n, 1))
+        new = times(op.multiply(times(q1, k1), fade), W)
+        outs.append(op.multiply(op.add(old, new), half(128**-0.5)))
+
+        # The state after the chunk
+        left = cut(fade, 1, n - 1, n)
+        R = op.add(
+            op.multiply(R, shape(cut(kept, 1, n - 1, n), heads, 1, 1)),
+            times(W, op.multiply(turn(k1), left)),
+        )
+    out = outs[0] if len(outs) == 1 else op.concat(outs, 1)
+    results = [out, turn(R)]
+    if heads > asked:
+        results = [cut(x, 0, 0, asked) for x in results]
+    return results, given

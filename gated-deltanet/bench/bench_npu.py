@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from gdn.graph import Graph
 from gdn.inputs import make
 from gdn.npu import NEEDS_SOMEONE, Kernel, note
 from gdn.reference import error, reference
@@ -97,7 +98,9 @@ def main():
     runs, results, order = {}, [], random.Random()
     for name in args.impl:
         runs[name] = (
-            OpenVINO(name) if name.startswith("openvino") else Kernel(name.partition("@")[0])
+            OpenVINO(name)
+            if name.startswith("openvino")
+            else (Graph if ".py" in name else Kernel)(name.partition("@")[0])
         )
     for case in args.case:
         batch, tokens, heads = CASES[case]

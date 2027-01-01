@@ -32,3 +32,19 @@ language = "C (gnu11) with clang's and gcc's common vector extensions, such as _
 suffix = ".c"
 env = { CHIP = "npu" }
 find = "printenv NPU_PYTHON"
+
+[npu-graph]
+numbers = "bits = 16, sums = 32, zero_below = 2**-14, exp_error = 2**-10. Measured on this chip: exp for inputs from -9.7 to 11, and sums of 64 numbers."
+about = "Intel AI Boost, the NPU in a Core Ultra 7 255HX (NPU 3720), as a whole: its matrix hardware, 4 small programmable cores for everything else, and engines that copy. It has 2 tiles with 2 MB of fast on-chip memory each. Every shape is fixed when the graph is compiled. All math is FP16, and very small numbers seem to become 0. Its compiler decides which part runs what."
+language = "Python that builds an OpenVINO graph (opset13), compiled by OpenVINO 2026.5 for the NPU. Your file only builds the graph, it never sees the inputs. Both of OpenVINO's compilers for this NPU have turned right graphs into wrong ones, so when an answer is wrong, the graph can still be right. After a try with wrong answers, the loop tells you if the same graph is right on the processor."
+faults = [
+    "All of these are about square matrices, such as 16 x 16 or 128 x 128. The compiler seems to turn the second input of a MatMul on its side (x' below), and another step that uses the same matrix can then get the turned one. None of them happened with matrices that aren't square.",
+    "P P, a matrix times itself, gives P' P, for any number of heads. P (P + 1) - P was right, with the 1 as a constant repeated for every head.",
+    "x + P x is wrong with 2 or more heads if x comes from an Add or Subtract with a table, a row, a column or one number per head, or from a Multiply by one number per head. It gives x' + P x. (1 + P) x was right, and so was a + (c + P x) for x = a + c.",
+    "P (1 - a), with a constant first, is wrong for 16 x 16 and 2 or more heads, and right for 64 x 64 and 128 x 128. P - P a was right.",
+    "[2, tokens, 128] * [2, tokens, 1] doesn't compile for exactly 2 heads. [2 tokens, 128] * [2 tokens, 1] does.",
+    "This list isn't complete, and some graphs that look like it are right. An error of several percent usually means the compiler, one just over the limit can also be 16-bit rounding.",
+]
+suffix = ".py"
+env = { CHIP = "npu" }
+find = "printenv OPENVINO_PYTHON"

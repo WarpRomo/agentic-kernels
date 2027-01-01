@@ -19,6 +19,7 @@ import sys
 import time
 from pathlib import Path
 
+import ask
 import knowledge
 import quiet
 import setup
@@ -35,6 +36,7 @@ from attempt import (
     load_task,
     look,
     now,
+    question,
     read,
     read_log,
     run_command,
@@ -59,12 +61,24 @@ def shown(path):
 
 
 def create(
-    run, project, chip, rounds, tries, patience, lessons=(), kernels=(), looks=0, journal=False
+    run,
+    project,
+    chip,
+    rounds,
+    tries,
+    patience,
+    lessons=(),
+    kernels=(),
+    looks=0,
+    journal=False,
+    asks=0,
 ):
     """Make a run's folder. lessons: what the agents get to know. kernels: [(chip, file)]."""
     if missing := setup.unfinished(project, chip):
         raise SystemExit("\n".join(missing))
     task = load_task(project, chip)
+    if asks and not ask.tools():
+        raise SystemExit("Questions need AGENT_KERNELS_PROOFS, a copy of agentic-compute-proofs.")
     usual, task["rounds"] = task["rounds"], 1  # only to see that it works
     start = ROOT / project / task["start"]
     print(f"Testing the starting kernel, {start.name}.", flush=True)
@@ -84,7 +98,7 @@ def create(
     knowledge.save(list(lessons), run / "given.json")
     knowledge.save(list(lessons), run / "lessons.json")
     about = dict(project=project, chip=chip, rounds=rounds, tries=tries, patience=patience)
-    about |= dict(looks=looks, journal=journal)
+    about |= dict(looks=looks, journal=journal, asks=asks)
     # One round of the start took `clock`, tests included. Far more than that means a kernel hangs
     about["longest"] = round(min(LONGEST, max(300, usual * clock)))
     code = [p.read_text(encoding="utf-8") for p in run.glob("kernels/*/*")]
@@ -141,6 +155,8 @@ def notes(run):
             continue
         result = f"{a['speed']:.2f}x" if a["speed"] else f"wrong: {reason(a)}"
         text += f"- Try {a['number']}: {a['idea']} ({result})\n"
+        if a.get("why"):
+            text += "".join(f"  {line}\n" for line in a["why"].splitlines())
     kept = [a for a in log if a["kept"]]
     if kept:
         top = kept[-1]
@@ -150,6 +166,11 @@ def notes(run):
         text += "".join(
             f"- {c}: {top['milliseconds'][c]:.2f} ms, {x:.2f}x\n" for c, x in top["cases"].items()
         )
+    about = read(run / "run.json")
+    if faults := load_task(about["project"], about["chip"]).get("faults"):
+        text += "\n# Known faults of this chip's tools\n\nMeasured here, with small examples. Avoid them.\n\n"
+        text += "".join(f"- {x}\n" for x in faults)
+    text += ask.notes(run)
     if lessons:
         text += "\n# Lessons\n\nEach has what was measured on each chip. The chip and the "
         text += "starting kernel may differ from yours, so judge if a lesson fits.\n\n"
@@ -192,14 +213,19 @@ def next_round(run):
         )
         extra += " **Keep it up to date after every try and look:** the agent after you only knows "
         extra += "what is in it. Shorten what is settled."
+    if about.get("asks"):
+        (folder / "questions.md").write_text(ask.guide(task), encoding="utf-8")
     text, ids = notes(run)
     (folder / "notes.md").write_text(text, encoding="utf-8")
     what = "earlier tries, and lessons measured on this and other chips."
+    if task.get("faults"):
+        what = "known faults of this chip's tools, " + what
     fill = dict(about=task["about"], language=task["language"], goal=task["goal"], speed=speed)
     fill |= dict(folder=shown(folder), suffix=task["suffix"], extra=extra, tries=about["tries"])
-    fill |= dict(notes=what if ids else "earlier tries.", inside=folder)
+    fill |= dict(notes=what if ids else what.partition(", and")[0] + ".", inside=folder)
     fill |= dict(command=f"{os.environ.get('AGENT_PYTHON', 'python')} {HERE}")
     fill |= dict(looks=looks_text(about, task, fill["command"], folder))
+    fill["looks"] += asks_text(about, fill["command"], folder)
     prompt = (HERE.parent / "prompt.md").read_text(encoding="utf-8").format(**fill)
     (folder / "prompt.md").write_text(prompt, encoding="utf-8")
     write(folder / "job.json", dict(round=number, lessons=ids, began=now()))
@@ -220,6 +246,17 @@ def looks_text(about, task, base, folder):
     )
     text += f"see what that part costs. Sizes: {sizes}.\n"
     return text
+
+
+def asks_text(about, base, folder):
+    if not about.get("asks"):
+        return ""
+    return f"""
+**Questions about the math.** If you aren't sure that an idea is always right, or how far off rounding can make it, ask before
+you spend a try. Write a small question file, as `questions.md` says, and run `{base} ask {folder} question.py`. The answer comes in
+seconds: an input that breaks the idea, or a limit on the error. You have {about["asks"]} questions. They aren't tries. Finding
+nothing wrong is no proof, and an answer is about what you wrote in the question, not about your kernel's code.
+"""
 
 
 def finish(folder):
@@ -518,6 +555,9 @@ def main():
         c.add_argument("--rounds", type=int, default=3)
         c.add_argument("--tries", type=int, help="per round, 4 if not given")
         c.add_argument("--looks", type=int, help="quick timings per round that aren't tries, 8")
+        c.add_argument(
+            "--asks", type=int, help="questions about the math per round, 4 if they can be answered"
+        )
         c.add_argument("--long", action="store_true", help="many tries per agent, and a journal")
         c.add_argument("--max-tokens", type=int, default=0)
         c.add_argument("--agent", help="a command that starts agents, instead of your coding agent")
@@ -528,6 +568,9 @@ def main():
         c.add_argument("folder", type=Path)
         if name == "look":
             c.add_argument("--case", help="one of the project's sizes")
+    c = commands.add_parser("ask", help="a question about the math of an idea")
+    c.add_argument("folder", type=Path)
+    c.add_argument("question", help="a file in that folder")
     c = commands.add_parser("used", help="close a round: what its agent used")
     c.add_argument("folder", type=Path)
     c.add_argument("tokens", type=int)
@@ -538,6 +581,8 @@ def main():
         return print(attempt(args.folder.resolve()))
     if args.command == "look":
         return print(look(args.folder.resolve(), args.case))
+    if args.command == "ask":
+        return print(question(args.folder.resolve(), args.question))
     if args.command == "setup":
         return not setup.setup(args.project, args.chip)
     if args.command == "status":
@@ -552,7 +597,8 @@ def main():
         usual = LONG if args.long else dict(tries=4, looks=8)
         tries = usual["tries"] if args.tries is None else args.tries
         looks = usual["looks"] if args.looks is None else args.looks
-        more = dict(looks=looks, journal=args.long)
+        asks = (ask.ASKS if ask.tools() else 0) if args.asks is None else args.asks
+        more = dict(looks=looks, journal=args.long, asks=asks)
         create(run, args.project, args.chip, args.rounds, tries, PATIENCE, lessons, kernels, **more)
     while True:
         folder, stop = advance(run, args.max_tokens)

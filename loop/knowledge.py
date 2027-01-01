@@ -180,6 +180,8 @@ def merge(base, run):
     if (reason := run / "do-not-merge.txt").exists():
         raise SystemExit(f"{run.name} is kept out: {reason.read_text(encoding='utf-8').strip()}")
     about = json.loads((run / "run.json").read_text(encoding="utf-8"))
+    if not (run / "attempts.jsonl").exists():
+        raise SystemExit(f"{run} has no tries, so there is nothing to keep.")
     attempts = [json.loads(x) for x in (run / "attempts.jsonl").read_text().splitlines()]
     if any(e["run"] == run.name for x in base for e in x["evidence"]):
         return []

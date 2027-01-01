@@ -10,6 +10,8 @@ if command == "time":
     json.dump(dict(results=results), open(output, "w"))
 elif command == "report":
     print("3 registers left")
+elif command == "why":
+    print("the third step goes wrong")
 else:
     text = open(rest[0]).read().strip()
     if command == "hidden" and text == "7":  # right in every test but this one

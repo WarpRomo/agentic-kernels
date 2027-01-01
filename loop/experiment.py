@@ -105,6 +105,7 @@ class Experiment:
                 a = self.about
                 sizes = a["rounds"], a["tries"], 0  # 0: never stop early, budgets stay equal
                 more = dict(looks=a.get("looks", 0), journal=a.get("journal", False))
+                more |= dict(asks=a.get("asks", 0))  # the same for every arm
                 loop.create(run, self.project, x["chip"], *sizes, *self.materials(x), **more)
             folder, _ = loop.advance(run)
             if folder:

@@ -3,6 +3,8 @@
 Agents make a kernel faster on a chip, round by round, and write down what they learn. The lessons are kept with what was
 measured, chip by chip, and given to the next agent, also on a different chip.
 
+[What each run taught us about the loop](LEARNED.md), and what we changed because of it.
+
 ```
                     lessons, with what was measured on each chip
              ┌──────────────────────────────────────────────────────┐
@@ -38,10 +40,15 @@ neither. Add `--agent "<command>"` to start agents by command instead. The promp
 
 - **Quick looks:** 8 per round, or `--looks <number>`. A look times one size against the best kernel so far, in about 15 seconds here plus any waiting. Its answers
   aren't checked, so an agent can leave a part out to see what it costs. A look can't make a new best.
+- **Questions about the math:** 4 per round, or `--asks <number>`. Before an agent spends a try on a shortcut, it can ask if the shortcut is always right, or how far off rounding can make it. The
+  answer comes in seconds from [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs): an input that breaks the idea, or a limit on the error. Questions are on if `AGENT_KERNELS_PROOFS` names a copy of
+  that project. Limits need Lean there. Without it, agents only hear the worst error that a search found. Every question is saved with its answer, and the next agent sees both. In an experiment, `asks` holds for all sides.
 - **What became of the registers:** looks and tries also show what the project's `report` command says. That is registers per lane on an NVIDIA GPU, bytes that didn't fit in
   registers on an Intel GPU, vector instructions that use the stack on a CPU, and steps and stack on the NPU.
-- **Long runs:** `--long` gives each agent 10 tries, 40 looks and a journal. The next agent carries on from the journal. This is new: it passes its tests, but no agent has
-  used it yet.
+- **Why an answer is wrong:** if the project has a `why` command, the loop runs it on every try with wrong answers and passes on what it finds. For NPU graphs, it says if the same graph is right on the
+  processor, and which line's step goes wrong on the NPU.
+- **Known faults:** `faults` in `chips.toml` lists what a chip's own tools get wrong. Every agent gets them, also with `--give nothing`.
+- **Long runs:** `--long` gives each agent 10 tries, 40 looks and a journal. The next agent carries on from the journal. [What one such run taught us](LEARNED.md).
 
 ## The knowledge base
 
@@ -84,7 +91,7 @@ If the same tries rest on several lessons, each says so, because the gain can't 
   their turns apart. The plain kernel can run on one core for a second, and the other cores sleep meanwhile. When it took turns with
   fast kernels that got one short call each, they mostly measured the cores waking up: an exact copy of a kernel came out anywhere from
   0.86x to 1.19x as fast. Now copies usually agree within 2%, averaged over
-  the sizes, and 5.4% apart in the worst start so far. Single sizes vary more.
+  the sizes, and 5.4% apart in the worst start. Single sizes vary more.
 - Log-Linear Attention's CPU tests and the template also look for threads that wait for each other forever. In our trial, three kernels passed every
   other test and then hung in the timing. The test calls a kernel for a while, also with more threads than cores, and fails all three of
   them, every time in four attempts each.

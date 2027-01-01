@@ -20,6 +20,7 @@ import tomllib
 from pathlib import Path
 from statistics import median
 
+import ask
 import quiet
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -201,6 +202,15 @@ def report(task, project, kernel):
     return said.strip() if worked else ""
 
 
+def why(task, project, kernel):
+    """What the project finds out about a kernel with wrong answers, such as "right on the processor,
+    so the compiler did it". Empty if it has no `why` command for this chip."""
+    if "why" not in task:
+        return ""
+    worked, said = run_command(command(task, "why", kernel=kernel), project, task["env"], 600)
+    return said.strip() if worked else ""
+
+
 def look(folder, case=None):
     """A quick timing of one size against the best kernel so far. It isn't a try: nothing is tested
     exactly, one start decides nothing, and it can't make a new best."""
@@ -254,6 +264,36 @@ def look(folder, case=None):
         text += "This is the best so far, unchanged. "
     text += f"Only a hint: answers not checked, one start, one size. {left}"
     return text + (f"\n{facts}" if facts else "")
+
+
+def question(folder, file):
+    """Ask agentic-compute-proofs about the math of an idea. It isn't a try."""
+    run, job = folder.parent, read(folder / "job.json")
+    allowed = read(run / "run.json").get("asks", 0)
+    if (folder / "round.json").exists() or (folder / "finished.json").exists():
+        return "This round is over."
+    try:
+        text = (folder / file).read_text(encoding="utf-8")
+        tool, about = ask.kind(text)
+    except (OSError, ValueError, SyntaxError) as error:
+        return f"{file} can't be read: {error}"
+    if not tool:
+        return about
+    with alone():
+        seen = ask.read_log(run)
+        left = allowed - sum(x["round"] == job["round"] and x["counts"] for x in seen)
+        if left <= 0:
+            return "No questions left in this round. Tries still work."
+        kept = run / "questions" / f"{len(seen) + 1:03}.py"
+        kept.parent.mkdir(exist_ok=True)
+        kept.write_text(text, encoding="utf-8")
+        began = time.time()
+        worked, said = ask.answer(tool, kept)
+        record = dict(number=len(seen) + 1, round=job["round"], tool=tool, about=about, answer=said)
+        record |= dict(counts=worked, seconds=round(time.time() - began, 1), time=now())
+        with open(run / "questions.jsonl", "a", encoding="utf-8") as log:
+            log.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return f"{said}\n\nQuestions left: {left - worked}." + ("" if worked else " That one was free.")
 
 
 def plan_of(folder, known):
@@ -319,12 +359,14 @@ def one_try(folder):
         kind, speed, cases, times, gains, copy_off, trouble = found
         if kind == "compile" and errors >= COMPILE_ERRORS * about["tries"]:
             kind = "wrong"  # the free compile errors are used up, so this one costs a try
+        found_out = why(task, project, kept) if kind == "wrong" else ""
         record = dict(number=number, round=job["round"], **said, kind=kind, speed=speed)
         gain = median(gains) if gains else None
         kept_now = bool(gain and gain > needed(copy_off))
         record |= dict(gain=gain, gains=gains, copy_off=copy_off, kept=kept_now)
         record |= dict(cases=cases, milliseconds=times)
         record |= dict(kernel=f"attempts/{kept.name}", problem=trouble and trouble[-1500:])
+        record |= dict(why=found_out) if found_out else {}
         record |= dict(seconds=round(time.time() - began, 1), ended=time.time(), time=now())
         with open(run / "attempts.jsonl", "a", encoding="utf-8") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -334,7 +376,8 @@ def one_try(folder):
         return f"Try {number} doesn't compile. That didn't use up a try. {left}\n{trouble}"
     if speed is None:
         what = "gives wrong answers" if kind == "wrong" else "failed while being timed"
-        return f"Try {number} {what}. {left}\n{trouble}"
+        found_out = f"\n\n{found_out}" if found_out else ""
+        return f"Try {number} {what}. {left}\n{trouble}{found_out}"
     lines = "\n".join(f"  {c}: {x:.2f}x, {times[c]:.2f} ms" for c, x in cases.items())
     than = f"{gain:.2f}x as fast as the best before it, which was at {before:.2f}x"
     if kept_now:

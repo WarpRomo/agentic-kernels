@@ -1,0 +1,103 @@
+[
+ {
+  "id": "gated-deltanet/npu-graph/1",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "do",
+  "lesson": "Replace the token by token loop with chunks of 64 tokens: solve one unit lower triangular system per chunk through its explicit inverse, all in matrix products.",
+  "why": "One token at a time is a long chain of tiny operations. A chunk needs a few dozen matrix products. The inverse is safe in half precision: each token shrinks or keeps the state, so its entries stay about 1 or smaller. Measured 8.39x over the plain graph, tests passed.",
+  "how": "For each pair of tokens, add up the gates between them directly and take the exponential. Multiply by the key products and beta to get the strictly lower part L. Start with blocks of one token and join neighbours: the new inverse X is X times (identity minus joining part of L times X). Repeat until the chunk is one block. Right side: beta times (values minus decayed recall from the old state). Its product with the inverse gives the corrections. Outputs are the decayed lookup in the old state plus query-key products, faded, times the corrections. Add the faded key-correction product to the decayed state. Keep state and corrections transposed so second factors need no turning.",
+  "holds_when": "On chips with fast matrix hardware and a high cost per operation. You notice it when a profile shows many tiny operations and little arithmetic in each. Keys need length about 1 and decays at most 1, or the inverse can grow.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 3,
+    "gain": 8.387539539565168,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu-graph/2",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "do",
+  "lesson": "If a right graph gives slightly wrong answers, rewrite it so no value feeds both a matrix product and an addition, and add a Newton step to the inverse.",
+  "why": "The first form of the inverse had 3% error at 15 tokens (limit 0.6%). The rewrite passed all tests. It changed several things at once, so which one cured it is not known: the unshared values, masking L once, or the Newton step. A compiler fault is likely but was not proven.",
+  "how": "First check the algebra by hand. Then write each joining step as the inverse times (identity minus product), instead of the inverse minus a product with itself, so that the inverse only goes into matrix products. Apply all block masks to L in one multiplication and split the result, instead of reading L many times. At the end, multiply the inverse by (two times identity minus the full matrix times the inverse), which removes most of the error that is left. The extra cost was about 14 percent at 1024 tokens and 4 heads in quick looks.",
+  "holds_when": "With graph compilers that plan memory themselves. A hint is that 1 or 2 tokens pass and more fail with an error of a few percent. With tries to spare, undo the changes one at a time to find the cause.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 2,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 3,
+    "gain": 8.387539539565168,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu-graph/3",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "avoid",
+  "lesson": "Do not change chunk size, run length and heads per run together in a last try: runs of 512 tokens in chunks of 128 looked 1.8x faster but gave wrong answers.",
+  "why": "At 1000 tokens the error was 71%, though the first and last tokens shown were close. That test used runs of 512, 128, 64 and 16. Lengths up to 100 passed, but used only 64 and 16. So runs of 128 and 512 are both suspects, and the cause is not known. Quick looks do not check answers.",
+  "how": "Change one thing per try. First keep chunks of 64 and the run lengths that passed, and only lower the heads per run from 16 to 4. Next try chunks of 128 in runs of 128 only. Then put several such chunks in one run. For each new run length, make sure that some test really uses it: work out which lengths a text is split into. The larger chunk is still worth pursuing: in unchecked looks, 1024 tokens with 16 heads took about 42 ms instead of 76, with 4 heads per run and chunks of 128.",
+  "holds_when": "Wherever each shape is compiled on its own and the compiler can be wrong. You notice it when short texts pass and the first text that uses a new run length fails.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 4,
+    "gain": null,
+    "effect": "wrong answers"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu-graph/4",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "do",
+  "lesson": "Limit how many numbers of heads get compiled: fill up the heads with zeros inside the graph to a multiple of 4.",
+  "why": "The first try did not compile for 2 heads, though the loop's check with 4 and 16 heads had passed. With filled up heads the 2 head tests compiled and ran. The cause in the compiler is not known.",
+  "how": "Keep the inputs in the shape that is asked for. Inside the graph, join constant zeros to every input along the heads until their number is a multiple of 4. A head of zeros stays zero and does not touch the others. Do all the work on the filled up shape and cut the extra heads off both outputs at the end. It costs time only when the number of heads is not already a multiple of 4. In the version that passed, 16 heads in one run took longer per head than 4 heads (75.6 ms against 16.9 ms for 4), so smaller groups are worth testing on their own.",
+  "holds_when": "On chips where every shape is compiled ahead and some shapes fail. You notice it when one number of heads compiles and another does not.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 1,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 2,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-1",
+    "number": 3,
+    "gain": 8.387539539565168,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ }
+]

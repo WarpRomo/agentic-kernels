@@ -46,6 +46,32 @@ a memory also never fades, 16-bit numbers get tight. The output's error on 256 t
 
 So this case has a limit of 1% instead of 0.6%. All five CUDA kernels and the three C kernels for the NPU pass.
 
+## Graphs for the Intel NPU
+
+A graph can use the NPU's matrix hardware, which is good at large matrix products and slow at many small steps. The plain method is all small steps: one token after
+the other. So the best form takes 128 tokens at once. It works out how those tokens affect each other, inverts that triangular matrix by joining neighbouring pieces (1, 2, 4, ... 128 tokens), and
+then changes the state once per block, all in large products.
+
+- **Blocks are 19x as fast as the plain graph** on average over 7 sizes, 15 to 27x per size. Three agents found blocks too, each on its own. [Their graphs](runs/npu-graph/) solve each block in a similar way.
+- **Long runs pay:** every run has a fixed cost of about 0.25 ms, so one graph covers up to 1,024 tokens.
+- **The compiler was the hard part.** It turned several right graphs into wrong ones. [Known faults](../chips.toml), [and how we noticed](../loop/LEARNED.md).
+
+## Would a faster kernel help a whole model?
+
+Hardly, when it reads. Qwen3.5-0.8B uses Gated DeltaNet in 18 of its 24 layers, but most of its time goes into other matrix products. We timed the model with its real layer sizes, random weights and FlashQLA's kernel on
+the RTX 5060, and again with that step for free ([script](bench/qwen_share.py), [numbers](results/qwen-share.json)):
+
+| | Whole model | With Gated DeltaNet for free | Its share |
+|---|---:|---:|---:|
+| Read 1,024 tokens | 64.1 ms | 59.7 ms | 7% |
+| Read 4,096 tokens | 271 ms | 251 ms | 7% |
+| Read 16,384 tokens | 1,353 ms | 1,268 ms | 6% |
+| Write one token | 28.9 ms | 21.7 ms | 25% |
+
+- **Reading:** v5 would make the whole model about 1% faster, so we don't build it in.
+- **Writing:** the 25% come from Transformers' slow fallback, which runs many small steps from Python for each token. One kernel for that step would save most of it, but flash-linear-attention already has one. It wasn't installed here.
+- This is Hugging Face's model code, which has its own overhead. In a faster engine the shares will differ.
+
 ## Next
 
 - Always use 16-bit sums, and race that in full.

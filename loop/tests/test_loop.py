@@ -29,6 +29,8 @@ def work(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_KERNELS_WORK", str(tmp_path))
     monkeypatch.delenv("AGENT_KERNELS_LOCK", raising=False)
     monkeypatch.delenv("AGENT_ON_WINDOWS", raising=False)
+    monkeypatch.delenv("AGENT_KERNELS_PROOFS", raising=False)
+    monkeypatch.delenv("AGENT_KERNELS_PROOFS_PYTHON", raising=False)
     return tmp_path
 
 
@@ -45,6 +47,38 @@ def run(work, plan, *more, chip="cpu", name="a", rounds=2):
     said = call("run", PROJECT, chip, "--name", name, "--rounds", rounds, *agent, *more)
     log = [json.loads(x) for x in (work / name / "attempts.jsonl").read_text().splitlines()]
     return said, log, loop.rounds_done(work / name)
+
+
+def test_why_an_answer_is_wrong_and_known_faults_reach_agents(work):
+    _, log, _ = run(work, "2 wrong\n3", "--give", "nothing")
+    assert [a.get("why") for a in log] == [None, "the third step goes wrong", None]
+    first, second = [(work / "a" / f"round-{n}" / "notes.md").read_text() for n in (1, 2)]
+    assert "Never use step three." in first and "the third step goes wrong" in second
+    assert "known faults of this chip's tools" in (work / "a" / "round-1" / "prompt.md").read_text()
+
+
+def test_questions_about_the_math(work, tmp_path, monkeypatch):
+    tools = tmp_path / "proofs" / "tools"
+    tools.mkdir(parents=True)
+    for name, said in [("search", "BROKEN: x = [0.0]"), ("rounding", "ERROR: no")]:
+        (tools / f"{name}.py").write_text(f'"""How to {name}."""\nprint("{said}")\n')
+    said = call("run", PROJECT, "cpu", "--name", "b", "--asks", 1, fails=True)
+    assert "AGENT_KERNELS_PROOFS" in said  # nobody there to answer
+    monkeypatch.setenv("AGENT_KERNELS_PROOFS", str(tmp_path / "proofs"))
+    call("run", PROJECT, "cpu", "--name", "a", "--asks", 1)
+    folder = work / "a" / "round-1"
+    assert "You have 1 questions" in (folder / "prompt.md").read_text()
+    assert "How to search." in (folder / "questions.md").read_text()
+    file = folder / "question.py"
+    assert "can't be read" in call("ask", folder, "question.py")
+    file.write_text("def before(x): ...\ndef after(x): ...\n")
+    assert "docstring" in call("ask", folder, "question.py")
+    file.write_text('"""How far off?"""\ndef kernel(x): ...\n')
+    assert "That one was free" in call("ask", folder, "question.py")
+    file.write_text('"""May I skip x?"""\ndef before(x): ...\ndef after(x): ...\n')
+    assert "BROKEN: x = [0.0]" in call("ask", folder, "question.py")
+    assert "No questions left" in call("ask", folder, "question.py")
+    assert "- May I skip x? **BROKEN: x = [0.0]**" in loop.notes(work / "a")[0]
 
 
 def test_a_run(work):

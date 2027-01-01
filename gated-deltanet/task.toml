@@ -26,3 +26,18 @@ time = "{python} -W ignore -m bench.bench_npu --rounds {rounds} --impl {kernels}
 cases = ["1x 128 tokens, 4 heads", "1x 1024 tokens, 4 heads", "1x 1024 tokens, 16 heads"]
 new_cases = ["1x 512 tokens, 32 heads", "1x 256 tokens, 8 heads", "1x 2048 tokens, 12 heads", "1x 384 tokens, 1 heads"]
 rounds = 5
+
+[npu-graph]
+setup = "How to set it up: gated-deltanet/kernels/npu-graph/README.md."
+goal = "The forward pass of Gated DeltaNet, for heads of 128 channels, as an OpenVINO graph. The top of the starting file explains what goes in and comes out, and how longer texts are run. You may change TOKENS (the lengths a run can have), HEADS (heads per run at most) and CONFIG. A time runs from arrays in Windows' memory to arrays there, so the copies between runs count."
+start = "kernels/npu-graph/v0_plain.py"
+best = "kernels/npu-graph/v1_blocks.py"
+read = ["gdn/reference.py", "gdn/graph.py", "gdn/graph_server.py", "gdn/inputs.py"]
+compile = "{python} -m gdn.graph {kernel}"
+report = "{python} -m gdn.graph {kernel} --report"
+why = "{python} -m gdn.graph {kernel} --why"
+check = "{python} -W ignore -m pytest tests/test_gated_deltanet.py -q -x -p no:cacheprovider --impl {kernel}"
+time = "{python} -W ignore -m bench.bench_npu --rounds {rounds} --impl {kernels} --output {output} --case {cases}"
+cases = ["1x 128 tokens, 4 heads", "1x 1024 tokens, 4 heads", "1x 1024 tokens, 16 heads"]
+new_cases = ["1x 512 tokens, 32 heads", "1x 256 tokens, 8 heads", "1x 2048 tokens, 12 heads", "1x 384 tokens, 1 heads"]
+rounds = 5

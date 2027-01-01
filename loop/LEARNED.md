@@ -1,0 +1,70 @@
+# What each run taught us about the loop
+
+One entry per run or trial, failed ones included: what happened, what it says about the loop, and what we changed. Newest first. What the runs
+say about the *kernels* is in each project's LOG.md.
+
+| Run | What we learned about the loop | What changed |
+|---|---|---|
+| Gated DeltaNet as NPU graphs, 3 agents | The chip's compiler decided more than the agents' ideas | The loop says if a graph is right elsewhere, and names the step that goes wrong |
+| Flash Attention, one long run | The first agent found nearly everything. Our tests missed an infinity in the last row | Journal, quick looks and long runs have now been used once. New test |
+| Log-Linear Attention, a trial on CPU and GPUs | Large gains on the CPU were mistakes in the timing | Longer turns, an exact copy in every race, a test for threads that hang |
+
+## Gated DeltaNet as OpenVINO graphs on the Intel NPU (December 31, 2026)
+
+**The question:** do lessons written about C kernels on this NPU help an agent that writes graphs for the same chip? Planned: six runs of one
+round each, three with eight lessons and three without, 4 tries each. We had written down before the first run how to judge it.
+
+**We stopped after three, and the answer is: not shown, either way.**
+
+| Run | Lessons | Best right graph, compared with the plain one | Right tries |
+|---|---|---|---|
+| 1 | no | 8.4x | 1 of 4 |
+| 2 | yes | 19.6x | 1 of 4 |
+| 3 | yes | none | 0 of 4 |
+
+"Helped" needed all three runs with lessons to beat all three without, and run 3 had already ruled that out. Run 2 had all but ruled out the opposite. We
+stopped after seeing these results. Our own best graph, written by Claude Code directly, is 1.10x as fast as run 2's over 7 sizes, in three fresh starts.
+
+**What decided the runs was the compiler:**
+- **A crash cost all three their first try.** The compiler fails on one multiplication when there are exactly 2 heads. The loop had only compiled for 4 and 16 heads,
+  so the crash came up in the tests and counted as a wrong answer. Run 3's first graph passes all 28 tests once 2 heads are run as 4.
+- **Right graphs gave wrong answers.** With 16 tokens, five tries are 3 to 17% off on the NPU, and all five are right on the processor. The agents
+  couldn't see that. Run 3 spent three tries rewriting math that was right.
+- **A fault became bad advice.** Run 3's agent wrote the lesson "don't trust the block form on this NPU". Blocks are our fastest form. Had the loop passed that on, later agents would have stayed away from it.
+- **The cause, seen from outside:** with square matrices, the compiler can hand one step a matrix with its rows and columns swapped. Asked for P times P, it
+  calculates P-turned times P. We only know what comes out, not where in the compiler it happens.
+
+**What changed:**
+- When answers are wrong, the loop can run a project's `why` command. For NPU graphs, it runs the same graph on the processor. If that's right, it looks for the first step
+  that differs on the NPU and names its line in the agent's file.
+- The compile check covers 1, 2, 3, 4 and 16 heads. What fails there doesn't use up a try.
+- Run 3's lessons are marked `do-not-merge`, so they can't get into a knowledge base. [All three runs are saved](../gated-deltanet/runs/npu-graph/).
+- Known faults of a chip's tools are in `chips.toml`, and every agent gets them, whatever else a comparison gives or holds back.
+- **For the next comparison:** both sides know the faults, and get enough tries that one crash doesn't decide a run.
+
+## Flash Attention on the Intel GPU, one long run from the plain kernel (December 31, 2026)
+
+**The question:** how far do agents get without our fast kernels and lessons, when each has more tries, quick looks and a journal for the next?
+
+- **The first agent reached 18.9x the plain kernel, the second 19.2x.** The result is level with our best kernel until then. We had planned 8 rounds and
+  stopped after 2, so we can't say what later rounds would have brought.
+- **Quick looks were used a lot:** 34 of 40, by both agents. The second used them to drop a faster idea that gave wrong answers for infinities, before it cost a try.
+- **Looks don't check answers.** An agent built its own check because of that.
+- **All our tests passed, and the kernel still had a fault:** an infinity in the last row of V came out as NaN when the length isn't a multiple of 16. We found it only when we followed up an agent's remark
+  about infinities.
+
+**What changed:** a test for an infinity in the last row, on every chip. **Still open:** looks that can also check answers.
+
+## Log-Linear Attention, a trial of the loop on a CPU and two GPUs (December 30, 2026)
+
+This was to try out the loop, not to compare anything. [Every change that came out of it](README.md#what-the-loop-checks) is in the loop's README.
+
+- **Gains on the CPU were mistakes in the timing.** The loop had added up 3.4x in one run. An exact copy of a kernel came out anywhere from 0.86x to 1.19x as fast, because the other
+  cores went to sleep while the plain kernel ran. **Changed:** a turn lasts at least 50 ms, slow kernels take theirs apart, and a new best must beat the best one by more than its exact copy does.
+- **Three kernels passed every test and then hung.** Their threads waited for each other forever. **Changed:** a test that calls a kernel for a while, also with more threads than cores.
+- **Lessons from false gains are worse than none.** **Changed:** a run marked as wrong can't get into the knowledge base.
+
+## Before that
+
+[The first runs](../gated-deltanet/runs/first/) gave Gated DeltaNet v5 for the NVIDIA GPU and [Flash Attention v3](../flash-attention/runs/intel/) for the Intel GPU, in December 2026. They
+were made before the loop had a knowledge base, and their lessons were added later.

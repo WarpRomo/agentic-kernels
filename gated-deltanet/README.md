@@ -109,7 +109,8 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 ## On an Intel NPU
 
-There are also [C kernels for Intel's NPU](kernels/npu/), the best one written by the agent loop. OpenVINO is still 4.5 to 8.5x faster there.
+There are two kinds: [graphs for OpenVINO](kernels/npu-graph/), which can use the NPU's matrix hardware, and [C kernels](kernels/npu/), which only reach its small cores. Our best graph is
+4.5 to 10x faster than our best C kernel, which the agent loop wrote.
 
 ## Files
 

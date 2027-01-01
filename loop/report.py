@@ -113,6 +113,8 @@ def main():
     parser.add_argument("run", type=Path)
     run = parser.parse_args().run
     log = read_log(run)
+    if not log:
+        raise SystemExit(f"{run} has no tries to show.")
     (run / "attempts.svg").write_text(chart(log), encoding="utf-8")
     passed = [a for a in log if a["speed"]]
     page = f"# What the agents tried\n\n{len(log)} attempts, {len(log) - len(passed)} failed. "

@@ -1,0 +1,508 @@
+[
+ {
+  "id": "gated-deltanet/npu/1",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "do",
+  "lesson": "Handle 8 tokens per block: read the big state once for all their keys and queries, solve how the tokens affect each other in a small table, then write the state once.",
+  "why": "Token by token, the state is walked several times per token with loads and stores each time. In a block, one load serves 16 multiply-adds and one store takes 8 corrections. Together with vectors and splats this gave 14.6x; the parts were not timed apart.",
+  "how": "1. Get the products of the block's keys with its keys and queries, times the decay between the two tokens. 2. For one vector of state columns, go down all rows, summing 8 recalls and 8 lookups in registers. 3. Multiply each by the decay so far. 4. In token order, get the correction from value minus recall, and add its share to later recalls and to its own and later lookups. 5. Go down the rows again: old state times the block's decay plus the 8 corrections, each faded to the block's end. 6. Give missing tokens of a short block zero keys, queries and rates, and decay 1.",
+  "holds_when": "Should hold wherever loads and stores of the state cost about as much as arithmetic. Choose the block so that two sums per token plus the state fit in the registers. If a bigger block is no faster, the arithmetic is already the limit.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 4,
+    "gain": 14.596406568860226,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 6,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 7,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 8,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 9,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 10,
+    "gain": 1.1347480170447786,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 11,
+    "gain": 1.0630405135894003,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 12,
+    "gain": 0.8668109842386691,
+    "effect": "hurt"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 1,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 2,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 3,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 4,
+    "gain": null,
+    "effect": "wrong answers"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "verdict": "carried over",
+    "note": "Kept in all versions, up to 17.42x. Not timed against other block sizes."
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "verdict": "did not carry over",
+    "note": "Blocks looked 15 to 21x faster in looks, with 128 tokens per block, but all 4 tries failed: one did not compile, three gave wrong answers. The idea may still work once the cause is found."
+   }
+  ]
+ },
+ {
+  "id": "gated-deltanet/npu/2",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "do",
+  "lesson": "Write the vectors by hand and store each key and query number already repeated across a vector in spare on-chip memory.",
+  "why": "The compiler leaves plain loops one number at a time. With repeated numbers in memory, the hot loops are only vector loads, multiplies and adds, with no shuffles or conversions. It was part of the 14.6x and was not timed apart.",
+  "how": "1. At the start of a block, convert its keys and queries to FP32, laid out by channel and then by token. 2. Compute the small table of products from this compact form. 3. Spread it in place into vectors holding one number each, going from the end to the start so nothing is overwritten before it is read. 4. In the state loops, walk these vectors in order. 8 tokens of keys and queries fill 32 KB, exactly the free end of the output block.",
+  "holds_when": "Holds on chips with fast local memory and narrow vectors. With wide vectors the repeated copy gets too big; use a load that repeats a number, if there is one. Notice it by the copy no longer fitting in fast memory.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 4,
+    "gain": 14.596406568860226,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 6,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 7,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 8,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 9,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 10,
+    "gain": 1.1347480170447786,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 11,
+    "gain": 1.0630405135894003,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 12,
+    "gain": 0.8668109842386691,
+    "effect": "hurt"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "verdict": "carried over",
+    "note": "Kept the repeated copies. Making them with vector conversions and shuffles, not one by one, was part of a 1.15x gain."
+   }
+  ]
+ },
+ {
+  "id": "gated-deltanet/npu/4",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "avoid",
+  "lesson": "Don't rely on 4-wide FP16 vectors for conversion on this chip without a test; the version using them gave NaN everywhere, and one with only scalar FP16 conversions was right.",
+  "why": "The compiler may handle these half-size vectors wrongly. This is a suspicion: the working version also changed how the key products were computed and how short blocks were filled, so the cause was not isolated.",
+  "how": "1. Read and write FP16 one number at a time, as the plain kernel does, and build FP32 vectors from the results. 2. Do each conversion once per block, outside the loops over the state, so it costs little. 3. If you want vector conversions, bring them back in one place at a time on a version known to be right, so that a wrong answer names its cause.",
+  "holds_when": "May be special to this compiler. On other chips vector conversion is normally fine and faster. Notice trouble by NaN or wrong output at one token, when the memory check on the processor reports nothing.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 3,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 4,
+    "gain": 14.596406568860226,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 6,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 7,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 8,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 9,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 10,
+    "gain": 1.1347480170447786,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "verdict": "carried over",
+    "note": "A compiler error shows integer arithmetic on FP16 vectors, which probably explains the NaN. Conversion with integer vectors works and is faster than one by one."
+   }
+  ]
+ },
+ {
+  "id": "gated-deltanet/npu/5",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "do",
+  "lesson": "Convert FP16 to and from FP32 four numbers at a time with integer vector shifts, and make the repeated copies of keys and queries with shuffles, instead of one number at a time.",
+  "why": "The one-by-one conversions, copies and key products around the state loops cost more than expected. Doing them in vectors raised the speed from 14.60x to 16.74x (1.15x) with the state loops unchanged. The three parts were not timed apart.",
+  "how": "1. Load 8 FP16 numbers as short integers; interleave half of them with zeros, so each sits at the top of a 32-bit integer. 2. Shift right by 3, keep sign and number bits, read as FP32 and multiply by 2 to the power 112. Give infinity and NaN the largest exponent. 3. Shuffle each number into its own repeated vector. 4. For the way back, subtract the exponent offset, add half of the last kept digit, shift right by 13, clamp both ends and put the sign back. 5. For the key products, build a vector of 4 tokens' keys from the repeated copies and use the same loop as for the state. Tiny FP16 numbers may become zero.",
+  "holds_when": "Where the compiler converts FP16 only one number at a time. With working vector conversions, use those. Notice it when total time is well above what the state loops' arithmetic explains.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 10,
+    "gain": 1.1347480170447786,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu/3",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "avoid",
+  "lesson": "Don't unroll the state loops to 4 rows per round once 16 sums already run side by side; it was 5 to 7% slower than 1 row for reading and 2 for writing.",
+  "why": "16 separate sums probably already keep the arithmetic busy, so unrolling adds little. More live values may force the compiler to spill registers. The cause was not measured, and both loops were changed together, along with small changes to scalars.",
+  "how": "Keep the reading loop at one state row per round with 16 sums, and the updating loop at two rows with two sums each. If you want to try more, change only one of the loops per try, count the values alive at once against the number of registers, and compare the times.",
+  "holds_when": "Likely wherever about 25 or more of the registers are already in use. On a chip with more registers or slower additions, more rows may help. Notice it by the time per token going up after unrolling.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 5,
+    "gain": 0.9333325928053421,
+    "effect": "hurt"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 6,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 7,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 8,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 11,
+    "gain": 1.0630405135894003,
+    "effect": "helped"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 12,
+    "gain": 0.8668109842386691,
+    "effect": "hurt"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "verdict": "carried over",
+    "note": "True for writing: 4 rows were slower again (0.87x, tried alone). For reading, 4 rows helped (1.04x) once the 16 sums were split into two passes of 8."
+   }
+  ]
+ },
+ {
+  "id": "gated-deltanet/npu/7",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "avoid",
+  "lesson": "Don't write the state 4 rows per round with one running sum per row; 2 rows per round with two sums per row was faster.",
+  "why": "The change alone lowered the speed from 17.42x to 15.25x (0.87x), though the arithmetic is the same and fewer values are alive. Probably the one long chain of 9 additions per row makes additions wait. The cause was not measured.",
+  "how": "Keep two rows per round. For each row, put the faded old state and 4 corrections in one sum and the other 4 corrections in a second sum, and add the two just before storing. If you try another shape, change only this loop and time it alone: counting registers was not enough to predict the result here.",
+  "holds_when": "Likely where additions take several cycles and the compiler doesn't reorder them. On chips with short additions or hardware that reorders instructions it may not matter. Notice it by the time going up although the number of operations is the same.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 12,
+    "gain": 0.8668109842386691,
+    "effect": "hurt"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu/6",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "do",
+  "lesson": "Read the state in two passes per group of columns, first for the 8 keys, then for the 8 queries, with 4 rows per round, instead of one pass with 16 sums and 1 row per round.",
+  "why": "It raised the speed from 16.74x to 17.42x. Probably 8 sums leave registers free for 4 rows, so there is less loop overhead per multiply-add. The state is loaded twice, but loads don't seem to be the limit. The cause was not measured.",
+  "how": "1. For one vector of state columns, set 8 sums to zero. 2. Go down the rows 4 at a time: load 4 state vectors, and add their products with the 8 tokens' keys to the 8 sums. 3. Go back to the top and do the same for the 8 queries. 4. Continue with the corrections as before. Leave the loop that writes the state as it is, and time this change alone.",
+  "holds_when": "Where registers are few (about 32) and arithmetic, not loading, is the limit. With many registers, one pass with several rows may be better. If loading the state is slow, the second pass may cost more than it saves.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 11,
+    "gain": 1.0630405135894003,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu/8",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu",
+  "kind": "avoid",
+  "lesson": "Don't plan on FP16 vector arithmetic on this chip under these rules: the compiler treats vectors of its FP16 storage type as integers, and no other FP16 type was accepted by both compilers.",
+  "why": "The compiler crashed on an integer multiplication that should have been FP16. The standard FP16 type is not supported for this chip, and Intel's own type name is unknown to gcc, which checks the kernel first. So FP16 vectors were never timed.",
+  "how": "1. Use the FP16 storage type only for single numbers, or read its bits as short integers. 2. Do all vector arithmetic in FP32. 3. On another chip, first compile a tiny change that multiplies two FP16 vectors, before rewriting the kernel. 4. If FP16 vectors do work there, they could halve the arithmetic; then check the accuracy of long sums and of the carried state.",
+  "holds_when": "Special to this compiler and to the rule that the same file must also compile with gcc. Notice it by a compiler error that mixes integer and half types, or by NaN from vector conversions that are right on the processor.",
+  "evidence": [
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 6,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 7,
+    "gain": null,
+    "effect": "failed"
+   },
+   {
+    "chip": "npu",
+    "run": "first",
+    "number": 8,
+    "gain": null,
+    "effect": "failed"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu-graph/1",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "avoid",
+  "lesson": "Don't trust the block form (128 tokens as a few big matrix products and a triangular inverse) on this NPU yet: it looked 15 to 21x faster, but no version gave right answers.",
+  "why": "One token at a time costs many small dependent operations; a block needs 18 products. But with 15 tokens the output was 12% off, even for the first token, which cannot depend on later ones. The cause was not found.",
+  "how": "1. Start from the block version kept as old/block6_wrong_answers.py, if you have it. 2. First test only runs of 16 tokens. 3. Suspect the parts that tries 3 and 4 share: the masked lookup table of queries with keys, the joined keys and queries that are sliced after the product, and the gate sums made with a constant matrix. 4. Replace one of them at a time, for example separate products for keys and queries. 5. Rewriting the inverse is not enough: the error stayed the same. 6. Only then add runs of 64 and 128 tokens.",
+  "holds_when": "The speed should hold wherever big matrix products are cheap and small steps are not. The wrong answers may be special to this compiler, or a mistake in the graph: run the same graph on a processor to tell. Notice it by a wrong first token.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 3,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 4,
+    "gain": null,
+    "effect": "wrong answers"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu-graph/2",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "do",
+  "lesson": "Test a right answer on a short run with few heads before tuning speed; all 4 tries here went to failures that quick looks could not show.",
+  "why": "Looks compile only a few head counts and check no answers. The crash with 2 heads, a 0.76% error with 2 tokens and a 12% error with 15 tokens each showed up only in a try, one after the other, as the tests stop at the first failure.",
+  "how": "1. Make the first version as plain as possible, and use a try on it at once. 2. Change one part of the math per try, so that a wrong answer names its cause. 3. Use looks for speed only. 4. To see if a small head count compiles, set the most heads per run to that count for one look: a failed compile costs nothing. 5. Combine speed changes only on a version that passed.",
+  "holds_when": "Holds wherever the compiler can turn right graphs into wrong ones and tries are few. Notice it when a look is fast but nothing has passed the tests yet.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 1,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 2,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 3,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 4,
+    "gain": null,
+    "effect": "wrong answers"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/npu-graph/3",
+  "kernel": "gated-deltanet",
+  "learned_on": "npu-graph",
+  "kind": "do",
+  "lesson": "If the compiler fails for 2 heads, fill the heads up to a multiple of 4 inside the graph and cut the extra ones off at the end.",
+  "why": "The block graph failed to compile with 2 heads, but compiled with 4 and 16. After filling up to 4 it compiled with 2 heads, and runs of 1, 2 and 15 tokens could be made. Why 2 heads fail is not known.",
+  "how": "1. Round the number of heads up to a multiple of 4. 2. Join copies of every input along the heads until that number is reached. 3. Compute as usual. 4. Slice the first heads from both results. 5. Skip all this when the number is a multiple of 4 already, so that common sizes pay nothing. Small head counts pay for the extra heads.",
+  "holds_when": "Probably special to this compiler and this graph: the plain kernel needs no filling. Notice it by a compile error at one head count only.",
+  "evidence": [
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 1,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "npu-graph",
+    "run": "run-3",
+    "number": 2,
+    "gain": null,
+    "effect": "wrong answers"
+   }
+  ],
+  "verdicts": []
+ }
+]

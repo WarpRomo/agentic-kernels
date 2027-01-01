@@ -1,0 +1,12 @@
+{
+ "project": "gated-deltanet",
+ "chip": "npu-graph",
+ "rounds": 1,
+ "tries": 4,
+ "patience": 2,
+ "looks": 8,
+ "journal": false,
+ "longest": 407,
+ "extra_letters": 11600,
+ "began": "2026-12-31 11:37:29 -0800"
+}
