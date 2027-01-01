@@ -2,7 +2,7 @@
 
 **AI agents make the math inside AI models run faster.** A kernel is the small program that does one heavy step of a model on a chip. The
 chip maker or an expert usually tunes it by hand, again for every chip. Here the coding agent you already have does it: it writes a version, exact
-tests check the answers, a race on the real chip decides whether it's kept, and what the agent learned helps the next one.
+tests check the answers, a race on the real chip decides whether it's kept, and what the agent learned is passed on to the next one.
 
 It works on NVIDIA GPUs, Intel GPUs, Intel NPUs (the AI chip in many new laptops) and CPUs.
 
