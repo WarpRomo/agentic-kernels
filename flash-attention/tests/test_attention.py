@@ -107,6 +107,19 @@ def test_nan_is_not_hidden(run, which):
     assert rows.isnan().all()
 
 
+@pytest.mark.parametrize("d", [64, 128])
+@pytest.mark.parametrize("length", [100, 128])
+def test_infinity_in_the_last_row(run, length, d):
+    """Blocks are filled up at the end. That mustn't turn an infinity into NaN."""
+    q, k, v = make(1, 1, length, length, d)
+    v[0, 0, -1, 7] = float("inf")
+    for causal in (False, True):
+        out = run(q, k, v, causal)
+        assert out[0, 0, -1 if causal else slice(None), 7].eq(float("inf")).all()
+        out[..., 7] = 0
+        assert out.isfinite().all()
+
+
 def test_same_answer_twice(run):
     q, k, v = make(2, 4, 700, 700, 128)
     assert torch.equal(run(q, k, v, True), run(q, k, v, True))

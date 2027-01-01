@@ -251,11 +251,12 @@ __attribute__((intel_reqd_sub_group_size(16))) __kernel void attention(
             total[m] += s[m];
         }
 
-        // Add 16 rows of V, times their weights. Rows past the end have no weight: read the last one.
+        // Add 16 rows of V, times their weights. Rows past the end have no weight. They count as zeros and
+        // not as some row that is there, because no weight times an infinity is NaN.
 #if WIDE
 #define STEP(i, at)                                                                               \
     {                                                                                             \
-        const float8 x = convert_float8(load_row(v_block + min(i, last) * D));                    \
+        const float8 x = convert_float8(READ_ROW(i));                                            \
         UNROLL for (int m = 0; m < M; m++) {                                                      \
             const float weight = s[m];                                                            \
             ADD_ROW(sum[m], weight, at, x);                                                       \
@@ -264,15 +265,24 @@ __attribute__((intel_reqd_sub_group_size(16))) __kernel void attention(
 #else
 #define STEP(i, at)                                                                               \
     {                                                                                             \
-        const ROW x = load_row(v_block + min(i, last) * D);                                       \
+        const ROW x = READ_ROW(i);                                                                \
         UNROLL for (int p = 0; p < PARTS; p++) {                                                  \
             const float value = convert_float(x[p]);                                              \
             UNROLL for (int m = 0; m < M; m++) ADD_PRODUCT(sum[m][p], s[m], at, value);           \
         }                                                                                         \
     }
 #endif
-        EIGHT(STEP, 0, "0")
-        EIGHT(STEP, 8, "1")
+        if (last >= 15) {
+#define READ_ROW(i) load_row(v_block + (i) * D)
+            EIGHT(STEP, 0, "0")
+            EIGHT(STEP, 8, "1")
+#undef READ_ROW
+        } else {
+#define READ_ROW(i) ((i) > last ? (ROW)(0) : load_row(v_block + (i) * D))
+            EIGHT(STEP, 0, "0")
+            EIGHT(STEP, 8, "1")
+#undef READ_ROW
+        }
 #undef STEP
     }
 

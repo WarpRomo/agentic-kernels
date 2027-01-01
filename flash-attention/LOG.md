@@ -103,6 +103,19 @@ v4 for the Intel GPU came from [a second run](runs/intel-long/), with agents tha
 - **Against v3:** we had set 1.05x as the bar for "ahead". In three fresh starts on 8 sizes it was 1.03x, on all 16 sizes 1.01x. So: level overall,
   with a clear lead only where there's a mask and 128 channels.
 
+### A fault that every test missed
+
+v4 works on 16 rows of V at a time. When the last block has fewer, it read the last row again for the missing ones, with weight 0. That's harmless
+for finite numbers, but 0 times infinity is NaN. So an infinity in the last row came out as NaN.
+
+- **How we found it:** an agent had remarked on infinities during the long run. We then put an infinity or NaN into one row of K or V, and compared every
+  kernel with the exact formula on all three chips. Only v4 was wrong, and only for this case.
+- **The fix,** written by Claude Code directly, not by the loop: full blocks are read as before, and missing rows count as zeros. It costs nothing: over the 16 tests it came out 0.3% faster than
+  the old v4 ([raw numbers](results/intel-laptop-gpu-v4-fix.json), between 2.2% faster and 1.1% slower per test). The tables still show the times from before the fix. The run's folder keeps the agent's version.
+- **The new test** puts an infinity in the last row, and runs on every chip.
+- **Not a fault, but good to know:** with a causal mask, an infinity or NaN in a *hidden* row of V can turn earlier outputs of the same channel into NaN. The formula
+  itself does that, because a hidden row has weight 0, and so does PyTorch. Here it only reaches rows in the same block. v0 on the CPU and the Intel GPU leaves hidden rows out, so it doesn't happen there.
+
 ## Next
 - A chip with stronger matrix units. Guessing the maximum should help more where the matrix units are faster compared with
   the rest of the chip. That's a prediction, not a result.

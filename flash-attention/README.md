@@ -32,8 +32,8 @@ but not once the reads were fixed. [Every attempt](runs/intel/) is saved, with i
 the speed of the plain kernel, the second 19.2x. That puts v4 level with v3 overall: 7 to 13% faster with a causal mask at 128 channels, up to 3%
 slower at 64. [What they tried, and their journals](runs/intel-long/)
 
-**Known fault in Intel GPU v4:** an infinity in the last row of V comes out as NaN when the length isn't a multiple of 16. With finite
-inputs nothing changes. v1 to v3 don't have it. A fix is on the way.
+**Fixed after the run:** v4 turned an infinity in the last row of V into NaN when the length isn't a multiple of 16. Finite inputs were never
+affected, and v0 to v3 never had this fault. [What was wrong](LOG.md#a-fault-that-every-test-missed)
 
 ## The idea
 
