@@ -57,6 +57,26 @@ def test_why_an_answer_is_wrong_and_known_faults_reach_agents(work):
     assert "known faults of this chip's tools" in (work / "a" / "round-1" / "prompt.md").read_text()
 
 
+def test_others_get_the_chip_while_the_loop_waits_for_quiet(work, monkeypatch):
+    path, seen = work / "the.lock", []
+    monkeypatch.setenv("AGENT_KERNELS_LOCK", str(path))
+    answers = iter(["processor 50%", None, None, None])
+    monkeypatch.setattr(quiet, "busy", lambda: next(answers, None))
+
+    def free():
+        with open(path, "w") as other:
+            try:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            return True
+
+    monkeypatch.setattr(quiet.time, "sleep", lambda s: seen.append((s == quiet.ASIDE, free())))
+    with attempt.alone():
+        assert quiet.undisturbed(free, aside=attempt.aside) is False  # held again while timing
+    assert seen[0] == (True, True) and not any(f for _, f in seen[1:]) and free()
+
+
 def test_questions_about_the_math(work, tmp_path, monkeypatch):
     tools = tmp_path / "proofs" / "tools"
     tools.mkdir(parents=True)

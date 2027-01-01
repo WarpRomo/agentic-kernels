@@ -33,6 +33,8 @@ LEAST = 1.01  # a smaller gain never makes a new best, however quiet the compute
 LOOK = 120  # seconds for one quick look
 LONGEST = 1200  # seconds for one timing. A run lowers it, once it knows how long its start takes
 
+HELD = []  # the lock, while this program has it
+
 
 def now():
     return time.strftime("%Y-%m-%d %H:%M:%S %z")
@@ -83,7 +85,23 @@ def alone():
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        HELD.append(lock)
+        try:
+            yield
+        finally:
+            HELD.remove(lock)
+
+
+@contextlib.contextmanager
+def aside():
+    """Let others use the chip for a moment, then wait in line for it again."""
+    for lock in HELD:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+    try:
         yield
+    finally:
+        for lock in HELD:
+            fcntl.flock(lock, fcntl.LOCK_EX)
 
 
 def command(task, name, **values):
@@ -120,7 +138,7 @@ def time_kernels(task, project, kernels, cases, rounds):
         words = command(task, "time", kernels=names, cases=cases, output=output, rounds=rounds)
         longest = task.get("longest", LONGEST)
         run = lambda: run_command(words, project, task["env"], longest)  # noqa: E731
-        worked, said = quiet.undisturbed(run)
+        worked, said = quiet.undisturbed(run, aside=aside)
         if not worked:
             return None, said
         return {r["case"]: r["milliseconds"] for r in read(output)["results"]}, None

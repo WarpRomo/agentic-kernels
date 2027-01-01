@@ -8,6 +8,7 @@ import os
 import subprocess
 import time
 
+ASIDE = 15  # seconds without the lock before it looks again
 MOST = {"processor": 15, "GPU": 25, "computer": 20}  # percent in use. An idle desktop is below
 
 
@@ -44,8 +45,9 @@ def busy():
     return ", ".join(over) or None
 
 
-def wait(looks=8, pause=2):
-    """Wait until it stays quiet for a while: a game uses little for a few seconds now and then."""
+def wait(looks=8, pause=2, aside=None):
+    """Wait until it stays quiet for a while: a game uses little for a few seconds now and then.
+    aside() lets go of the lock until its block ends, so others can work while this one waits."""
     seen, told = 0, False
     while seen < looks:
         if what := busy():
@@ -53,16 +55,20 @@ def wait(looks=8, pause=2):
             if not told:
                 print(f"In use: {what}. Waiting, because times would be wrong.", flush=True)
                 told = True
+            if aside:
+                with aside():
+                    time.sleep(ASIDE)
+                continue
         else:
             seen += 1
         if seen < looks:
             time.sleep(pause)
 
 
-def undisturbed(timing, looks=5, pause=2):
+def undisturbed(timing, looks=5, pause=2, aside=None):
     """Run timing() when it's quiet, and again if something else turned up before it ended."""
     while True:
-        wait(looks=3)
+        wait(looks=3, aside=aside)
         result = timing()
         for _ in range(looks):  # our own work needs a moment to fade
             if not busy():
