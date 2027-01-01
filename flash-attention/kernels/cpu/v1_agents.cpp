@@ -13,7 +13,8 @@
 // Only a few heads are packed at any time, in slots that are used again. So the packed values are still in
 // the L3 cache when they are needed, also if there are many heads.
 //
-// Inputs and outputs are FP16 [heads, length, D]. All sums are 32-bit.
+// Inputs and outputs are FP16, or BF16 with -DBF16, as [heads, length, D]. All sums are 32-bit, so only
+// load_half and store_half know the type. BF16 was added by hand after the agents' run.
 #include <immintrin.h>
 #include <omp.h>
 #include <sys/mman.h>
@@ -37,7 +38,7 @@ constexpr int ROWS = 96;     // most rows of Q that a thread takes at once
 constexpr int TILE = M * W;  // scores of one register block, stored together: [M][W]
 constexpr int GROUPS = ROWS / M;
 constexpr size_t PACKED = (size_t)12 << 20;  // bytes of packed K and V to aim for, well within the L3 cache
-constexpr float NOTHING = -1e30f;  // `top` before any score. Finite scores are above -1e13.
+constexpr float NOTHING = -std::numeric_limits<float>::max();  // `top` before any score
 
 // What one thread works on. 128 is the largest D.
 struct alignas(64) Scratch {
@@ -66,9 +67,30 @@ struct Memory {
     }
 };
 
+#ifdef BF16
+// A BF16 number is the upper half of a 32-bit float.
+static INLINE __m256 load_half(const uint16_t* p) {
+    const __m256i x = _mm256_cvtepu16_epi32(_mm_loadu_si128((const __m128i*)p));
+    return _mm256_castsi256_ps(_mm256_slli_epi32(x, 16));
+}
+// Rounds to the nearest, and to the even one if two are equally near. NaN goes its own way, because
+// rounding up could turn it into a zero.
+static INLINE void store_half(uint16_t* p, __m256 value) {
+    const __m256i x = _mm256_castps_si256(value);
+    const __m256i odd = _mm256_and_si256(_mm256_srli_epi32(x, 16), _mm256_set1_epi32(1));
+    __m256i y = _mm256_add_epi32(x, _mm256_add_epi32(_mm256_set1_epi32(0x7FFF), odd));
+    const __m256i nan = _mm256_castps_si256(_mm256_cmp_ps(value, value, _CMP_UNORD_Q));
+    y = _mm256_srli_epi32(_mm256_blendv_epi8(y, _mm256_set1_epi32(0x7FC00000), nan), 16);
+    _mm_storeu_si128((__m128i*)p, _mm_packus_epi32(_mm256_castsi256_si128(y), _mm256_extracti128_si256(y, 1)));
+}
+#else
 static INLINE __m256 load_half(const uint16_t* p) {
     return _mm256_cvtph_ps(_mm_loadu_si128((const __m128i*)p));
 }
+static INLINE void store_half(uint16_t* p, __m256 value) {
+    _mm_storeu_si128((__m128i*)p, _mm256_cvtps_ph(value, _MM_FROUND_TO_NEAREST_INT));
+}
+#endif
 
 // 16 keys on their side: to[c][i] = channel c of key i. Keys past the end are zeros.
 static void pack_keys(const uint16_t* k, int keys, int d, float* to) {
@@ -160,7 +182,7 @@ static INLINE void sum_rows(int rows, const float* weights, const float* v, int 
 }
 
 // 2^x for x <= 0, within 3e-7 of the result: 2^n from the exponent bits, times a polynomial for the rest.
-// Below 2^-115 it stays at 2^-115. That changes an average by less than 2^-90, which FP16 can't show, and
+// Below 2^-115 it stays at 2^-115. That changes an average by less than 2^-90 of the largest value, and
 // keeps slow subnormal numbers away. NaN stays NaN: max_ps returns its second argument then.
 static INLINE __m256 power_of_two(__m256 x) {
     const __m256 round = _mm256_set1_ps(12582912.0f);  // 1.5 * 2^23: adding it leaves n in the low bits
@@ -275,8 +297,7 @@ static void attend(const uint16_t* q, const float* k, const float* v, uint16_t* 
         const float total = s.top[row] == NOTHING ? std::numeric_limits<float>::quiet_NaN() : s.total[row];
         for (int c = 0; c < d; c += 8) {
             const __m256 x = _mm256_load_ps(s.sums[row / M][c / W] + row % M * W + c % W);
-            _mm_storeu_si128((__m128i*)(out + (size_t)row * d + c),
-                             _mm256_cvtps_ph(_mm256_div_ps(x, _mm256_set1_ps(total)), _MM_FROUND_TO_NEAREST_INT));
+            store_half(out + (size_t)row * d + c, _mm256_div_ps(x, _mm256_set1_ps(total)));
         }
     }
 }

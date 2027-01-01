@@ -18,7 +18,7 @@ lock = threading.Lock()
 
 
 @cache
-def _load(project, kernel, arch):
+def _load(project, kernel, arch, defines):
     path = FILES / project / "attention" / "build.py"
     spec = importlib.util.spec_from_file_location("agentic_kernels_build", path)
     build = importlib.util.module_from_spec(spec)
@@ -26,7 +26,7 @@ def _load(project, kernel, arch):
     if "AGENT_KERNELS_BUILD" not in os.environ:
         build.BUILD = BUILD
     try:
-        return ctypes.CDLL(str(build.build(FILES / project / "kernels" / kernel, arch)))
+        return ctypes.CDLL(str(build.build(FILES / project / "kernels" / kernel, arch, defines)))
     except (OSError, subprocess.CalledProcessError) as problem:
         raise RuntimeError(f"{kernel} could not be compiled or loaded: {problem}") from problem
 
@@ -49,6 +49,6 @@ def compile_library(source, flags):
     return target
 
 
-def load(project, kernel, arch):
+def load(project, kernel, arch, defines=()):
     with lock:  # two threads may make the first call at the same time
-        return _load(project, kernel, arch)
+        return _load(project, kernel, arch, defines)

@@ -28,9 +28,12 @@ def problem(q, k, v):
 
 
 def wrong_shape_or_type(q, k, v):
-    if not q.dtype == k.dtype == v.dtype == torch.float16:
+    types = [torch.float16] if q.device.type == "xpu" else [torch.float16, torch.bfloat16]
+    if not q.dtype == k.dtype == v.dtype or q.dtype not in types:
         kinds = f"{q.dtype}, {k.dtype}, {v.dtype}"
-        return f"query, key and value have to be torch.float16, not {kinds}"
+        return (
+            f"query, key and value have to be all {' or all '.join(map(str, types))}, not {kinds}"
+        )
     if min(q.dim(), k.dim(), v.dim()) < 2 or q.shape[-1] not in (64, 128):
         return "the last dimension (channels per head) has to be 64 or 128"
     if k.shape != v.shape or k.shape[:-2] != q.shape[:-2] or k.shape[-1] != q.shape[-1]:
@@ -64,7 +67,7 @@ def in_order(tensors):
     found, used = [], 0
     for x in tensors:
         if not x.is_contiguous():
-            x = kept.memory[used : used + x.numel()].view(x.shape).copy_(x)
+            x = kept.memory[used : used + x.numel()].view(x.dtype).view(x.shape).copy_(x)
             used += x.numel()
         found.append(x)
     return found
@@ -80,7 +83,8 @@ def operator(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, is_causal: bool)
     if q.device.type == "xpu":
         return intel.attention(q, k, v, is_causal)
     q, k, v = in_order((q, k, v))
-    function = load("flash-attention", "cpu/v1_agents.cpp", "cpu").attention
+    defines = ("BF16",) if q.dtype == torch.bfloat16 else ()
+    function = load("flash-attention", "cpu/v1_agents.cpp", "cpu", defines).attention
     function.argtypes = [ctypes.c_void_p] * 4 + [ctypes.c_int] * 6
     sizes = math.prod(q.shape[:-2]), q.shape[-2], k.shape[-2], q.shape[-1]
     pointers = (x.data_ptr() for x in (q, k, v, out))

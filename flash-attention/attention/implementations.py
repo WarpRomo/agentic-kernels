@@ -105,6 +105,8 @@ elif CHIP == "cpu":
     from attention import cpu
 
     DEVICE, TYPES = "cpu", {"fp16": torch.float16}
+    if os.environ.get("TYPE") == "bf16":  # not every kernel can do it, so it has to be asked for
+        TYPES = {"bf16": torch.bfloat16}
     YARDSTICK = rounded
     IMPLEMENTATIONS = {
         path.stem.split("_")[0]: cpu.Kernel(path) for path in sorted(cpu.KERNELS.glob("v*.cpp"))

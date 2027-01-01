@@ -1,7 +1,8 @@
 """Race the CPU kernels against PyTorch's own attention on the same processor.
 
 PyTorch gets the inputs in 32 bits (pytorch) or in 16 (pytorch-fp16), whichever suits it. Our
-kernels always take 16 bits, so their time includes turning those into 32.
+kernels always take 16 bits, so their time includes turning those into 32. With TYPE=bf16, all
+16-bit inputs are bfloat16, and PyTorch's name is pytorch-bf16.
 
 `package` is our kernel called from PyTorch, with the whole call timed. With -model at the end of a
 name (package-model, pytorch-fp16-model) the inputs lie in memory the way a model has them, as
@@ -15,7 +16,7 @@ import torch
 import torch.nn.functional as F
 
 from attention import cpu
-from attention.implementations import package
+from attention.implementations import TYPES, package
 from bench.race import race
 
 
@@ -24,6 +25,8 @@ def make(name, inputs, causal):
         name, model = name.removesuffix("-model"), name.endswith("-model")
         if name == "pytorch":
             inputs = [x.float() for x in inputs]
+        else:
+            assert name in ("package", *(f"pytorch-{x}" for x in TYPES)), f"{name} needs TYPE"
         if model:
             inputs = [x.transpose(1, 2).contiguous().transpose(1, 2) for x in inputs]
 

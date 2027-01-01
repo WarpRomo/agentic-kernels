@@ -17,6 +17,7 @@ from statistics import median
 import torch
 
 from attention.build import ROOT
+from attention.implementations import TYPES
 from attention.reference import errors, reference
 from bench.bench import CASES, git_state
 
@@ -67,7 +68,7 @@ def race(make, about, default, description):
         batch, heads, length, d, causal = CASES[case]
         torch.manual_seed(0)
         shape = (batch, heads, length, d)
-        inputs = [torch.randn(shape).half() for _ in range(3)]
+        inputs = [torch.randn(shape).to(next(iter(TYPES.values()))) for _ in range(3)]
         exact = reference(*(x[:, :1] for x in inputs), causal)
         runs, accuracy = {}, {}
         for name in args.impl:

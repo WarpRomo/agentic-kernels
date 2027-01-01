@@ -21,7 +21,10 @@ def make(batch, heads, q_length, kv_length, d, dtype=DEFAULT, size=1.0):
 
 
 def check(run, q, k, v, causal=False):
-    """No worse than 1.5x the error of a trusted 16-bit version on the same input."""
+    """No worse than 1.5x the error of a trusted 16-bit version on the same input.
+
+    So the limit follows the type. bfloat16 keeps 7 binary digits after the leading one and float16
+    keeps 10, so after rounding even a perfect answer is 8 times further off."""
     out = run(q, k, v, causal)
     assert out.shape == q.shape and out.dtype == q.dtype
     assert out.isfinite().all()
@@ -137,7 +140,7 @@ def test_big_output(run):
 def test_shapes_that_do_not_fit_are_refused(run, change):
     """Otherwise a kernel would read past the end of K and V."""
     size = {"batch": 2, "heads": 3, "length": 40, "d": 64}
-    make = lambda x: torch.zeros(*x.values(), dtype=TYPES["fp16"], device=DEVICE)  # noqa: E731
+    make = lambda x: torch.zeros(*x.values(), dtype=DEFAULT, device=DEVICE)  # noqa: E731
     small = make(size | change)
     with pytest.raises((AssertionError, ValueError)):
         run(make(size), small, small)

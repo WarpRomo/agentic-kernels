@@ -11,22 +11,26 @@ import agentic_kernels
 from agentic_kernels import flash_attention, flash_attention_fits
 
 
-@pytest.fixture(params=["cpu"] + ["xpu"] * torch.xpu.is_available(), autouse=True)
+@pytest.fixture(params=["cpu", "cpu-bf16"] + ["xpu"] * torch.xpu.is_available(), autouse=True)
 def device(request):
-    """Every test runs on the CPU, and on an Intel GPU if PyTorch has one."""
-    make.device = request.param
-    return request.param
+    """Every test runs on the CPU in both types, and on an Intel GPU if PyTorch has one."""
+    make.device, _, bf16 = request.param.partition("-")
+    make.dtype = torch.bfloat16 if bf16 else torch.float16
+    return make.device
 
 
-def make(batch=2, heads=4, length=100, d=64, dtype=torch.float16):
+def make(batch=2, heads=4, length=100, d=64, dtype=None):
     torch.manual_seed(0)
+    dtype = dtype or make.dtype
     return [torch.randn(batch, heads, length, d).to(dtype).to(make.device) for _ in range(3)]
 
 
 def close(ours, q, k, v, causal=False):
     q, k, v = (x.cpu().float() for x in (q, k, v))
     theirs = F.scaled_dot_product_attention(q, k, v, is_causal=causal)
-    return ours.dtype == torch.float16 and (ours.cpu().float() - theirs).abs().max() < 2e-3
+    # Rounding alone moves a value between 2 and 4 by up to 0.001 in float16 and 0.008 in bfloat16
+    limit = 2e-3 if make.dtype == torch.float16 else 1e-2
+    return ours.dtype == make.dtype and (ours.cpu().float() - theirs).abs().max() < limit
 
 
 @pytest.mark.parametrize("causal", [False, True])
@@ -62,12 +66,48 @@ def test_answers_do_not_mix():
             assert torch.equal(out, before)
 
 
-@pytest.mark.parametrize("dtype", [torch.float32, torch.bfloat16])
-def test_other_types_are_refused(dtype):
-    inputs = make(dtype=dtype)
-    assert not flash_attention_fits(*inputs)
-    with pytest.raises(ValueError, match="torch.float16"):
-        flash_attention(*inputs)
+def test_other_types_are_refused(device):
+    (q, k, v), (q16, k16, _) = make(dtype=torch.float32), make(dtype=torch.bfloat16)
+    half = q.half(), k.half(), v.half()
+    wrong = [(q, k, v), (q16, *half[1:]), (half[0], k16, half[2]), (*half[:2], v)]
+    if device == "xpu":
+        wrong.append(make(dtype=torch.bfloat16))
+    for inputs in wrong:
+        assert not flash_attention_fits(*inputs)
+        with pytest.raises(ValueError, match="torch.float16"):
+            flash_attention(*inputs)
+
+
+def test_rounding_to_bfloat16():
+    """One key gives V itself, and two equal keys the average. PyTorch has to round that the same way,
+    also when it lies right between two numbers."""
+    if make.dtype != torch.bfloat16:
+        pytest.skip("only for bfloat16")
+    every = torch.arange(1 << 16, dtype=torch.int32).to(torch.int16).view(torch.bfloat16)
+    v = every.view(1, -1, 1, 64)
+    zeros = torch.zeros_like(v)
+    assert torch.equal(flash_attention(zeros, zeros, v).nan_to_num(7), v.nan_to_num(7))
+    a = every[every.abs().float().sub(1).abs() < 0.9][:192].float()  # close enough to add exactly
+    a = a.view(1, 3, 1, 64)
+    b = a + a.abs() * 2**-7
+    pair = torch.cat([a, b], 2).bfloat16()
+    exact = pair.float().mean(2, keepdim=True).bfloat16()
+    zeros = torch.zeros_like(pair)
+    assert torch.equal(flash_attention(zeros[:, :, :1], zeros, pair), exact)
+
+
+@pytest.mark.parametrize("size", [1e-30, 1e10, 1e17])
+def test_numbers_that_float16_cannot_hold(size):
+    if make.dtype != torch.bfloat16:
+        pytest.skip("only for bfloat16")
+    q, k, v = make()
+    small = flash_attention(q, k, v * size) / size
+    assert close(small, q, k, v)
+    q, k = -(q.abs() + 1) * size, (k.abs() + 1) * min(size, 1e15)  # scores down to about -1e34
+    theirs = F.scaled_dot_product_attention(q.float(), k.float(), v.float())
+    assert (
+        theirs.isfinite().all() and (flash_attention(q, k, v).float() - theirs).abs().max() < 0.02
+    )
 
 
 def test_what_it_cannot_do_is_refused():
@@ -155,9 +195,10 @@ def test_nan_in_a_hidden_token(device, d, at):
 
 def test_autocast_changes_nothing():
     q, k, v = make()
-    with torch.autocast(make.device, dtype=torch.bfloat16):
+    other = torch.float16 if make.dtype == torch.bfloat16 else torch.bfloat16
+    with torch.autocast(make.device, dtype=other):
         assert torch.equal(flash_attention(q, k, v), flash_attention(q, k, v))
-        assert flash_attention(q, k, v).dtype == torch.float16
+        assert flash_attention(q, k, v).dtype == make.dtype
 
 
 def test_in_line_with_other_work():

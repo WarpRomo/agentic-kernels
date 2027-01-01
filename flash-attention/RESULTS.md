@@ -196,6 +196,50 @@ in the time. PyTorch gets the same layout, in `float32` or `float16`, whichever 
 
 - **Against the same model in `float16`: 1.08x** on average, 0.97 to 1.15x by start. The example alone, which runs only these two, gave 1.17x, 1.13x and 1.19x.
 - **Against `float32`: 1.22x,** 1.04 to 1.33x.
-- **Against `bfloat16`: 1.04x,** 0.93 to 1.12x. So for a model that can run in `bfloat16`, there is little to gain.
+- **Against `bfloat16`: 1.04x,** 0.93 to 1.12x. So changing a model from `bfloat16` to `float16` for this brings little. [In `bfloat16` itself](#bfloat16-on-the-cpu) ours gains more.
 - **In three of the nine starts everything was slow,** and ours was no faster than PyTorch. We don't know why.
 - **Raw numbers:** `results/core-ultra-7-cpu-whole-model.json`.
+
+### `bfloat16` on the CPU
+
+The same kernel, compiled to read and write `bfloat16`. Both sides get the same `bfloat16` inputs. Otherwise timed as [above](#called-from-pytorch-on-the-cpu).
+
+| Tokens | Head size | Causal | Ours, no copy needed | Ours, as in a model | PyTorch, as in a model | Ours compared with PyTorch |
+|---:|---:|---|---:|---:|---:|---:|
+| 512 | 64 | no | 2.96 | 3.94 | 4.14 | 1.05x |
+| 1,024 | 64 | no | 10.8 | 11.7 | 18.2 | 1.56x |
+| 2,048 | 64 | no | 45.5 | 47.9 | 69.7 | 1.45x |
+| 4,096 | 64 | no | 192 | 202 | 277 | 1.37x |
+| 512 | 64 | yes | 2.11 | 2.62 | 6.23 | 2.38x |
+| 1,024 | 64 | yes | 7.03 | 8.19 | 15.7 | 1.92x |
+| 2,048 | 64 | yes | 26.8 | 29.4 | 48.7 | 1.66x |
+| 4,096 | 64 | yes | 106 | 116 | 174 | 1.50x |
+| 512 | 128 | no | 3.58 | 4.16 | 6.34 | 1.52x |
+| 1,024 | 128 | no | 12.8 | 14.2 | 19.6 | 1.38x |
+| 2,048 | 128 | no | 49.8 | 52.8 | 71.8 | 1.36x |
+| 4,096 | 128 | no | 200 | 212 | 279 | 1.32x |
+| 512 | 128 | yes | 2.13 | 2.68 | 6.72 | 2.51x |
+| 1,024 | 128 | yes | 7.12 | 8.25 | 15.9 | 1.93x |
+| 2,048 | 128 | yes | 28.1 | 30.4 | 48.0 | 1.58x |
+| 4,096 | 128 | yes | 109 | 123 | 165 | 1.34x |
+
+- **On average 1.58x,** and faster at all 16 sizes. Without the copy it's 1.72x.
+- **The accuracy limits are the same, and they follow the type:** at most 1.5 times the typical error of 32-bit attention rounded to `bfloat16`. That type keeps three binary digits fewer than `float16`, so even a perfect answer is 8 times further off.
+
+The whole small model, nine more starts, in which both types and both kinds of attention take turns. Milliseconds:
+
+| Start | `bfloat16`, PyTorch | `bfloat16`, ours | `float16`, PyTorch | `float16`, ours |
+|---:|---:|---:|---:|---:|
+| 1 | 129 | 116 | 127 | 113 |
+| 2 | 143 | 130 | 139 | 136 |
+| 3 | 149 | 134 | 149 | 137 |
+| 4 | 167 | 143 | 171 | 149 |
+| 5 | 135 | 120 | 137 | 120 |
+| 6 | 129 | 107 | 127 | 126 |
+| 7 | 130 | 121 | 128 | 131 |
+| 8 | 169 | 159 | 173 | 152 |
+| 9 | 157 | 135 | 157 | 173 |
+
+- **In `bfloat16`: 1.12x** on average, and faster in all nine starts, 1.06 to 1.21x.
+- **In `float16`: 1.06x** in these starts, 0.91 to 1.15x. That fits the 1.08x above.
+- **Raw numbers:** `results/core-ultra-7-cpu-bfloat16.json`.

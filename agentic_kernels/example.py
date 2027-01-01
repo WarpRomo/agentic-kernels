@@ -1,7 +1,8 @@
 """A small language model, once with PyTorch's attention and once with ours.
 
-    python agentic_kernels/example.py           # on the CPU
-    python agentic_kernels/example.py xpu       # on an Intel GPU
+    python agentic_kernels/example.py                  # on the CPU, in float16
+    python agentic_kernels/example.py cpu bfloat16
+    python agentic_kernels/example.py xpu              # on an Intel GPU
 
 The weights are random, because only the speed and the difference between the answers matter here.
 """
@@ -48,11 +49,12 @@ def run(model, attention, x):
 
 
 if __name__ == "__main__":
-    device = sys.argv[1] if len(sys.argv) > 1 else "cpu"
+    device, dtype = (sys.argv[1:] + ["cpu", "float16"][len(sys.argv) - 1 :])[:2]
+    dtype = getattr(torch, dtype)
     torch.manual_seed(0)
     model = nn.Sequential(*(Block(width=768, heads=12) for _ in range(4)))
-    model = model.half().eval().to(device)
-    x = torch.randn(1, 2048, 768).half().to(device)
+    model = model.to(dtype).eval().to(device)
+    x = torch.randn(1, 2048, 768).to(dtype).to(device)
     answers, times = {}, {scaled_dot_product_attention: [], flash_attention: []}
     with torch.inference_mode():
         for turn in range(22):
