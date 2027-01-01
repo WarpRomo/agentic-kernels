@@ -17,7 +17,7 @@ It works on NVIDIA GPUs, Intel GPUs, Intel NPUs (the AI chip in many new laptops
 - **Take a kernel to another chip.** With the Intel GPU's Flash Attention kernel and lessons to read, an agent wrote one for the CPU that is [1.7x as fast as PyTorch's](flash-attention/runs/cpu/).
 - **Get a kernel onto an Intel NPU,** [as an OpenVINO graph](gated-deltanet/kernels/npu-graph/) or [in C](gated-deltanet/kernels/npu/).
 - **Test a kernel you already have.** [Two commands](docs/setup.md#test-a-kernel-you-already-have) check its answers and race it against public kernels.
-- **Use a finished kernel.** [Call Flash Attention from PyTorch](agentic_kernels/) on a CPU or an Intel GPU, or take the [code](flash-attention/kernels/) for NVIDIA GPUs, Intel GPUs and CPUs.
+- **Use a finished kernel.** [Call Flash Attention or Gated DeltaNet from PyTorch](agentic_kernels/), or take the [code](flash-attention/kernels/) for NVIDIA GPUs, Intel GPUs and CPUs.
 - **See what works on a chip.** Agents wrote down [eight lessons about an Intel GPU](flash-attention/runs/intel-long/#what-the-agents-learned), each with what was measured.
 
 ## Results
@@ -105,7 +105,7 @@ The chip descriptions are of our laptop, so check yours before you start. [Setup
 
 ## Limitations
 
-- Measured on one laptop, with random inputs and mostly one layer at a time. In a small whole model, the gain was [much smaller](agentic_kernels/#is-it-faster).
+- Measured on one laptop, with random inputs and mostly one layer at a time. In whole models, the gain was [much smaller](agentic_kernels/#is-it-faster).
 - Kernels are tested, not proven correct.
 - Tested with Claude Code as the agent.
 - It isn't shown that a kernel or its lessons help on another chip. In [our one check](loop/LEARNED.md), an agent without them wrote a CPU kernel that reached 96% of our best one's speed.

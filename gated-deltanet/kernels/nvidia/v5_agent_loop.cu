@@ -39,10 +39,16 @@
 // FP16 is finer than BF16 but has a small range, so everything is first scaled by powers of two,
 // which is exact: each key and query to a length of 1 to 2 (step 1 finds the scales), and each
 // column of S and X to a largest value of 1 to 2. Sums then stay below 128, whatever the input.
+//
+// Added by hand after the agents' run, for calling it from a model (MODEL, gated_deltanet_in_a_model):
+//   Keys and queries of any length, used as if their length was 1. They aren't touched. What
+//   multiplies them takes the factor instead: L, G, d and Fix. Lengths above 1e19 are too large.
+//   Fewer heads of K and Q than of V. Then `heads / key_heads` neighbours use the same ones.
 #include "tensor_core.h"
 
 static constexpr int CHUNK = 32, D = 128, SLICE = 64, WARPS = SLICE / 16, THREADS = WARPS * 32;
 static constexpr int PREPARED = 2 * CHUNK * CHUNK * 2 + 4 * CHUNK * 4;  // bytes per chunk
+static constexpr int PREPARED_MODEL = PREPARED + 128;  // still whole cache lines
 
 struct Args {
     const char *q, *k, *v, *beta;  // BF16 [batch, tokens, heads, D], beta without D
@@ -53,8 +59,11 @@ struct Args {
     char* prepared;                // per chunk: Fix and Mix (BF16, CHUNK x CHUNK), then d (floats).
                                    // For FP16 sums, 4 rows of floats instead of d:
                                    // d / k_scale, d / q_scale, k_scale, q_scale
+                                   // With MODEL the first two rows are also divided by the lengths,
+                                   // and d of the last token follows
     int tokens, heads, chunks;
     float scale;
+    int key_heads, normalize;      // only read with MODEL
 };
 
 __device__ __forceinline__ float from_bf16(uint16_t x) { return __uint_as_float((uint32_t)x << 16); }
@@ -87,15 +96,20 @@ __device__ __forceinline__ uint32_t at(uint32_t base, int row, int piece, int ro
     return base + row * row_bytes + ((piece ^ (row & (row_bytes / 16 - 1) & 7)) << 4);
 }
 
-// Fetch rows [first, first + CHUNK) of a [tokens, heads, D] table. Rows past the end are zeros.
-template <int COUNT>
-__device__ __forceinline__ void fetch(uint32_t to, const char* table, const Args& a, int head,
-                                      int first, int piece0, int pieces) {
+// Fetch rows [first, first + CHUNK) of K or Q, [batch, tokens, key_heads, D], for a head of V. Rows
+// past the end are zeros.
+template <int COUNT, bool MODEL>
+__device__ __forceinline__ void fetch(uint32_t to, const char* table, const Args& a, size_t batch,
+                                      int head, int first) {
+    static constexpr int pieces = D / 8;
+    const int heads = MODEL ? a.key_heads : a.heads;
+    table += batch * a.tokens * heads * D * 2;
+    if constexpr (MODEL) head /= a.heads / heads;
     for (int i = threadIdx.x; i < CHUNK * pieces; i += COUNT) {
         const int row = i / pieces, piece = i % pieces;
         const bool real = first + row < a.tokens;
-        const size_t from = ((size_t)(real ? first + row : 0) * a.heads + head) * D * 2;
-        copy_async(at(to, row, piece, pieces * 16), table + from + (piece0 + piece) * 16,
+        const size_t from = ((size_t)(real ? first + row : 0) * heads + head) * D * 2;
+        copy_async(at(to, row, piece, pieces * 16), table + from + piece * 16,
                    real ? 16 : 0);
     }
 }
@@ -235,7 +249,24 @@ __device__ __forceinline__ void put(uint32_t base, int row, int row_bytes, float
         }
 }
 
-template <bool HALF_SUMS>
+// c[n][r] for an n that is only known at run time. Plain c[n][r] would put the array on the stack, in GPU
+// memory. When that was full, and so partly moved to the computer's, `prepare` got much slower.
+template <int COLUMNS>
+__device__ __forceinline__ float pick(const float (&c)[COLUMNS][4], int n, int r) {
+    float value = 0.0f;
+#pragma unroll
+    for (int i = 0; i < COLUMNS; i++)
+        if (i == n) value = c[i][r];
+    return value;
+}
+
+// The inverse of a length, from its square. The small number is the one that flash-linear-attention uses.
+// For a row of zeros any factor is right, and a large one would cost the other tokens precision.
+__device__ __forceinline__ float inverse_length(float square) {
+    return square == 0.0f ? 1.0f : rsqrtf(square + 1e-6f);
+}
+
+template <bool HALF_SUMS, bool MODEL>
 __global__ void prepare(Args a) {
     static constexpr int ROW = D * 2, SQUARE = CHUNK * CHUNK * 2, SMALL = CHUNK * 2;
     // K and Q are only needed for the first products. After that their memory is used again.
@@ -246,16 +277,17 @@ __global__ void prepare(Args a) {
     __shared__ __align__(16) char squares[2 * SQUARE];
     __shared__ float decay[CHUNK], beta[CHUNK];
     __shared__ int k_exponent[CHUNK], q_exponent[CHUNK];  // of their lengths, rounded down
+    __shared__ float k_inverse[MODEL ? CHUNK : 1], q_inverse[MODEL ? CHUNK : 1];  // 1 / their lengths
     auto& lower = memory.solve.lower;
     auto& inverse = memory.solve.inverse;
     const uint32_t k = shared_address(memory.inputs), q = k + CHUNK * ROW,
                    mix = shared_address(squares), fix = mix + SQUARE;
     const int t = threadIdx.x, lane = t & 31, g = lane >> 2, j = lane & 3, warp = t >> 5;
     const int head = blockIdx.y % a.heads, first = blockIdx.x * CHUNK;
-    const size_t batch = blockIdx.y / a.heads, table = batch * a.tokens * a.heads * D * 2;
+    const size_t batch = blockIdx.y / a.heads;
 
-    fetch<CHUNK * 2>(k, a.k + table, a, head, first, 0, D / 8);
-    fetch<CHUNK * 2>(q, a.q + table, a, head, first, 0, D / 8);
+    fetch<CHUNK * 2, MODEL>(k, a.k, a, batch, head, first);
+    fetch<CHUNK * 2, MODEL>(q, a.q, a, batch, head, first);
     copy_commit();
     load_gates(decay, beta, a, batch, head, first);
     copy_wait<0>();
@@ -268,15 +300,30 @@ __global__ void prepare(Args a) {
     // q_t . q_t for the length of each query, if it gets scaled. Only the 16 x 16 block on the
     // diagonal is needed.
     float qq[2][4] = {};
-    if constexpr (HALF_SUMS)
+    if constexpr (HALF_SUMS || MODEL)
         multiply<2, D / 16, true>(qq, q, warp * 16, ROW, q + warp * 16 * ROW, ROW);
     __syncthreads();  // everyone is done with K and Q
     for (int r = 0; r < 4; r++)
         if (HALF_SUMS && g == j * 2 + (r & 1)) {  // on the diagonal
             const int row = warp * 16 + g + (r >> 1) * 8;
-            k_exponent[row] = exponent_of(kk[warp * 2 + (r >> 1)][r]) >> 1;  // of the root
+            k_exponent[row] = exponent_of(pick(kk, warp * 2 + (r >> 1), r)) >> 1;  // of the root
             q_exponent[row] = exponent_of(qq[r >> 1][r]) >> 1;
         }
+    if constexpr (MODEL) {
+        for (int r = 0; r < 4; r++)
+            if (g == j * 2 + (r & 1)) {
+                const int row = warp * 16 + g + (r >> 1) * 8;
+                k_inverse[row] = a.normalize ? inverse_length(pick(kk, warp * 2 + (r >> 1), r)) : 1.0f;
+                q_inverse[row] = a.normalize ? inverse_length(qq[r >> 1][r]) : 1.0f;
+            }
+        __syncthreads();
+        for (int n = 0; n < CHUNK / 8; n++)
+            for (int r = 0; r < 4; r++) {
+                const int row = warp * 16 + g + (r >> 1) * 8, column = n * 8 + j * 2 + (r & 1);
+                kk[n][r] *= k_inverse[row] * k_inverse[column];
+                qk[n][r] *= q_inverse[row] * k_inverse[column];
+            }
+    }
     for (int n = 0; n < CHUNK / 8; n++)
         for (int r = 0; r < 4; r++) {
             const int row = warp * 16 + g + (r >> 1) * 8, column = n * 8 + j * 2 + (r & 1);
@@ -335,11 +382,19 @@ __global__ void prepare(Args a) {
     float mixed[CHUNK / 8][4] = {};
     multiply<CHUNK / 8, CHUNK / 16, false>(mixed, mix, warp * 16, SMALL, fix, SMALL);
 
-    char* to = a.prepared + ((size_t)blockIdx.y * a.chunks + blockIdx.x) * PREPARED;
+    char* to = a.prepared + ((size_t)blockIdx.y * a.chunks + blockIdx.x) * (MODEL ? PREPARED_MODEL : PREPARED);
     if (t < CHUNK) {
         float* numbers = (float*)(to + 2 * SQUARE);
         const float d = exp2_fast(decay[t]);
-        if constexpr (!HALF_SUMS) {
+        if constexpr (MODEL) {
+            const Scale k_scale = power_of_two(HALF_SUMS ? k_exponent[t] : 0),
+                        q_scale = power_of_two(HALF_SUMS ? q_exponent[t] : 0);
+            numbers[t] = d * k_inverse[t] * k_scale.back;
+            numbers[CHUNK + t] = d * q_inverse[t] * q_scale.back;
+            numbers[2 * CHUNK + t] = k_scale.to;
+            numbers[3 * CHUNK + t] = q_scale.to;
+            if (t == CHUNK - 1) numbers[4 * CHUNK] = d;
+        } else if constexpr (!HALF_SUMS) {
             numbers[t] = d;
         } else {
             const Scale k_scale = power_of_two(k_exponent[t]),
@@ -357,17 +412,18 @@ __global__ void prepare(Args a) {
             // Scaled keys get multiplied by X, so X has to carry the inverse scale.
             float age = exp2_fast(decay[CHUNK - 1] - decay[row]);
             if constexpr (HALF_SUMS) age *= power_of_two(k_exponent[row]).back;
+            if constexpr (MODEL) age *= k_inverse[row];
             *(uint32_t*)(to + offset) = BF16::pack(c[n][2 * h] * age, c[n][2 * h + 1] * age);
             *(uint32_t*)(to + SQUARE + offset) = BF16::pack(mixed[n][2 * h], mixed[n][2 * h + 1]);
         }
 }
 
-template <bool HALF_SUMS>
+template <bool HALF_SUMS, bool MODEL>
 __global__ void stream(Args a) {
     static constexpr int ROW = D * 2, SMALL = CHUNK * 2, TOKENS8 = CHUNK / 8, KEYS8 = D / 8;
     // K, Fix and d come in two sets, so the next chunk loads while this one is worked on. Q and
     // Mix are finished with earlier, so one set is enough.
-    static constexpr int NUMBERS = HALF_SUMS ? 8 : 4;  // bytes per token
+    static constexpr int NUMBERS = HALF_SUMS || MODEL ? 8 : 4;  // bytes per token
     static constexpr int SET = CHUNK * (ROW + SMALL + NUMBERS), LOOKUP = CHUNK * (ROW + SMALL);
     __shared__ __align__(16) char memory[2 * SET + LOOKUP];
     const uint32_t base = shared_address(memory), q = base + 2 * SET, mix = q + CHUNK * ROW;
@@ -378,7 +434,7 @@ __global__ void stream(Args a) {
     const int column = blockIdx.x * SLICE + warp * 16 + g;
 
     auto prepared = [&](int chunk) {
-        return a.prepared + ((size_t)chain * a.chunks + chunk) * PREPARED;
+        return a.prepared + ((size_t)chain * a.chunks + chunk) * (MODEL ? PREPARED_MODEL : PREPARED);
     };
     auto fetch_square = [&](uint32_t to, int chunk, int which) {
         const char* from = prepared(chunk) + which * CHUNK * SMALL;
@@ -388,7 +444,7 @@ __global__ void stream(Args a) {
     auto start_update = [&](int chunk) {
         if (chunk < a.chunks) {
             const uint32_t k = base + (chunk & 1) * SET;
-            fetch<THREADS>(k, a.k + table, a, head, chunk * CHUNK, 0, D / 8);
+            fetch<THREADS, MODEL>(k, a.k, a, batch, head, chunk * CHUNK);
             fetch_square(k + CHUNK * ROW, chunk, 0);
             if (t < CHUNK * NUMBERS / 16)
                 copy_async(k + CHUNK * (ROW + SMALL) + t * 16,
@@ -398,7 +454,7 @@ __global__ void stream(Args a) {
     };
     auto start_lookup = [&](int chunk) {
         if (chunk < a.chunks) {
-            fetch<THREADS>(q, a.q + table, a, head, chunk * CHUNK, 0, D / 8);
+            fetch<THREADS, MODEL>(q, a.q, a, batch, head, chunk * CHUNK);
             fetch_square(mix, chunk, 1);
         }
         copy_commit();
@@ -419,7 +475,7 @@ __global__ void stream(Args a) {
         const uint32_t k = base + (chunk & 1) * SET, fix = k + CHUNK * ROW;
         // d, for FP16 sums divided by the scales of the keys and of the queries.
         const float* k_decay = (const float*)(memory + (chunk & 1) * SET + CHUNK * (ROW + SMALL));
-        const float* q_decay = HALF_SUMS ? k_decay + CHUNK : k_decay;
+        const float* q_decay = HALF_SUMS || MODEL ? k_decay + CHUNK : k_decay;
         // Where register r of result n belongs in V and out.
         auto token_of = [&](int n, int r) { return chunk * CHUNK + n * 8 + j * 2 + (r & 1); };
         auto offset_of = [&](int n, int r) {
@@ -433,7 +489,8 @@ __global__ void stream(Args a) {
         // The scales of the pieces of K and Q this thread fetched. Straight from GPU memory, because
         // the copy in shared memory would need one more barrier.
         static constexpr int PIECES = CHUNK * KEYS8 / THREADS;
-        float k_scales[PIECES], q_scales[PIECES], last_scale = 1.0f;
+        float k_scales[PIECES], q_scales[PIECES], last_scale = 1.0f, last_d = 0.0f;
+        if constexpr (MODEL) last_d = ((const float*)(prepared(chunk) + 2 * CHUNK * SMALL))[4 * CHUNK];
         if constexpr (HALF_SUMS) {
             const float* scales = (const float*)(prepared(chunk) + 2 * CHUNK * SMALL) + 2 * CHUNK;
             for (int p = 0; p < PIECES; p++) {
@@ -483,9 +540,9 @@ __global__ void stream(Args a) {
             // R = V - d K S0
             for (int n = 0; n < TOKENS8; n++)
                 for (int r = 0; r < 4; r++) {
-                    const float d = k_decay[n * 8 + j * 2 + (r & 1)];
-                    wrong[n][r] = v[n][r] - d * wrong[n][r];
-                    y[n][r] *= d;
+                    const int token = n * 8 + j * 2 + (r & 1);
+                    wrong[n][r] = v[n][r] - k_decay[token] * wrong[n][r];
+                    y[n][r] *= q_decay[token];
                 }
         }
         // X = Fix R and out = d Q S0 + Mix R. Fix and Mix are zero above the diagonal, so the
@@ -508,7 +565,7 @@ __global__ void stream(Args a) {
             }
 
         // S^T = d S0^T + X^T K
-        const float d = k_decay[CHUNK - 1] * last_scale;
+        const float d = MODEL ? last_d : k_decay[CHUNK - 1] * last_scale;
         if constexpr (HALF_SUMS) {
             // Only the product is in 16 bits, S itself keeps its 32.
             scale_rows(scale, x);
@@ -559,14 +616,18 @@ __global__ void stream(Args a) {
 extern "C" size_t workspace_bytes(int batch, int tokens, int heads) {
     return (size_t)batch * heads * ((tokens + CHUNK - 1) / CHUNK) * PREPARED;
 }
+extern "C" size_t workspace_bytes_in_a_model(int batch, int tokens, int heads) {
+    return workspace_bytes(batch, tokens, heads) / PREPARED * PREPARED_MODEL;
+}
 
-extern "C" int gated_deltanet(const void* q, const void* k, const void* v, const float* gate,
-                              const void* beta, const float* state_in, void* out, float* state_out,
-                              void* prepared, int batch, int tokens, int heads, float scale,
-                              cudaStream_t stream_) {
+template <bool MODEL>
+static int launch(const void* q, const void* k, const void* v, const float* gate, const void* beta,
+                  const float* state_in, void* out, float* state_out, void* prepared, int batch,
+                  int tokens, int heads, int key_heads, int normalize, float scale,
+                  cudaStream_t stream_) {
     const int chunks = (tokens + CHUNK - 1) / CHUNK;
     Args a{(const char*)q, (const char*)k, (const char*)v, (const char*)beta, gate, state_in,
-           (char*)out, state_out, (char*)prepared, tokens, heads, chunks, scale};
+           (char*)out, state_out, (char*)prepared, tokens, heads, chunks, scale, key_heads, normalize};
     // FP16 sums paid off with few blocks per SM, see the top. The switch at two per SM lies between
     // the two measured points (1.2 and 2.5), it isn't tuned.
     static const int sms = [] {
@@ -577,11 +638,30 @@ extern "C" int gated_deltanet(const void* q, const void* k, const void* v, const
     }();
     const dim3 chunk_grid(chunks, batch * heads), slice_grid(D / SLICE, batch * heads);
     if (batch * heads * (D / SLICE) < 2 * sms) {
-        prepare<true><<<chunk_grid, CHUNK * 2, 0, stream_>>>(a);
-        stream<true><<<slice_grid, THREADS, 0, stream_>>>(a);
+        prepare<true, MODEL><<<chunk_grid, CHUNK * 2, 0, stream_>>>(a);
+        stream<true, MODEL><<<slice_grid, THREADS, 0, stream_>>>(a);
     } else {
-        prepare<false><<<chunk_grid, CHUNK * 2, 0, stream_>>>(a);
-        stream<false><<<slice_grid, THREADS, 0, stream_>>>(a);
+        prepare<false, MODEL><<<chunk_grid, CHUNK * 2, 0, stream_>>>(a);
+        stream<false, MODEL><<<slice_grid, THREADS, 0, stream_>>>(a);
     }
     return cudaGetLastError();
+}
+
+extern "C" int gated_deltanet(const void* q, const void* k, const void* v, const float* gate,
+                              const void* beta, const float* state_in, void* out, float* state_out,
+                              void* prepared, int batch, int tokens, int heads, float scale,
+                              cudaStream_t stream_) {
+    return launch<false>(q, k, v, gate, beta, state_in, out, state_out, prepared, batch, tokens,
+                         heads, heads, 0, scale, stream_);
+}
+
+// See the top: key_heads divides heads, and with `normalize` the rows of q and k count as if they had
+// length 1.
+extern "C" int gated_deltanet_in_a_model(const void* q, const void* k, const void* v,
+                                         const float* gate, const void* beta, const float* state_in,
+                                         void* out, float* state_out, void* prepared, int batch,
+                                         int tokens, int heads, int key_heads, int normalize,
+                                         float scale, cudaStream_t stream_) {
+    return launch<true>(q, k, v, gate, beta, state_in, out, state_out, prepared, batch, tokens,
+                        heads, key_heads, normalize, scale, stream_);
 }

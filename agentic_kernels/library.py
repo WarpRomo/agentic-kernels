@@ -19,7 +19,7 @@ lock = threading.Lock()
 
 @cache
 def _load(project, kernel, arch, defines):
-    path = FILES / project / "attention" / "build.py"
+    path = FILES / "flash-attention" / "attention" / "build.py"  # the same file in every project
     spec = importlib.util.spec_from_file_location("agentic_kernels_build", path)
     build = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(build)

@@ -2,6 +2,7 @@
 
 import ctypes
 import os
+import sys
 from pathlib import Path
 
 import torch
@@ -54,26 +55,35 @@ def compiled(source: Path, defines=()):
     return run
 
 
-def fla(q, k, v, gate, beta, state=None):
+def package(q, k, v, gate, beta, state=None, **more):
+    """Our kernel the way a PyTorch user calls it, through agentic_kernels/."""
+    if str(ROOT.parent) not in sys.path:
+        sys.path.insert(0, str(ROOT.parent))
+    from agentic_kernels import gated_deltanet
+
+    return gated_deltanet(q, k, v, gate, beta, initial_state=state, output_final_state=True, **more)
+
+
+def fla(q, k, v, gate, beta, state=None, **more):
     """flash-linear-attention's own Triton kernels, without its FlashQLA backend."""
     os.environ["FLA_FLASH_QLA"] = "0"
     from fla.ops.gated_delta_rule import chunk_gated_delta_rule
 
     return chunk_gated_delta_rule(
-        q, k, v, gate, beta, initial_state=state, output_final_state=True
+        q, k, v, gate, beta, initial_state=state, output_final_state=True, **more
     )[:2]
 
 
-def flashqla(q, k, v, gate, beta, state=None):
+def flashqla(q, k, v, gate, beta, state=None, **more):
     """Qwen's FlashQLA, with its default settings."""
     from flash_qla import chunk_gated_delta_rule
 
     return chunk_gated_delta_rule(
-        q, k, v, gate, beta, initial_state=state, output_final_state=True
+        q, k, v, gate, beta, initial_state=state, output_final_state=True, **more
     )[:2]
 
 
-IMPLEMENTATIONS = {"naive": reference, "fla": fla, "flashqla": flashqla}
+IMPLEMENTATIONS = {"naive": reference, "fla": fla, "flashqla": flashqla, "package": package}
 for path in sorted(KERNELS.glob("v*.cu")):
     IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
 

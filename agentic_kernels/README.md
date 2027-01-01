@@ -1,18 +1,25 @@
 # Use the kernels from PyTorch
 
-It has one kernel: [Flash Attention](../flash-attention/), on a CPU for models in `bfloat16` or `float16`, or on an Intel GPU in `float16` only.
+| Kernel | Runs on | Number type |
+|---|---|---|
+| [Flash Attention](#flash-attention) | a CPU | `bfloat16`, `float16` |
+| | an Intel GPU | `float16` |
+| [Gated DeltaNet](#gated-deltanet) | an NVIDIA GPU | `bfloat16` |
+
+None of them can train a model, only run it.
 
 ```
 git clone https://github.com/WarpRomo/agentic-kernels && cd agentic-kernels
-pip install .
-python agentic_kernels/example.py cpu bfloat16
-python agentic_kernels/example.py xpu              # on an Intel GPU, in float16
+pip install .                 # with an NVIDIA GPU: pip install ".[nvidia]"
 ```
 
 It needs Linux (or WSL) and `g++`. The first call compiles the kernel for your chip, which takes a few seconds.
 
 - **CPU:** a processor with AVX2.
 - **Intel GPU:** PyTorch from `https://download.pytorch.org/whl/xpu`, and Intel's [GPU runtime](https://github.com/intel/compute-runtime/releases) with its `intel-ocloc` package.
+- **NVIDIA GPU:** one from 2020 or later. We only tested an RTX 5060.
+
+## Flash Attention
 
 ```python
 from agentic_kernels import flash_attention
@@ -22,9 +29,14 @@ with torch.inference_mode():
 ```
 
 It takes the same arguments as PyTorch's `scaled_dot_product_attention`, so in most models you only swap that one call. [The example](example.py)
-does it in a small language model and times both.
+does it in a small language model and times both:
 
-## Is it faster?
+```
+python agentic_kernels/example.py cpu bfloat16
+python agentic_kernels/example.py xpu              # on an Intel GPU, in float16
+```
+
+### Is it faster?
 
 On a Core Ultra 7 255HX and its built-in GPU, with PyTorch 2.16:
 
@@ -40,7 +52,7 @@ All numbers: [CPU](../flash-attention/RESULTS.md#called-from-pytorch-on-the-cpu)
 
 **Under WSL2, copying a tensor to the Intel GPU sometimes stalled** for 20 seconds or more on our computer. It was PyTorch's own copy, and it happened without our kernel too.
 
-## What it doesn't do
+### What it doesn't do
 
 These raise a `ValueError` that says why. It never uses PyTorch's own attention instead without telling you.
 
@@ -61,17 +73,53 @@ Ours on the Intel GPU can't reach back more than 24. In `k` it reached 0 tokens 
 
 `flash_attention_fits(q, k, v)` says beforehand if it can take these tensors.
 
-## With torch.compile
+### With torch.compile
 
 It works inside a compiled model. On the Intel GPU we only tested that PyTorch can trace it, not with the code it generates. Inside, it is one step: the operator `torch.ops.agentic_kernels.flash_attention(q, k, v, is_causal)`.
+
+## Gated DeltaNet
+
+It takes the same arguments as `chunk_gated_delta_rule` from flash-linear-attention, and the same inputs as in Qwen3-Next and Qwen3.5. So in a model from `transformers` you swap one function:
+
+```python
+from transformers.models.qwen3_5 import modeling_qwen3_5
+from agentic_kernels import gated_deltanet
+
+modeling_qwen3_5.torch_chunk_gated_delta_rule = gated_deltanet
+```
+
+[The example](example_deltanet.py) does that with a small Qwen3.5: `pip install transformers`, then `python agentic_kernels/example_deltanet.py`.
+
+**Is it faster?** On an RTX 5060 Laptop, timed from Python:
+
+| Ours compared with | FlashQLA | flash-linear-attention's own kernels |
+|---|---:|---:|
+| The call alone, inputs as in Qwen3-Next, average over 12 sizes | **1.39x** (1.20 to 1.91x) | 2.3x |
+| A whole model with Qwen3.5-0.8B's layer sizes, reading a text | **1.03x** (1.02 to 1.03x) | 1.05x |
+
+This step is only a small part of such a model's time, so the whole model gains little. [All numbers](../gated-deltanet/RESULTS.md#called-from-pytorch)
+
+**What it doesn't do.** These raise a `ValueError` that says why:
+
+- **Training.** Call it under `torch.inference_mode()` or `torch.no_grad()`.
+- **Texts of different lengths** in one batch (`cu_seqlens`), and the other extra options of flash-linear-attention's function.
+- **Other sizes of a head** than 128 channels, and other number types: `g` has to be `float32`, the other inputs `bfloat16`.
+
+Options it doesn't know are ignored, as flash-linear-attention does it, because `transformers` passes some that are meant for other parts of a model. Keys and queries longer than about 10¹⁹ give wrong answers.
+
+Writing one token at a time goes through another function in `transformers`, which ours doesn't replace.
+
+`gated_deltanet` works inside a model compiled with `torch.compile`. `gated_deltanet_fits(q, k, v, g, beta)` says beforehand if it can take these tensors.
 
 ## Test it
 
 ```
-python -m pytest agentic_kernels                                          # this function, on every chip that is there
+python -m pytest agentic_kernels                                          # these functions, on every chip that is there
 cd flash-attention && CHIP=cpu python -m pytest tests --impl package      # the kernel's exact tests, called through PyTorch
 CHIP=cpu python -m bench.bench_cpu --impl package pytorch                 # the race, with the whole call timed
 CHIP=cpu TYPE=bf16 python -m pytest tests --impl package                  # the same kernel in bfloat16
 CHIP=cpu TYPE=bf16 python -m bench.bench_cpu --impl package pytorch-bf16
 CHIP=intel python -m bench.bench_intel --impl package pytorch-call        # the same on an Intel GPU
+cd ../gated-deltanet && python -m pytest --impl package                   # Gated DeltaNet's exact tests
+python -m bench.bench_calls --model                                       # its race, which needs the public kernels
 ```

@@ -96,6 +96,8 @@ pip install git+https://github.com/fla-org/flash-linear-attention
 FLA_FLASH_QLA=0 python -m bench.bench
 ```
 
+**To call it from PyTorch:** [agentic_kernels](../agentic_kernels/#gated-deltanet) has it as a function with the same arguments as flash-linear-attention's.
+
 ## How it was measured
 
 - All kernels get the same random inputs and take turns in random order: 12 sizes, from 1,024 to 32,768 tokens.
@@ -111,7 +113,7 @@ Every number is in [RESULTS.md](RESULTS.md).
   training and mixed lengths.
 - Head size 128 only, with BF16 inputs.
 - Tuned and measured on one laptop. FlashQLA is also built for much bigger GPUs, where this could look different.
-- Random inputs, one layer at a time. No whole model was timed.
+- Random inputs, and mostly one layer at a time. A [whole model](RESULTS.md#called-from-pytorch) got only 2 to 3% faster than with FlashQLA.
 
 ## On an Intel NPU
 

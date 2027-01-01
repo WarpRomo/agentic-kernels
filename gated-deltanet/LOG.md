@@ -68,9 +68,18 @@ the RTX 5060, and again with that step for free ([script](bench/qwen_share.py), 
 | Read 16,384 tokens | 1,353 ms | 1,268 ms | 6% |
 | Write one token | 28.9 ms | 21.7 ms | 25% |
 
-- **Reading:** v5 would make the whole model about 1% faster, so we don't build it in.
+- **Reading:** we expected v5 to make the whole model about 1% faster. Later we built it in, and [it was 2 to 3%](RESULTS.md#called-from-pytorch).
 - **Writing:** the 25% come from Transformers' slow fallback, which runs many small steps from Python for each token. One kernel for that step would save most of it, but flash-linear-attention already has one. It wasn't installed here.
 - This is Hugging Face's model code, which has its own overhead. In a faster engine the shares will differ.
+
+## Called from a model
+
+A model calls this step differently from our tests: its keys aren't scaled yet, and heads share them. Preparing that in PyTorch took longer than v5's whole lead: 9.8 ms per call at 16,384 tokens and 32 heads, compared with FlashQLA's 4.4.
+Now v5 does both itself, in 3.5 ms. This part was written by hand, after the agents' run.
+
+**A fault that only shows when the GPU's memory is full.** Calls then took 3.1 ms instead of 1.7. One line read `c[n][r]` with an `n` known only at run time. For that, the compiler puts the whole array on a stack in GPU memory, 64 bytes per
+thread. When memory ran out, calls got slow and stayed slow, probably because that stack was moved to the computer's memory. Without the stack the slowdown is gone. `python -m gdn.build <kernel> --arch sm_120 --report` shows a stack as
+"cumulative stack size", and a kernel like this should have none.
 
 ## Next
 
