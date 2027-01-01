@@ -45,6 +45,7 @@ affected, and v0 to v3 never had this fault. [What was wrong](LOG.md#a-fault-tha
 
 **On a CPU.** One agent got the plain CPU kernel, plus the Intel GPU's kernel and its eight lessons. Its first try was already 19.7x as fast as the plain kernel. It moved the main idea over: work on
 several rows at once, so that every value read from memory is used several times. Six of the eight lessons weren't tried. [What it tried and learned](runs/cpu/)
+Another agent got neither the kernel nor the lessons, and [reached 96% of this kernel's speed](runs/cpu-alone/). So they may not have been needed.
 
 ## The idea
 
@@ -77,6 +78,8 @@ That saves work. It also frees registers, each thread's private memory, so more 
 chip at once. None of the kernels listed below do this, but that wasn't a thorough search.
 
 ## Try it
+
+**To call the CPU kernel from PyTorch:** [agentic_kernels](../agentic_kernels/). The commands here test and time the kernels.
 
 You need Linux or WSL2. For an NVIDIA GPU:
 
@@ -113,7 +116,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 - **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on the Intel GPU.
 - Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on the Intel GPU and the CPU). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
-- Random inputs, one layer at a time. No whole model was timed.
+- Random inputs, one layer at a time. Only the CPU kernel was also timed in [a small whole model](RESULTS.md#a-whole-small-model), and there it gains much less.
 
 ## Files
 

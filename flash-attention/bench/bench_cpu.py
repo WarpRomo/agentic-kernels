@@ -2,6 +2,10 @@
 
 PyTorch gets the inputs in 32 bits (pytorch) or in 16 (pytorch-fp16), whichever suits it. Our
 kernels always take 16 bits, so their time includes turning those into 32.
+
+`package` is our kernel called from PyTorch, with the whole call timed. With -model at the end of a
+name (package-model, pytorch-fp16-model) the inputs lie in memory the way a model has them, as
+[batch, length, heads, D] turned around. Our kernel has to copy those first.
 """
 
 import time
@@ -11,14 +15,21 @@ import torch
 import torch.nn.functional as F
 
 from attention import cpu
+from attention.implementations import package
 from bench.race import race
 
 
 def make(name, inputs, causal):
-    if name.startswith("pytorch"):
-        inputs = inputs if name.endswith("fp16") else [x.float() for x in inputs]
+    if name.startswith(("pytorch", "package")):
+        name, model = name.removesuffix("-model"), name.endswith("-model")
+        if name == "pytorch":
+            inputs = [x.float() for x in inputs]
+        if model:
+            inputs = [x.transpose(1, 2).contiguous().transpose(1, 2) for x in inputs]
 
         def attention():
+            if name == "package":
+                return package(*inputs, causal)
             return F.scaled_dot_product_attention(*inputs, is_causal=causal)
 
         def run():

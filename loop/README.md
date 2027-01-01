@@ -115,11 +115,12 @@ If the same tries rest on several lessons, each says so, because the gain can't 
 
 ## The experiment
 
-**Built, but only tried out in a small trial that can't compare anything, so there are no results.** [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
+**Built, but only tried out in a small trial that can't compare anything, so there are no results.** Before a planned second one, a check [showed there was nothing to gain](LEARNED.md). [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
 neither. Everything else is the same. Runs have meaningless names and a random order, and at the end all best kernels race together,
 half of the time at sizes no agent was told about.
 
-- Every repeat has its own source run, so the result doesn't hang on one lucky knowledge base.
+- Every repeat has its own source run, so the result doesn't hang on one lucky knowledge base. Or all repeats get one finished kernel and its lessons, named in the file.
+- First check that there's room: one run with nothing. If it gets close to your best kernel, help can't show.
 - The experiment's file names the main comparisons before anything runs. The others are only exploratory.
 - The report has every run, the ratio for each source, and an exact permutation test. With one run per arm it doesn't compare the arms at all.
 

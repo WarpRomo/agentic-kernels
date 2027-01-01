@@ -139,5 +139,5 @@ def test_shapes_that_do_not_fit_are_refused(run, change):
     size = {"batch": 2, "heads": 3, "length": 40, "d": 64}
     make = lambda x: torch.zeros(*x.values(), dtype=TYPES["fp16"], device=DEVICE)  # noqa: E731
     small = make(size | change)
-    with pytest.raises(AssertionError):
+    with pytest.raises((AssertionError, ValueError)):
         run(make(size), small, small)

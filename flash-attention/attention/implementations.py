@@ -2,6 +2,7 @@
 
 import ctypes
 import os
+import sys
 from pathlib import Path
 
 import torch
@@ -60,6 +61,15 @@ def pytorch_intel(backend):
     return run
 
 
+def package(q, k, v, causal=False):
+    """Our kernel the way a PyTorch user calls it, through agentic_kernels/."""
+    if str(ROOT.parent) not in sys.path:
+        sys.path.insert(0, str(ROOT.parent))
+    from agentic_kernels import flash_attention
+
+    return flash_attention(q, k, v, is_causal=causal)
+
+
 def rounded(q, k, v, causal=False):
     """32-bit attention on the CPU, rounded to 16 bits: about as exact as 16-bit output gets."""
     with sdpa_kernel(SDPBackend.MATH):
@@ -106,6 +116,8 @@ def get(name):
     "v2:again" is the same kernel under another name, which shows the timing noise.
     "v2:N=32,WARPS=8" compiles it with -DTUNE_N=32 -DTUNE_WARPS=8."""
     base, _, options = name.partition(":")
+    if base == "package":
+        return package
     if base.endswith(".cpp"):
         return cpu.Kernel(Path(base).resolve())
     if base.endswith(".cl"):

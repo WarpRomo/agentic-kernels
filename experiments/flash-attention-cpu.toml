@@ -1,4 +1,5 @@
 # Does the Intel GPU's Flash Attention kernel, with its eight lessons, help an agent on a CPU? Fixed before any run.
+# Never run: one agent with nothing already reached 96% of our best kernel's speed, see loop/LEARNED.md.
 
 project = "flash-attention"
 sources = ["intel"]

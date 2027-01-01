@@ -32,12 +32,13 @@ and got as far in 11 tries.
 
 The GPU results come from an earlier version of the loop. The current one adds the knowledge
 base and moving between chips. It passes its tests. Agents have used it on the NPU ([C kernels](../gated-deltanet/runs/npu/) and [graphs](../gated-deltanet/runs/npu-graph/)), in one long run on the Intel GPU, and in a small trial on an
-NVIDIA GPU and a CPU, which was there to find problems in the loop. [What each run taught us about the loop](../loop/LEARNED.md). What carries over between chips isn't measured. The knowledge base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Tested with Claude Code as the agent.
+NVIDIA GPU and a CPU, which was there to find problems in the loop. [What each run taught us about the loop](../loop/LEARNED.md). Whether that helps an agent isn't shown: in [the one check](../loop/LEARNED.md) so far, an agent without it came within 4% of our best kernel. The knowledge base starts empty and fills up with your own runs, so at first only the kernel moves to a new chip. Tested with Claude Code as the agent.
 
 ## What's next
 
 - **What helps an agent most on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
-  [experiment](../loop/#the-experiment) is built. Its small trial was there to test the loop, and can't answer the question.
+  [experiment](../loop/#the-experiment) is built. For Flash Attention on a CPU we [stopped before it](../loop/LEARNED.md), because an agent with neither came within 4% of our best. It
+  needs a kernel or a chip where an agent alone falls short.
 - **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](../gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
 
 ## Built on

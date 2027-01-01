@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Speed of every try</title>
+<rect width="600" height="340" fill="#0d1117"/>
+<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Speed of every try, compared with the start</text>
+<line x1="62.0" y1="242.0" x2="500.0" y2="242.0" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="247.0" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">0x</text>
+<line x1="62.0" y1="199.1" x2="500.0" y2="199.1" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="204.1" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">5x</text>
+<line x1="62.0" y1="156.3" x2="500.0" y2="156.3" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="161.3" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">10x</text>
+<line x1="62.0" y1="113.4" x2="500.0" y2="113.4" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="118.4" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">15x</text>
+<line x1="62.0" y1="70.5" x2="500.0" y2="70.5" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="75.5" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">20x</text>
+<text x="281.0" y="308.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Round 1</text>
+<text x="281.0" y="330.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Tries, in order</text>
+<path d="M62 233.4 H171.5 V85.0 H390.5 H500" fill="none" stroke="#338ced" stroke-width="2"/>
+<text x="508.0" y="84.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">best</text>
+<text x="508.0" y="103.0" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">18.31x</text>
+<circle cx="171.5" cy="85.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="390.5" cy="78.6" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+</svg>

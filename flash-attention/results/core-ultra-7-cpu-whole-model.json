@@ -1,0 +1,71 @@
+{
+ "about": "The model of agentic_kernels/example.py (4 layers, 768 wide, 12 heads, 2,048 tokens, random weights), whole runs in milliseconds, median of 15 turns. Nine starts of the program.",
+ "starts": [
+  {
+   "float32, PyTorch": 240,
+   "bfloat16, PyTorch": 231,
+   "float16, PyTorch": 233,
+   "float16, ours": 231
+  },
+  {
+   "float32, PyTorch": 146,
+   "bfloat16, PyTorch": 122,
+   "float16, PyTorch": 128,
+   "float16, ours": 111
+  },
+  {
+   "float32, PyTorch": 154,
+   "bfloat16, PyTorch": 122,
+   "float16, PyTorch": 134,
+   "float16, ours": 124
+  },
+  {
+   "float32, PyTorch": 262,
+   "bfloat16, PyTorch": 223,
+   "float16, PyTorch": 238,
+   "float16, ours": 241
+  },
+  {
+   "float32, PyTorch": 146,
+   "bfloat16, PyTorch": 119,
+   "float16, PyTorch": 129,
+   "float16, ours": 112
+  },
+  {
+   "float32, PyTorch": 269,
+   "bfloat16, PyTorch": 232,
+   "float16, PyTorch": 238,
+   "float16, ours": 245
+  },
+  {
+   "float32, PyTorch": 162,
+   "bfloat16, PyTorch": 140,
+   "float16, PyTorch": 142,
+   "float16, ours": 126
+  },
+  {
+   "float32, PyTorch": 170,
+   "bfloat16, PyTorch": 148,
+   "float16, PyTorch": 149,
+   "float16, ours": 132
+  },
+  {
+   "float32, PyTorch": 160,
+   "bfloat16, PyTorch": 134,
+   "float16, PyTorch": 137,
+   "float16, ours": 120
+  }
+ ],
+ "example.py on its own": {
+  "PyTorch": [
+   143,
+   139,
+   133
+  ],
+  "ours": [
+   123,
+   123,
+   111
+  ]
+ }
+}

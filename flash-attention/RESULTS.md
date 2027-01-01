@@ -117,3 +117,53 @@ separate programs that took turns. PyTorch got 32-bit inputs in one column and F
 - **Noise:** the same kernel timed under two names differed by at most 2.9%. Whole starts differ more: PyTorch's times by up to 35%, ours by up to 19%.
 - **At PyTorch's best, the lead is smaller.** Over five sizes, comparing the fastest short run of each, ours was 1.2 to 2.4x as fast.
 - **The rival** is PyTorch 2.16.0's standard CPU build. Its build for Intel GPUs was about as fast on this processor, and 8, 12 or 18 threads didn't beat its best with 20.
+
+### Called from PyTorch
+
+The same kernel through [agentic_kernels](../agentic_kernels/), with the whole call timed. A model's q, k and v lie in memory in another order than the kernel reads, so they are copied first, and that is
+in the time. PyTorch gets the same layout, in `float32` or `float16`, whichever is faster. Median of three starts with 9 rounds each, every side in a program of its own.
+
+| Tokens | Head size | Causal | Ours, no copy needed | Ours, as in a model | PyTorch, as in a model | Ours compared with PyTorch |
+|---:|---:|---|---:|---:|---:|---:|
+| 512 | 64 | no | 3.01 | 3.78 | 4.7 | 1.24x |
+| 1,024 | 64 | no | 11.9 | 12.8 | 18.8 | 1.47x |
+| 2,048 | 64 | no | 47.2 | 50.3 | 73.7 | 1.47x |
+| 4,096 | 64 | no | 196 | 206 | 301 | 1.46x |
+| 512 | 64 | yes | 2.11 | 2.64 | 7.34 | 2.78x |
+| 1,024 | 64 | yes | 7.13 | 8.25 | 17.1 | 2.08x |
+| 2,048 | 64 | yes | 26.8 | 30.1 | 52.3 | 1.74x |
+| 4,096 | 64 | yes | 106 | 116 | 183 | 1.57x |
+| 512 | 128 | no | 3.62 | 4.16 | 7.16 | 1.72x |
+| 1,024 | 128 | no | 13.1 | 14.3 | 20.7 | 1.45x |
+| 2,048 | 128 | no | 50.5 | 53.3 | 74.7 | 1.40x |
+| 4,096 | 128 | no | 203 | 214 | 289 | 1.35x |
+| 512 | 128 | yes | 2.14 | 2.65 | 7.09 | 2.68x |
+| 1,024 | 128 | yes | 7.16 | 8.27 | 16.3 | 1.97x |
+| 2,048 | 128 | yes | 28.8 | 30.9 | 48.4 | 1.57x |
+| 4,096 | 128 | yes | 111 | 121 | 169 | 1.39x |
+
+- **On average 1.66x,** and faster at all 16 sizes. Without the copy it's 1.80x. In this race the kernel alone was 1.84x, a little more than in the table above.
+- **The call itself** costs less than 0.5 ms up to 2,048 tokens. The copy makes a call 12% slower on average.
+- **Raw numbers:** `results/core-ultra-7-cpu-from-pytorch.json`.
+
+### A whole small model
+
+[The example's model](../agentic_kernels/example.py): 4 layers, 768 wide, 12 heads, 2,048 tokens, random weights. Only the attention changes. Milliseconds for the whole model, nine starts of one program in which all four take turns.
+
+| Start | `float32`, PyTorch | `bfloat16`, PyTorch | `float16`, PyTorch | `float16`, ours |
+|---:|---:|---:|---:|---:|
+| 1 | 240 | 231 | 233 | 231 |
+| 2 | 146 | 122 | 128 | 111 |
+| 3 | 154 | 122 | 134 | 124 |
+| 4 | 262 | 223 | 238 | 241 |
+| 5 | 146 | 119 | 129 | 112 |
+| 6 | 269 | 232 | 238 | 245 |
+| 7 | 162 | 140 | 142 | 126 |
+| 8 | 170 | 148 | 149 | 132 |
+| 9 | 160 | 134 | 137 | 120 |
+
+- **Against the same model in `float16`: 1.08x** on average, 0.97 to 1.15x by start. The example alone, which runs only these two, gave 1.17x, 1.13x and 1.19x.
+- **Against `float32`: 1.22x,** 1.04 to 1.33x.
+- **Against `bfloat16`: 1.04x,** 0.93 to 1.12x. So for a model that can run in `bfloat16`, there is little to gain.
+- **In three of the nine starts everything was slow,** and ours was no faster than PyTorch. We don't know why.
+- **Raw numbers:** `results/core-ultra-7-cpu-whole-model.json`.

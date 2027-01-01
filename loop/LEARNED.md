@@ -5,10 +5,26 @@ say about the *kernels* is in each project's LOG.md.
 
 | Run | What we learned about the loop | What changed |
 |---|---|---|
+| Flash Attention on a CPU, one agent without help | An agent with nothing from us reached 96% of our best kernel's speed, so this task can't show if help matters | One run with nothing comes first, before any comparison |
 | Flash Attention on a CPU, one agent | The idea from another chip worked at once. Our own race was the weak point | Rivals run in their own program, in their best form, on a quiet computer |
 | Gated DeltaNet as NPU graphs, 3 agents | The chip's compiler decided more than the agents' ideas | The loop says if a graph is right elsewhere, and names the step that goes wrong |
 | Flash Attention, one long run | The first agent found nearly everything. Our tests missed an infinity in the last row | Journal, quick looks and long runs have now been used once. New test |
 | Log-Linear Attention, a trial on CPU and GPUs | Large gains on the CPU were mistakes in the timing | Longer turns, an exact copy in every race, a test for threads that hang |
+
+## Flash Attention on a CPU, one agent without help (January 1, 2027)
+
+**The question:** do another chip's kernel and lessons help an agent? We had planned six runs on the CPU, three with the Intel GPU's kernel and lessons and three with nothing. First came one run with nothing, to
+see if there was any room for help to show. The rule, set before it: if that run reaches 90% of our best CPU kernel, stop.
+
+- **There was no room.** It [reached 96%](../flash-attention/runs/cpu-alone/), the average of three starts (98, 99 and 91%), each over 16 sizes. Its first try was 18.3x as fast as the plain kernel, and the second brought nothing. So we stopped.
+- **It found the same main idea by itself:** two matrix products that keep their sums in registers, over blocks of keys that fit the cache. Our kernel came from an agent that had read the Intel GPU's kernel first.
+- **What this says:** this agent didn't need our notes for this kernel on this CPU. Flash Attention is well known, so the agent may have known good versions already. It's one run with help and one without, so it can't say that help never matters, or what
+  it saves. The run without help also had fewer tries: two instead of four.
+- **Where help could still matter:** where an agent alone falls short, such as a chip with little public code, or a new kind of attention. That has to be checked the same way first.
+
+**What changed:**
+- A comparison starts with one run that gets nothing. Here that one round saved six.
+- The experiment can now take a finished kernel and its lessons as the source, and run its sides in turns.
 
 ## Flash Attention on a CPU, one agent (January 1, 2027)
 
@@ -16,7 +32,7 @@ say about the *kernels* is in each project's LOG.md.
 [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) about its math.
 
 - **It does.** The first try was 19.7x as fast as the plain kernel, and the second gained about 4% more. The final kernel is [1.7x as fast as PyTorch](../flash-attention/RESULTS.md#cpu). We had planned three rounds and
-  stopped after one, because nearly all of the time was already the matrix products themselves. There was no run without the lessons, so we can't say how much they helped.
+  stopped after one, because nearly all of the time was already the matrix products themselves. A later agent without the kernel and lessons [came within 4%](../flash-attention/runs/cpu-alone/).
 - **Two of eight lessons were used,** and both held: work on several rows at once, and time how many. The rest were mostly about things this chip doesn't have.
 - **The question was about a shortcut for the exponential:** is it within 0.0000003? The search found nothing against it in 2,329 inputs, which isn't a proof. It took a second, after eight minutes in line for the
   computer.
