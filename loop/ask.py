@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ASKS = 4  # per round
-SECONDS = 300
+SECONDS = 100
 
 
 def tools():

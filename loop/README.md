@@ -110,7 +110,8 @@ If the same tries rest on several lessons, each says so, because the gain can't 
   has looked at the log and used `accept` or `redo`.
 - It waits while a game or another program is using the computer, and times again if one starts in the middle. Linux can't see the
   Windows side of WSL, so there [AGENT_KERNELS_BUSY](quiet.py) can name a command that prints how busy it is, in percent.
-- One lock keeps two timings from running at once. `AGENT_KERNELS_LOCK` can point at another program's lock.
+- One lock keeps two timings from running at once. `AGENT_KERNELS_LOCK` can point at another program's lock. While the loop waits for a quiet
+  computer, it lets go of the lock. Quick looks and questions only wait for the job that is running, not for a whole line of long ones.
 
 ## The experiment
 

@@ -33,7 +33,7 @@ LEAST = 1.01  # a smaller gain never makes a new best, however quiet the compute
 LOOK = 120  # seconds for one quick look
 LONGEST = 1200  # seconds for one timing. A run lowers it, once it knows how long its start takes
 
-HELD = []  # the lock, while this program has it
+HELD = []  # the locks, while this program has them
 
 
 def now():
@@ -78,24 +78,29 @@ def counted(attempts):
 
 
 @contextlib.contextmanager
-def alone():
+def alone(short=False):
     """Only one test or timing at a time on this computer. AGENT_KERNELS_LOCK can point at the lock
-    of another program that also times things."""
+    of another program that also times things.
+
+    Work of more than about a minute first takes a second lock, and keeps it until it's done. So only
+    one long job at a time waits for the real lock, and short work never stands behind a whole line."""
     path = Path(os.environ.get("AGENT_KERNELS_LOCK", WORK / "chip.lock"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        HELD.append(lock)
+    names = [path] if short else [path.with_name(path.name + ".line"), path]
+    with contextlib.ExitStack() as files:
+        HELD[:] = [files.enter_context(open(name, "w")) for name in names]
         try:
+            for lock in HELD:
+                fcntl.flock(lock, fcntl.LOCK_EX)
             yield
         finally:
-            HELD.remove(lock)
+            HELD.clear()
 
 
 @contextlib.contextmanager
 def aside():
     """Let others use the chip for a moment, then wait in line for it again."""
-    for lock in HELD:
+    for lock in reversed(HELD):
         fcntl.flock(lock, fcntl.LOCK_UN)
     try:
         yield
@@ -241,7 +246,7 @@ def look(folder, case=None):
     if case not in task["cases"]:
         return "Choose one of these sizes: " + ", ".join(f'"{c}"' for c in task["cases"])
     log = run / "looks.jsonl"
-    with alone():
+    with alone(short=True):
         seen = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
         left = about.get("looks", 0) - sum(x["round"] == job["round"] and x["counts"] for x in seen)
         if left <= 0:
@@ -297,7 +302,7 @@ def question(folder, file):
         return f"{file} can't be read: {error}"
     if not tool:
         return about
-    with alone():
+    with alone(short=True):
         seen = ask.read_log(run)
         left = allowed - sum(x["round"] == job["round"] and x["counts"] for x in seen)
         if left <= 0:

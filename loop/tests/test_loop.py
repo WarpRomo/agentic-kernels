@@ -77,6 +77,22 @@ def test_others_get_the_chip_while_the_loop_waits_for_quiet(work, monkeypatch):
     assert seen[0] == (True, True) and not any(f for _, f in seen[1:]) and free()
 
 
+def test_short_work_does_not_stand_behind_long_work(work, monkeypatch):
+    monkeypatch.setenv("AGENT_KERNELS_LOCK", str(work / "the.lock"))
+    wait = "import sys, time; sys.path.insert(0, sys.argv[1]); import attempt\n"
+    wait += "with attempt.alone(short=sys.argv[2] == 'short'): print(sys.argv[2], flush=True)"
+    with open(work / "order", "w") as order:
+        with attempt.alone():
+            jobs = []
+            for kind in ("long", "long", "short"):
+                jobs.append(
+                    subprocess.Popen([sys.executable, "-c", wait, str(LOOP), kind], stdout=order)
+                )
+                time.sleep(1)
+        assert all(j.wait(20) == 0 for j in jobs)
+    assert (work / "order").read_text().split() == ["short", "long", "long"]
+
+
 def test_questions_about_the_math(work, tmp_path, monkeypatch):
     tools = tmp_path / "proofs" / "tools"
     tools.mkdir(parents=True)
