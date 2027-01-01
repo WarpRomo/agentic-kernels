@@ -2,13 +2,14 @@
 
 [rtx5060]
 setup = "How to set it up: gated-deltanet/README.md, under \"Try it\"."
-goal = "The forward pass of Gated DeltaNet, for heads of 128 channels."
-start = "kernels/nvidia/v4_wide_slices.cu"
+goal = "The forward pass of Gated DeltaNet, for heads of 128 channels. The kernel has two functions, and both must stay right: `gated_deltanet`, which is timed, and `gated_deltanet_in_a_model`, for keys and queries that aren't scaled to length 1 yet and that several heads may share."
+start = "kernels/nvidia/v5_agent_loop.cu"
 best = "kernels/nvidia/v5_agent_loop.cu"
 read = ["gdn/reference.py", "gdn/implementations.py", "gdn/inputs.py"]
 compile = "{python} -m gdn.build {kernel} --arch sm_120"
 report = "{python} -m gdn.build {kernel} --arch sm_120 --report"
 check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
+hidden = "{python} -W ignore -m pytest hidden -q -x -p no:cacheprovider --impl {kernel}"  # agents never hear about it
 time = "{python} -W ignore -m bench.bench --rounds {rounds} --impl {kernels} --output {output} --case {cases}"
 cases = ["1x 4096 tokens, 16 heads", "1x 4096 tokens, 32 heads", "1x 32768 tokens, 32 heads", "4x 4096 tokens, 32 heads", "16x 1024 tokens, 16 heads"]
 rounds = 25

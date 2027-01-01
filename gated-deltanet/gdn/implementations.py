@@ -22,19 +22,24 @@ def default_workspace(batch, tokens, heads):
 
 
 def compiled(source: Path, defines=()):
-    function = workspace = None
+    library = None
 
-    def run(q, k, v, gate, beta, state=None):
-        nonlocal function, workspace
-        if function is None:
+    def run(q, k, v, gate, beta, state=None, use_qk_l2norm_in_kernel=False):
+        nonlocal library
+        if library is None:
             library = ctypes.CDLL(str(build(source, device_arch(), defines)))
-            function = library.gated_deltanet
-            workspace = getattr(library, "workspace_bytes", default_workspace)
-            workspace.argtypes, workspace.restype = [ctypes.c_int] * 3, ctypes.c_size_t
-            function.argtypes = [ctypes.c_void_p] * 9 + [ctypes.c_int] * 3
-            function.argtypes += [ctypes.c_float, ctypes.c_void_p]
         batch, tokens, heads, d = v.shape
-        assert q.shape == k.shape == v.shape and d == 128
+        key_heads, name, more = q.shape[2], "", ()
+        if use_qk_l2norm_in_kernel or key_heads != heads:  # the way a model calls it
+            name, more = "_in_a_model", (key_heads, int(use_qk_l2norm_in_kernel))
+        function = getattr(library, f"gated_deltanet{name}")
+        workspace = getattr(library, f"workspace_bytes{name}", default_workspace)
+        if workspace is not default_workspace:
+            workspace.argtypes, workspace.restype = [ctypes.c_int] * 3, ctypes.c_size_t
+        function.argtypes = [ctypes.c_void_p] * 9 + [ctypes.c_int] * (3 + len(more))
+        function.argtypes += [ctypes.c_float, ctypes.c_void_p]
+        assert q.shape == k.shape == (batch, tokens, key_heads, d) and d == 128
+        assert heads % key_heads == 0
         assert q.dtype == k.dtype == v.dtype == beta.dtype == torch.bfloat16
         assert gate.dtype == torch.float32 and gate.shape == beta.shape == (batch, tokens, heads)
         q, k, v, gate, beta = (x.contiguous() for x in (q, k, v, gate, beta))
@@ -46,12 +51,13 @@ def compiled(source: Path, defines=()):
         pointers = (q, k, v, gate, beta, state, out, final, prepared)
         code = function(
             *(None if x is None else x.data_ptr() for x in pointers),
-            *(batch, tokens, heads, d**-0.5, torch.cuda.current_stream().cuda_stream),
+            *(batch, tokens, heads, *more, d**-0.5, torch.cuda.current_stream().cuda_stream),
         )
         if code:
             raise RuntimeError(f"CUDA error {code}")
         return out, final
 
+    run.source = source
     return run
 
 

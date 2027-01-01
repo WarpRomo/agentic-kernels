@@ -20,6 +20,13 @@ def reference(q, k, v, gate, beta, state=None):
     return out, state
 
 
+def as_used(q, k, heads):
+    """q and k as the kernel has to use them if a model hands them over as they are: scaled to
+    length 1, and each head of them for heads / key_heads neighbouring heads of v."""
+    q, k = (x.double() / (x.double().square().sum(-1, True) + 1e-6).sqrt() for x in (q, k))
+    return (x.repeat_interleave(heads // x.shape[2], dim=2) for x in (q, k))
+
+
 def error(result, exact):
     """Typical error, relative to the typical size of an exact value."""
     return ((result.double() - exact).norm() / exact.norm()).item()
