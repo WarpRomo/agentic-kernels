@@ -82,6 +82,37 @@ def test_a_whole_experiment(tmp_path):
     assert "can't show which arm" in page and (tmp_path / "small" / "cpu.svg").exists()
 
 
+def test_a_source_that_is_already_there(tmp_path):
+    (tmp_path / "fast.cu").write_text("8")
+    agent = f"{sys.executable} {LOOP}/tests/fake_agent.py {tmp_path / 'plan'}"
+    about = ABOUT.format(repeats=1)
+    first = tmp_path / "first.toml"  # a run to take lessons from
+    first.write_text(about.replace('["nothing", "kernel", "lessons", "both"]', '["nothing"]'))
+    (tmp_path / "plan").write_text("2 4\n8\n3\n6\n")
+    call(tmp_path, "run", first, "--agent", agent)
+    source = json.loads((tmp_path / "first" / "plan.json").read_text())["runs"][0]["name"]
+    lessons = tmp_path / "first" / source / "lessons.json"
+
+    about = about.replace('["nothing", "kernel", "lessons", "both"]', '["nothing", "both"]')
+    about = about.replace("repeats = 1", "repeats = 3\nturns = true")
+    about = about.replace('[["lessons", "nothing"], ["lessons", "kernel"]]', '[["both", "nothing"]]')
+    about += f'[given.rtx5060]\nkernel = "{tmp_path / "fast.cu"}"\nlessons = "{lessons}"\n'
+    file = tmp_path / "small.toml"
+    file.write_text(about)
+    (tmp_path / "plan").write_text("3 6\n12\n" * 6)
+    assert "Every run is over" in call(tmp_path, "run", file, "--agent", agent)
+    plan = json.loads((tmp_path / "small" / "plan.json").read_text())["runs"]
+    assert [x["arm"] for x in plan] == ["nothing", "both"] * 3
+    for x in plan:
+        folder = tmp_path / "small" / x["name"] / "round-1"
+        kernel, helped = folder / "other-chips/rtx5060/kernel.cu", x["arm"] == "both"
+        assert kernel.exists() == helped and (not helped or kernel.read_text() == "8")
+        assert ("rtx5060/1" in (folder / "notes.md").read_text()) == helped
+    call(tmp_path, "race", file)
+    call(tmp_path, "report", file)
+    assert "Every repeat got the same" in (tmp_path / "small" / "README.md").read_text()
+
+
 def test_looking_outside_stops_it(tmp_path):
     file = tmp_path / "small.toml"
     file.write_text(ABOUT.format(repeats=1))

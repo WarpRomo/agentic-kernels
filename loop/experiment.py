@@ -6,7 +6,8 @@ It prints what to do next, again and again. At the end, `race` with the same fil
 kernels together, and `report` writes results.json, a chart and tables.
 
 First, agents work on the source chips with nothing. Their best kernels and lessons are what the
-arms on the target chip get. Every run has a meaningless name and the order is random, so neither
+arms on the target chip get. Or the file names a kernel and lessons that are already there, for
+each source under [given.<chip>]; then every repeat gets the same ones. Every run has a meaningless name and the order is random, so neither
 the agents nor whoever starts them can tell the arms apart from the names.
 """
 
@@ -39,15 +40,18 @@ import loop
 
 
 def make_plan(about):
-    """Every run, in order. Within a repeat the sources come first, then the arms at random."""
+    """Every run, in order. Within a repeat the sources come first, then the arms at random, or as
+    the file lists them with turns = true."""
     order = random.Random(about["seed"])
     names = order.sample(range(0x1000, 0x10000), 1000)
     plan = []
     for repeat in range(1, about["repeats"] + 1):
-        first = [dict(chip=c, arm="nothing") for c in about["sources"]]
+        given = about.get("given", {})
+        first = [dict(chip=c, arm="nothing") for c in about["sources"] if c not in given]
         rest = [dict(chip=c, arm=a) for c in about["targets"] for a in about["arms"]]
         order.shuffle(first)
-        order.shuffle(rest)
+        if not about.get("turns"):
+            order.shuffle(rest)
         rest = [x for x in rest if x not in first]  # a source's own run is also its "nothing" arm
         plan += [x | dict(repeat=repeat) for x in first + rest]
     return [dict(name=f"{names.pop():x}", **x) for x in plan]
@@ -83,6 +87,9 @@ class Experiment:
             speed, kernel = loop.best(self.run_of(source))
             if speed > 1:
                 kernels.append((source["chip"], kernel))
+        for chip, files in self.about.get("given", {}).items():
+            base += knowledge.load(ROOT / files["lessons"])
+            kernels.append((chip, ROOT / files["kernel"]))
         others = [c for c in self.about["sources"] if c != x["chip"]]
         lessons = knowledge.choose(base, self.project, x["chip"], others)
         for lesson in lessons:  # a source run's name means nothing to an agent
@@ -377,7 +384,8 @@ def compare(runs, about):
     limit = 0.05 / len(main)
     text = f"A main comparison counts as a real difference below {limit:g}, which is 0.05 shared "
     text += f"by {len(main)}. The ratio compares geometric means. "
-    text += "Each repeat has its own source run.\n\n"
+    text += "Every repeat got the same kernel and lessons" if about.get("given") else ""
+    text += ".\n\n" if about.get("given") else "Each repeat has its own source run.\n\n"
     text += "| | Ratio | Chance of a gap this big by luck | Ratio for each source | |\n"
     text += "|---|---:|---:|---|---|\n"
     for one, two in main + others:

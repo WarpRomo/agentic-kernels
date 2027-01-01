@@ -1,0 +1,18 @@
+# Does the Intel GPU's Flash Attention kernel, with its eight lessons, help an agent on a CPU? Fixed before any run.
+
+project = "flash-attention"
+sources = ["intel"]
+targets = ["cpu"]
+arms = ["nothing", "both"]
+main = [["both", "nothing"]]
+turns = true
+repeats = 3
+rounds = 1
+tries = 2
+looks = 4
+starts = 3
+seed = 7
+
+[given.intel]  # the same for every repeat
+kernel = "flash-attention/kernels/intel/v4_long_run.cl"
+lessons = "flash-attention/runs/intel-long/lessons.json"
