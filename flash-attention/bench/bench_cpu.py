@@ -27,6 +27,7 @@ def make(name, inputs, causal):
             return (time.perf_counter() - begin) * 1e3
 
         return run, attention
+    name = name.removesuffix(":again")  # the same kernel a second time shows the noise
     source = Path(name) if name.endswith(".cpp") else next(cpu.KERNELS.glob(f"{name}_*.cpp"))
     kernel = cpu.Kernel(source.resolve())
 

@@ -1,16 +1,20 @@
 # Flash Attention, written by AI agents
 
-This is attention, the core step of every transformer, written from scratch by Claude Code for two different
-chips. On an NVIDIA GPU it keeps up with PyTorch's best kernels. On an Intel laptop GPU it's 1.3 to 2.0x faster
-than PyTorch.
+This is attention, the core step of every transformer, written from scratch by AI agents for three
+chips. On an NVIDIA GPU it keeps up with PyTorch's best kernels. It's faster than PyTorch on an Intel laptop GPU (1.3 to 2.0x) and
+on a laptop CPU (1.3 to 3.5x).
 
-![Speed compared with PyTorch](results/chart.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/chart-dark.svg">
+  <img alt="Speed compared with PyTorch" src="results/chart-light.svg" width="600">
+</picture>
 
 | Chip | Compared with | Faster | About the same (within 2%) | Slower |
 |---|---|---:|---:|---:|
 | NVIDIA GPU (RTX 5060 Laptop) | PyTorch's Flash Attention | 9 | 9 | 2 |
 | NVIDIA GPU (RTX 5060 Laptop) | PyTorch's cuDNN kernel | 10 | 7 | 3 |
 | Intel GPU (built into a Core Ultra 7 255HX) | PyTorch | 16 | 0 | 0 |
+| CPU (Core Ultra 7 255HX) | PyTorch | 16 | 0 | 0 |
 
 ## Who wrote what
 
@@ -19,11 +23,15 @@ than PyTorch.
 | NVIDIA GPU v1 to v4, Intel GPU v0 to v2 | Claude Code, directly in one session |
 | **Intel GPU v3, the best for 64 channels** | [The agent loop](../loop/): three agents, two rounds, 24 attempts, starting from v2 |
 | **Intel GPU v4, the best for 128 channels with a causal mask** | [The agent loop, one long run](runs/intel-long/): two agents one after the other, 11 attempts, starting from the plain v0 |
+| **CPU v1** | [The agent loop](runs/cpu/): one agent, two tries, starting from the plain v0, with the Intel GPU's kernel and lessons to read |
 
 On the Intel GPU, v2 lost to PyTorch in 4 of 16 tests. So three agents got that kernel, the finished NVIDIA one and the lessons from
 both, and were asked to fix the slow cases:
 
-![Speed of every attempt, compared with v2](runs/intel/attempts.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="runs/intel/attempts-dark.svg">
+  <img alt="Speed of every attempt, compared with v2" src="runs/intel/attempts-light.svg" width="600">
+</picture>
 
 The big win was simple: ask memory for 512 bytes at a time, not 32. Fitting more rows into each thread helped at first,
 but not once the reads were fixed. [Every attempt](runs/intel/) is saved, with its idea and code.
@@ -34,6 +42,9 @@ slower at 64. [What they tried, and their journals](runs/intel-long/)
 
 **Fixed after the run:** v4 turned an infinity in the last row of V into NaN when the length isn't a multiple of 16. Finite inputs were never
 affected, and v0 to v3 never had this fault. [What was wrong](LOG.md#a-fault-that-every-test-missed)
+
+**On a CPU.** One agent got the plain CPU kernel, plus the Intel GPU's kernel and its eight lessons. Its first try was already 19.7x as fast as the plain kernel. It moved the main idea over: work on
+several rows at once, so that every value read from memory is used several times. Six of the eight lessons weren't tried. [What it tried and learned](runs/cpu/)
 
 ## The idea
 
@@ -80,10 +91,13 @@ For an Intel GPU, install PyTorch from `https://download.pytorch.org/whl/xpu` al
 Intel's [GPU runtime](https://github.com/intel/compute-runtime/releases). Then run
 `python -m pytest` and `python -m bench.bench_intel`.
 
+For a CPU, install PyTorch from `https://download.pytorch.org/whl/cpu`, then run `CHIP=cpu python -m pytest` and `CHIP=cpu python -m bench.bench_cpu`. The CPU needs AVX2, FMA and F16C.
+
 ## How it was measured
 
 - Every kernel gets the same random inputs, and takes turns in random order so heat affects all alike.
-- The numbers are medians of 30 rounds on the NVIDIA GPU and 12 on the Intel GPU, from 512 to 8,192 tokens (4,096 on the Intel GPU).
+- The numbers are medians of 30 rounds on the NVIDIA GPU and 12 on the Intel GPU and 45 on the CPU, from 512 to 8,192 tokens (4,096 on the Intel GPU and the CPU).
+- On the CPU, our kernel and PyTorch ran in separate programs, so that their threads couldn't get in each other's way.
 - Our kernels have to pass every test against an exact 64-bit answer before they're timed.
 - On NVIDIA, the same kernel timed twice differed by at most 0.9%.
 
@@ -95,8 +109,9 @@ Every number is in [RESULTS.md](RESULTS.md).
   what this GPU can do, so nobody can win by much.
 - **Intel GPU:** not slower in any of the 16 tests. But PyTorch may not be tuned for this chip, so the lead could shrink on
   other Intel GPUs.
+- **CPU:** not slower in any of the 16 tests. The lead is smallest without a mask at 4,096 tokens, and smaller in PyTorch's fastest runs. [The numbers](RESULTS.md#cpu)
 - **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on the Intel GPU.
-- Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on the Intel GPU). No dropout, padding mask or gradients.
+- Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on the Intel GPU and the CPU). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
 - Random inputs, one layer at a time. No whole model was timed.
 
@@ -109,7 +124,8 @@ Every number is in [RESULTS.md](RESULTS.md).
 | `kernels/intel/v0_plain.cl` | The formula, written the obvious way. New runs of the loop on the Intel GPU start here |
 | `kernels/intel/v3_agent_loop.cl` | Best on the Intel GPU for 64 channels |
 | `kernels/intel/v4_long_run.cl` | Best on the Intel GPU for 128 channels with a causal mask |
-| `runs/intel/`, `runs/intel-long/` | Everything the agents tried |
+| `kernels/cpu/v1_agents.cpp` | The best CPU kernel |
+| `runs/intel/`, `runs/intel-long/`, `runs/cpu/` | Everything the agents tried |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, including what failed |
 | `attention/reference.py` | The exact answer in 64-bit floats |

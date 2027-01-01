@@ -77,6 +77,7 @@ class Kernel:
 
     def __call__(self, q, k, v, causal=False):
         assert q.dtype == k.dtype == v.dtype == torch.float16 and q.shape[-1] in (64, 128)
+        assert k.shape == v.shape == (*q.shape[:2], k.shape[2], q.shape[3]) and k.shape[2] > 0
         buffers = self.upload(q, k, v)
         out, (first, last) = self.launch(buffers, q.shape, k.shape[2], causal)
         result = np.empty(q.shape, dtype=np.float16)

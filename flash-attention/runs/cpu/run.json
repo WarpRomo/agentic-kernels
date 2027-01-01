@@ -1,0 +1,13 @@
+{
+ "project": "flash-attention",
+ "chip": "cpu",
+ "rounds": 3,
+ "tries": 4,
+ "patience": 2,
+ "looks": 8,
+ "journal": false,
+ "asks": 4,
+ "longest": 304,
+ "extra_letters": 26203,
+ "began": "2026-12-31 22:22:38 -0800"
+}

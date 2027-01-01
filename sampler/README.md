@@ -4,7 +4,10 @@ When a language model picks its next token, this step throws out the unlikely on
 kernel in vLLM, a widely used LLM server, ours is 1.2 to 1.7x faster when many tokens stay in the running,
 and usually a little slower when few do.
 
-![Speed compared with vLLM](results/chart.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/chart-dark.svg">
+  <img alt="Speed compared with vLLM" src="results/chart-light.svg" width="600">
+</picture>
 
 | Case | Ours vs vLLM |
 |---|---|

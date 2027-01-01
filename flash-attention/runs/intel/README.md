@@ -4,7 +4,10 @@
 
 To run one of these files that has no `// ROWS` line, add `// ROWS 64:7 128:5`. That was the default at the time.
 
-![Speed of every attempt](attempts.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="attempts-dark.svg">
+  <img alt="Speed of every attempt" src="attempts-light.svg" width="600">
+</picture>
 
 | # | Round | Agent | Idea | Result |
 |---:|---:|---:|---|---|

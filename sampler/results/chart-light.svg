@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 338" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Speed compared with vLLM, one dot per test</title>
+<rect width="600" height="338" fill="#ffffff"/>
+<text x="16.0" y="30.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">Speed compared with vLLM, one dot per test</text>
+<line x1="222.0" y1="54.0" x2="222.0" y2="284.0" stroke="#dedede" stroke-width="1"/>
+<text x="222.0" y="304.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">0x</text>
+<line x1="399.0" y1="54.0" x2="399.0" y2="284.0" stroke="#dedede" stroke-width="1"/>
+<text x="399.0" y="304.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">1x</text>
+<line x1="576.0" y1="54.0" x2="576.0" y2="284.0" stroke="#dedede" stroke-width="1"/>
+<text x="576.0" y="304.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">2x</text>
+<line x1="399.0" y1="54.0" x2="399.0" y2="284.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="389.0" y="326.0" font-size="14" fill="#5c5c5c" text-anchor="end" font-weight="400">← ours slower</text>
+<text x="409.0" y="326.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">ours faster →</text>
+<text x="16.0" y="93.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Many tokens kept</text>
+<text x="16.0" y="112.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">about 17,000</text>
+<circle cx="441.3" cy="95.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="444.4" cy="85.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="513.6" cy="95.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="527.5" cy="95.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="16.0" y="167.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Few tokens kept</text>
+<text x="16.0" y="186.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">3 to 50, the usual case</text>
+<circle cx="372.6" cy="169.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="373.9" cy="159.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="376.4" cy="179.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="385.1" cy="169.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="386.9" cy="159.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="387.0" cy="179.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="387.1" cy="149.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="387.7" cy="189.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="390.9" cy="139.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="391.3" cy="199.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="393.1" cy="199.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="405.2" cy="169.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="16.0" y="241.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">One token forced</text>
+<text x="16.0" y="260.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">one huge score</text>
+<circle cx="242.1" cy="243.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="266.3" cy="243.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+</svg>

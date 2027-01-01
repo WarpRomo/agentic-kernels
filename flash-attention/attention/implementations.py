@@ -25,6 +25,7 @@ def compiled(source: Path, defines=()):
         batch, heads, q_length, d = q.shape
         kv_length = k.shape[2]
         assert k.shape == v.shape == (batch, heads, kv_length, d) and d in (64, 128)
+        assert kv_length > 0
         assert q.dtype == k.dtype == v.dtype and q.dtype in (torch.bfloat16, torch.float16)
         q, k, v = q.contiguous(), k.contiguous(), v.contiguous()
         out = torch.empty_like(q)

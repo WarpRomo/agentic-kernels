@@ -23,7 +23,10 @@ This is the run on the Intel GPU: three agents, two rounds, 24 tries. Each dot i
 started from. [Every try, with its idea and code](../flash-attention/runs/intel/). [A later run](../flash-attention/runs/intel-long/) began at the plain kernel
 and got as far in 11 tries.
 
-![Speed of every try on the Intel GPU](../flash-attention/runs/intel/attempts.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../flash-attention/runs/intel/attempts-dark.svg">
+  <img alt="Speed of every try on the Intel GPU" src="../flash-attention/runs/intel/attempts-light.svg" width="600">
+</picture>
 
 ## What has been tried
 

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Speed of every try</title>
+<rect width="600" height="340" fill="#0d1117"/>
+<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Speed of every try, compared with the start</text>
+<line x1="62.0" y1="242.3" x2="500.0" y2="242.3" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="247.3" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">0.7x</text>
+<line x1="62.0" y1="194.3" x2="500.0" y2="194.3" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="199.3" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">0.8x</text>
+<line x1="62.0" y1="146.2" x2="500.0" y2="146.2" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="151.2" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">0.9x</text>
+<line x1="62.0" y1="98.2" x2="500.0" y2="98.2" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="103.2" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">1.0x</text>
+<text x="54.0" y="285.0" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">failed</text>
+<text x="171.5" y="308.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Round 1</text>
+<text x="390.5" y="308.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Round 2</text>
+<line x1="281.0" y1="60.0" x2="281.0" y2="294.0" stroke="#30363d" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="281.0" y="330.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Tries, in order</text>
+<path d="M62 98.2 H71.1 V91.8 H89.4 H107.6 H125.9 H144.1 H162.4 H180.6 H198.9 H217.1 H235.4 H253.6 H271.9 H290.1 H308.4 V89.1 H326.6 V84.0 H344.9 H363.1 H381.4 H399.6 H417.9 H436.1 H454.4 H472.6 H490.9 V78.6 H500" fill="none" stroke="#338ced" stroke-width="2"/>
+<text x="508.0" y="77.6" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">best</text>
+<text x="508.0" y="96.6" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">1.04x</text>
+<circle cx="71.1" cy="91.8" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<path d="M85.4 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<circle cx="107.6" cy="100.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="125.9" cy="159.7" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="144.1" cy="118.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<path d="M158.4 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M176.6 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<circle cx="198.9" cy="204.3" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<path d="M213.1 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M231.4 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<circle cx="253.6" cy="111.5" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="271.9" cy="121.7" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="290.1" cy="169.5" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="308.4" cy="89.1" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="326.6" cy="84.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="344.9" cy="108.7" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="363.1" cy="114.8" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="381.4" cy="193.9" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="399.6" cy="87.2" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="417.9" cy="233.4" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="436.1" cy="117.7" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="454.4" cy="85.6" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="472.6" cy="107.1" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="490.9" cy="78.6" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+</svg>

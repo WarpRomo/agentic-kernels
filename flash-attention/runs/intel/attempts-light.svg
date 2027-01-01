@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Speed of every try</title>
+<rect width="600" height="340" fill="#ffffff"/>
+<text x="16.0" y="30.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">Speed of every try, compared with the start</text>
+<line x1="62.0" y1="248.6" x2="500.0" y2="248.6" stroke="#dedede" stroke-width="1"/>
+<text x="54.0" y="253.6" font-size="14" fill="#5c5c5c" text-anchor="end" font-weight="400">0.5x</text>
+<line x1="62.0" y1="178.7" x2="500.0" y2="178.7" stroke="#dedede" stroke-width="1"/>
+<text x="54.0" y="183.7" font-size="14" fill="#5c5c5c" text-anchor="end" font-weight="400">1.0x</text>
+<line x1="62.0" y1="108.8" x2="500.0" y2="108.8" stroke="#dedede" stroke-width="1"/>
+<text x="54.0" y="113.8" font-size="14" fill="#5c5c5c" text-anchor="end" font-weight="400">1.5x</text>
+<text x="54.0" y="285.0" font-size="14" fill="#5c5c5c" text-anchor="end" font-weight="400">failed</text>
+<text x="171.5" y="308.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">Round 1</text>
+<text x="390.5" y="308.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">Round 2</text>
+<line x1="281.0" y1="60.0" x2="281.0" y2="294.0" stroke="#dedede" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="281.0" y="330.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">Tries, in order</text>
+<path d="M62 178.7 H71.1 V153.4 H89.4 V126.5 H107.6 H125.9 H144.1 H162.4 H180.6 V93.6 H198.9 H217.1 H235.4 H253.6 H271.9 V92.4 H290.1 H308.4 H326.6 H344.9 V78.6 H363.1 H381.4 H399.6 H417.9 H436.1 H454.4 H472.6 H490.9 H500" fill="none" stroke="#257de0" stroke-width="2"/>
+<text x="508.0" y="77.6" font-size="16" fill="#191919" text-anchor="start" font-weight="600">best</text>
+<text x="508.0" y="96.6" font-size="16" fill="#191919" text-anchor="start" font-weight="400">1.72x</text>
+<circle cx="71.1" cy="153.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="89.4" cy="126.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="107.6" cy="141.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="125.9" cy="162.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<path d="M140.1 276 l8 8 m0 -8 l-8 8" stroke="#8c8c8c" stroke-width="2"/>
+<circle cx="162.4" cy="139.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="180.6" cy="93.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="198.9" cy="142.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="217.1" cy="140.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="235.4" cy="142.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="253.6" cy="128.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="271.9" cy="92.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="290.1" cy="106.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="308.4" cy="100.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="326.6" cy="105.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="344.9" cy="78.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="363.1" cy="108.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="381.4" cy="98.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="399.6" cy="100.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="417.9" cy="233.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="436.1" cy="104.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="454.4" cy="99.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="472.6" cy="209.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="490.9" cy="83.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+</svg>

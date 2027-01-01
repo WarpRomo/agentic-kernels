@@ -4,93 +4,81 @@ python loop/report.py work/first
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 import knowledge
 from attempt import read_log
 
-WIDTH, HEIGHT, LEFT, RIGHT, TOP, BOTTOM = 760, 360, 60, 110, 60, 78
-BLUE, GRAY, INK, SOFT = "#257de0", "#9a9a9a", "#191919", "#666666"
+sys.path.append(str(Path(__file__).parent.parent / "tools"))
+import look  # noqa: E402
 
 WHY = dict(wrong="wrong answers", compile="doesn't compile", timing="failed the benchmark")
 
 
-def text(x, y, words, size=12, color=SOFT, anchor="middle", weight=400):
-    return (
-        f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}" '
-        f'text-anchor="{anchor}" font-weight="{weight}">{words}</text>'
-    )
-
-
-def chart(log):
-    """A dot for each attempt, a cross for each failure, and a line for the best so far."""
+def chart(log, path):
+    """A dot for each attempt, a cross for each failure, and a line for the best so far.
+    Returns the lines for a README."""
+    height, left, right, top, bottom = 340, 62, 100, 60, 74
+    end = look.WIDTH - right
     speeds = [a["speed"] for a in log if a["speed"]] + [1.0]
     pad = max(0.02, (max(speeds) - min(speeds)) * 0.12)
     low, high = min(speeds) - pad, max(speeds) + pad
-    failed_y, floor = HEIGHT - BOTTOM + 14, HEIGHT - BOTTOM - 14
-    step = (WIDTH - LEFT - RIGHT) / len(log)
+    failed, floor = height - bottom + 14, height - bottom - 14
+    step = (end - left) / len(log)
+    size = next(s for s in (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10) if (high - low) / s <= 5)
 
     def x(i):
-        return LEFT + step * (i + 0.5)
+        return left + step * (i + 0.5)
 
     def y(speed):
-        return floor - (speed - low) / (high - low) * (floor - TOP)
+        return floor - (speed - low) / (high - low) * (floor - top)
 
-    svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" '
-        'font-family="system-ui, -apple-system, Segoe UI, sans-serif">',
-        f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>',
-        text(16, 28, "Speed of every attempt, compared with the start", 17, INK, "start", 600),
-    ]
-    size = next(s for s in (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5) if (high - low) / s <= 6)
-    for i in range(int(low / size), int(high / size) + 1):
-        if low <= i * size <= high:
-            level = y(i * size)
-            svg.append(
-                f'<line x1="{LEFT}" x2="{WIDTH - RIGHT}" y1="{level:.1f}" y2="{level:.1f}" '
-                f'stroke="{SOFT if abs(i * size - 1) < 1e-9 else "#e7e7e7"}"/>'
-            )
-            svg.append(text(LEFT - 8, level + 4, f"{i * size:.2f}x", anchor="end"))
-    svg.append(text(LEFT - 8, failed_y + 4, "failed", anchor="end"))
+    def small(c, x, y, words, anchor="middle"):
+        return look.text(c, x, y, words, look.SMALL, c.soft, anchor)
 
-    for i, a in enumerate(log):  # a gap and a label where a new round starts
-        if i == 0 or a["round"] != log[i - 1]["round"]:
-            count = sum(b["round"] == a["round"] for b in log)
-            middle = x(i) + step * (count - 1) / 2
-            svg.append(text(middle, HEIGHT - 30, f"Round {a['round']}"))
-            if i:
-                edge = x(i) - step / 2
-                svg.append(
-                    f'<line x1="{edge:.1f}" x2="{edge:.1f}" y1="{TOP}" y2="{HEIGHT - 44}" '
-                    'stroke="#c2c2c2" stroke-dasharray="3 3"/>'
+    def draw(c):
+        parts = [look.title(c, "Speed of every try, compared with the start")]
+        for i in range(int(low / size), int(high / size) + 1):
+            if low <= i * size <= high:
+                level = y(i * size)
+                parts.append(look.line(c, left, level, end, level))
+                digits = 0 if size >= 1 else 1 if size >= 0.1 else 2
+                parts.append(small(c, left - 8, level + 5, f"{i * size:.{digits}f}x", "end"))
+        if len(speeds) <= len(log):
+            parts.append(small(c, left - 8, failed + 5, "failed", "end"))
+        for i, a in enumerate(log):  # a gap and a label where a new round starts
+            if i == 0 or a["round"] != log[i - 1]["round"]:
+                count = sum(b["round"] == a["round"] for b in log)
+                middle = x(i) + step * (count - 1) / 2
+                parts.append(small(c, middle, height - 32, f"Round {a['round']}"))
+                if i:
+                    edge = x(i) - step / 2
+                    parts.append(look.line(c, edge, top, edge, height - 46, dashed=True))
+        parts.append(small(c, (left + end) / 2, height - 10, "Tries, in order"))
+
+        best, path = 1.0, f"M{left} {y(1.0):.1f}"
+        for i, a in enumerate(log):
+            path += f" H{x(i):.1f}"
+            if a["kept"]:
+                best = a["speed"]
+                path += f" V{y(best):.1f}"
+        path += f" H{end}"
+        parts.append(f'<path d="{path}" fill="none" stroke="{c.ours}" stroke-width="2"/>')
+        parts.append(look.text(c, end + 8, y(best) - 1, "best", bold=True))
+        parts.append(look.text(c, end + 8, y(best) + 18, f"{best:.2f}x"))
+        for i, a in enumerate(log):
+            if a["speed"]:
+                parts.append(look.dot(c, x(i), y(a["speed"])))
+            else:
+                parts.append(
+                    f'<path d="M{x(i) - 4:.1f} {failed - 4} l8 8 m0 -8 l-8 8" '
+                    f'stroke="{c.other}" stroke-width="2"/>'
                 )
-    svg.append(text((LEFT + WIDTH - RIGHT) / 2, HEIGHT - 10, "Attempts, in order"))
+        return parts
 
-    best, path = 1.0, f"M{LEFT} {y(1.0):.1f}"
-    for i, a in enumerate(log):
-        path += f" H{x(i):.1f}"
-        if a["kept"]:
-            best = a["speed"]
-            path += f" V{y(best):.1f}"
-    path += f" H{WIDTH - RIGHT}"
-    svg.append(f'<path d="{path}" fill="none" stroke="{BLUE}" stroke-width="2"/>')
-    svg.append(text(WIDTH - RIGHT + 8, y(best) - 2, "best so far", 12, INK, "start", 600))
-    svg.append(text(WIDTH - RIGHT + 8, y(best) + 14, f"{best:.2f}x", 12, INK, "start"))
-    for i, a in enumerate(log):
-        idea = a["idea"].replace("&", "&amp;").replace("<", "&lt;")
-        if a["speed"]:
-            svg.append(
-                f'<circle cx="{x(i):.1f}" cy="{y(a["speed"]):.1f}" r="5" fill="{BLUE}" '
-                f'stroke="#ffffff" stroke-width="2"><title>{idea}: {a["speed"]:.3f}x</title>'
-                "</circle>"
-            )
-        else:
-            left, top = x(i) - 4, failed_y - 4
-            svg.append(
-                f'<path d="M{left:.1f} {top} l8 8 m0 -8 l-8 8" stroke="{GRAY}" stroke-width="2">'
-                f"<title>{idea}: failed</title></path>"
-            )
-    return "\n".join([*svg, "</svg>\n"])
+    look.save(path, height, draw, "Speed of every try")
+    return look.readme(path.name, "Speed of every try")
 
 
 def table(log):
@@ -115,11 +103,11 @@ def main():
     log = read_log(run)
     if not log:
         raise SystemExit(f"{run} has no tries to show.")
-    (run / "attempts.svg").write_text(chart(log), encoding="utf-8")
+    picture = chart(log, run / "attempts")
     passed = [a for a in log if a["speed"]]
     page = f"# What the agents tried\n\n{len(log)} attempts, {len(log) - len(passed)} failed. "
     page += "Speeds are compared with the kernel the run started from, in quick timings.\n\n"
-    page += f"![Speed of every attempt](attempts.svg)\n\n{table(log)}\n"
+    page += f"{picture}\n\n{table(log)}\n"
     page += f"## What the agents learned\n\n{knowledge.write(knowledge.load(run / 'lessons.json'))}"
     (run / "README.md").write_text(page, encoding="utf-8")
     best = ([1.0] + [a["speed"] for a in log if a["kept"]])[-1]

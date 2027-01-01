@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Speed of every try</title>
+<rect width="600" height="340" fill="#0d1117"/>
+<text x="16.0" y="30.0" font-size="19" fill="#efefef" text-anchor="start" font-weight="600">Speed of every try, compared with the start</text>
+<line x1="62.0" y1="242.8" x2="500.0" y2="242.8" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="247.8" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">0x</text>
+<line x1="62.0" y1="195.7" x2="500.0" y2="195.7" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="200.7" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">5x</text>
+<line x1="62.0" y1="148.6" x2="500.0" y2="148.6" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="153.6" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">10x</text>
+<line x1="62.0" y1="101.4" x2="500.0" y2="101.4" stroke="#30363d" stroke-width="1"/>
+<text x="54.0" y="106.4" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">15x</text>
+<text x="54.0" y="285.0" font-size="14" fill="#a8a8a8" text-anchor="end" font-weight="400">failed</text>
+<text x="153.2" y="308.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Round 1</text>
+<text x="372.2" y="308.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Round 2</text>
+<line x1="244.5" y1="60.0" x2="244.5" y2="294.0" stroke="#30363d" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="281.0" y="330.0" font-size="14" fill="#a8a8a8" text-anchor="middle" font-weight="400">Tries, in order</text>
+<path d="M62 233.4 H80.2 H116.8 H153.2 H189.8 V105.2 H226.2 H262.8 H299.2 H335.8 H372.2 H408.8 V85.0 H445.2 V78.6 H481.8 H500" fill="none" stroke="#338ced" stroke-width="2"/>
+<text x="508.0" y="77.6" font-size="16" fill="#efefef" text-anchor="start" font-weight="600">best</text>
+<text x="508.0" y="96.6" font-size="16" fill="#efefef" text-anchor="start" font-weight="400">17.42x</text>
+<path d="M76.2 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M112.8 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M149.2 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<circle cx="189.8" cy="105.2" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="226.2" cy="111.7" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<path d="M258.8 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M295.2 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M331.8 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<path d="M368.2 276 l8 8 m0 -8 l-8 8" stroke="#858585" stroke-width="2"/>
+<circle cx="408.8" cy="85.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="445.2" cy="78.6" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="481.8" cy="99.0" r="5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+</svg>

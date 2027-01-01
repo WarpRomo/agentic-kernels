@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 236" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Before: every query reads all the data again. After: six queries share one read.</title>
+<rect width="600" height="236" fill="#ffffff"/>
+<text x="16.0" y="30.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">Read the data once for several words, not once per word</text>
+<text x="16.0" y="66.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Before: 6 words, 6 trips</text>
+<rect x="16.0" y="84.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<line x1="40.0" y1="92.0" x2="166.0" y2="92.0" stroke="#8c8c8c" stroke-width="2"/>
+<path d="M160 87 l7 5 l-7 5" fill="none" stroke="#8c8c8c" stroke-width="2"/>
+<rect x="16.0" y="108.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<line x1="40.0" y1="116.0" x2="166.0" y2="116.0" stroke="#8c8c8c" stroke-width="2"/>
+<path d="M160 111 l7 5 l-7 5" fill="none" stroke="#8c8c8c" stroke-width="2"/>
+<rect x="16.0" y="132.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<line x1="40.0" y1="140.0" x2="166.0" y2="140.0" stroke="#8c8c8c" stroke-width="2"/>
+<path d="M160 135 l7 5 l-7 5" fill="none" stroke="#8c8c8c" stroke-width="2"/>
+<rect x="16.0" y="156.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<line x1="40.0" y1="164.0" x2="166.0" y2="164.0" stroke="#8c8c8c" stroke-width="2"/>
+<path d="M160 159 l7 5 l-7 5" fill="none" stroke="#8c8c8c" stroke-width="2"/>
+<rect x="16.0" y="180.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<line x1="40.0" y1="188.0" x2="166.0" y2="188.0" stroke="#8c8c8c" stroke-width="2"/>
+<path d="M160 183 l7 5 l-7 5" fill="none" stroke="#8c8c8c" stroke-width="2"/>
+<rect x="16.0" y="204.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<line x1="40.0" y1="212.0" x2="166.0" y2="212.0" stroke="#8c8c8c" stroke-width="2"/>
+<path d="M160 207 l7 5 l-7 5" fill="none" stroke="#8c8c8c" stroke-width="2"/>
+<rect x="178.0" y="84.0" width="96.0" height="136.0" rx="4" fill="#dedede"/>
+<text x="226.0" y="148.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="400">memory</text>
+<text x="226.0" y="166.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">(slow)</text>
+<text x="322.0" y="66.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">After: 6 words, 1 trip</text>
+<rect x="322.0" y="84.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<rect x="322.0" y="108.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<rect x="322.0" y="132.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<rect x="322.0" y="156.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<rect x="322.0" y="180.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<rect x="322.0" y="204.0" width="16.0" height="16.0" rx="4" fill="#257de0"/>
+<path d="M346 84 q8 0 8 8 v44 q0 8 8 8 q-8 0 -8 8 v44 q0 8 -8 8" fill="none" stroke="#257de0" stroke-width="2"/>
+<line x1="368.0" y1="144.0" x2="472.0" y2="144.0" stroke="#257de0" stroke-width="3"/>
+<path d="M465 138 l8 6 l-8 6" fill="none" stroke="#257de0" stroke-width="3"/>
+<rect x="484.0" y="84.0" width="96.0" height="136.0" rx="4" fill="#dedede"/>
+<text x="532.0" y="148.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="400">memory</text>
+<text x="532.0" y="166.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">(slow)</text>
+</svg>

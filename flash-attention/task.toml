@@ -7,6 +7,7 @@ hidden = "{python} -W ignore -m pytest hidden -q -x -p no:cacheprovider --impl {
 
 [cpu]
 start = "kernels/cpu/v0_plain.cpp"
+best = "kernels/cpu/v1_agents.cpp"
 read = ["attention/reference.py", "attention/cpu.py"]
 compile = "{python} -m attention.build {kernel} --arch cpu"
 report = "{python} -m attention.build {kernel} --arch cpu --report"

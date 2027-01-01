@@ -5,9 +5,27 @@ say about the *kernels* is in each project's LOG.md.
 
 | Run | What we learned about the loop | What changed |
 |---|---|---|
+| Flash Attention on a CPU, one agent | The idea from another chip worked at once. Our own race was the weak point | Rivals run in their own program, in their best form, on a quiet computer |
 | Gated DeltaNet as NPU graphs, 3 agents | The chip's compiler decided more than the agents' ideas | The loop says if a graph is right elsewhere, and names the step that goes wrong |
 | Flash Attention, one long run | The first agent found nearly everything. Our tests missed an infinity in the last row | Journal, quick looks and long runs have now been used once. New test |
 | Log-Linear Attention, a trial on CPU and GPUs | Large gains on the CPU were mistakes in the timing | Longer turns, an exact copy in every race, a test for threads that hang |
+
+## Flash Attention on a CPU, one agent (January 1, 2027)
+
+**The question:** does the whole way work from another chip's kernel and lessons to a CPU kernel that holds up against PyTorch? It was also the first run in which an agent could ask
+[agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) about its math.
+
+- **It does.** The first try was 19.7x as fast as the plain kernel, and the second gained about 4% more. The final kernel is [1.7x as fast as PyTorch](../flash-attention/RESULTS.md#cpu). We had planned three rounds and
+  stopped after one, because nearly all of the time was already the matrix products themselves. There was no run without the lessons, so we can't say how much they helped.
+- **Two of eight lessons were used,** and both held: work on several rows at once, and time how many. The rest were mostly about things this chip doesn't have.
+- **The question was about a shortcut for the exponential:** is it within 0.0000003? The search found nothing against it in 2,329 inputs, which isn't a proof. It took a second, after eight minutes in line for the
+  computer.
+- **Our race against PyTorch had to be done again.** A game was running during the first one, and the race hadn't used the loop's own check for a quiet computer.
+
+**What changed:**
+- Short jobs, such as questions and quick timings, don't wait behind a line of long ones.
+- Races against a public kernel use the same quiet check as the loop. On a CPU each kernel runs in a program of its own, and we also try the rival's other builds and thread counts.
+- A second agent read the finished kernel to find inputs that break it. The kernel held, but our code around it accepted shapes that don't fit. They are refused now, and there is a test for it.
 
 ## Gated DeltaNet as OpenVINO graphs on the Intel NPU (December 31, 2026)
 

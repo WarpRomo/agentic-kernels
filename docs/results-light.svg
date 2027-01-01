@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 394" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Average speed of our kernels compared with the best public ones</title>
+<rect width="600" height="394" fill="#ffffff"/>
+<text x="16.0" y="30.0" font-size="19" fill="#191919" text-anchor="start" font-weight="600">How fast our kernels are, on average</text>
+<text x="16.0" y="91.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Flash Attention, Intel GPU</text>
+<text x="16.0" y="109.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">compared with PyTorch</text>
+<path d="M262.0 83.0 h229.5 q4 0 4 4 v12 q0 4 -4 4 h-229.5 z" fill="#257de0"/>
+<text x="16.0" y="143.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Flash Attention, CPU</text>
+<text x="16.0" y="161.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">compared with PyTorch</text>
+<path d="M262.0 135.0 h235.3 q4 0 4 4 v12 q0 4 -4 4 h-235.3 z" fill="#257de0"/>
+<text x="16.0" y="195.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Flash Attention, NVIDIA GPU</text>
+<text x="16.0" y="213.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">compared with PyTorch</text>
+<path d="M262.0 187.0 h134.4 q4 0 4 4 v12 q0 4 -4 4 h-134.4 z" fill="#257de0"/>
+<text x="16.0" y="247.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Gated DeltaNet, NVIDIA GPU</text>
+<text x="16.0" y="265.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">compared with FlashQLA</text>
+<path d="M262.0 239.0 h149.7 q4 0 4 4 v12 q0 4 -4 4 h-149.7 z" fill="#257de0"/>
+<text x="16.0" y="299.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Sampler, NVIDIA GPU</text>
+<text x="16.0" y="317.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">vLLM, many tokens kept</text>
+<path d="M262.0 291.0 h196.2 q4 0 4 4 v12 q0 4 -4 4 h-196.2 z" fill="#257de0"/>
+<text x="16.0" y="351.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">Sampler, NVIDIA GPU</text>
+<text x="16.0" y="369.0" font-size="14" fill="#5c5c5c" text-anchor="start" font-weight="400">vLLM, few tokens kept</text>
+<path d="M262.0 343.0 h124.0 q4 0 4 4 v12 q0 4 -4 4 h-124.0 z" fill="#257de0"/>
+<line x1="400.0" y1="70.0" x2="400.0" y2="384.0" stroke="#191919" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="400.0" y="62.0" font-size="14" fill="#5c5c5c" text-anchor="middle" font-weight="400">same speed</text>
+<text x="503.5" y="99.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">1.7x</text>
+<text x="509.3" y="151.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">1.7x</text>
+<text x="408.4" y="203.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">1.00x</text>
+<text x="423.7" y="255.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">1.11x</text>
+<text x="470.2" y="307.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">1.5x</text>
+<text x="408.0" y="359.0" font-size="16" fill="#191919" text-anchor="start" font-weight="600">0.93x</text>
+</svg>

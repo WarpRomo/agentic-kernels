@@ -131,3 +131,13 @@ def test_big_output(run):
     out = run(q, k, v, False)
     typical, _ = errors(out[:, -1:], reference(q[:, -1:], k[:, -1:], v[:, -1:]))
     assert typical < 0.005
+
+
+@pytest.mark.parametrize("change", [{"batch": 1}, {"heads": 1}, {"d": 128}, {"length": 0}])
+def test_shapes_that_do_not_fit_are_refused(run, change):
+    """Otherwise a kernel would read past the end of K and V."""
+    size = {"batch": 2, "heads": 3, "length": 40, "d": 64}
+    make = lambda x: torch.zeros(*x.values(), dtype=TYPES["fp16"], device=DEVICE)  # noqa: E731
+    small = make(size | change)
+    with pytest.raises(AssertionError):
+        run(make(size), small, small)

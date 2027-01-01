@@ -6,7 +6,7 @@
 |---|---|---|
 | **GPU** | NVIDIA GPU (RTX 5060) | Tuned by agents, [with results](../README.md#results) |
 | **GPU** | Intel GPU (built into a Core Ultra 7 255HX) | Tuned by agents, [with results](../README.md#results) |
-| **CPU** | Tried on the Core Ultra 7 255HX | Agents tune kernels through the same loop |
+| **CPU** | Core Ultra 7 255HX | Tuned by agents, [with results](../README.md#results) |
 | **NPU** | Intel NPU (NPU 3720, in the same Core Ultra 7 255HX) | Tuned by agents, [with results](../README.md#results), on one laptop only. **A faulty kernel can make Windows reset the NPU:** [read this first](../gated-deltanet/kernels/npu/#is-it-safe) |
 
 ## Set it up
@@ -35,7 +35,21 @@ haven't tested installing npunlock, OpenVINO and Intel's MoviTools from scratch.
 The descriptions in [chips.toml](../chips.toml) are of our laptop. If your chip is a different one, `setup` says so. Change the description
 first, because the agents rely on it. On another NVIDIA GPU, also change `sm_120` in the project's `task.toml`.
 
-Then open the repo in Claude Code and ask for what you want. It follows [these instructions](../.claude/skills/tune-kernel/SKILL.md)
+## Test a kernel you already have
+
+Give it the same function as the plain kernel in the project's `kernels/` folder, then name your file. For Flash Attention on a CPU, in `flash-attention/`:
+
+```
+CHIP=cpu python -m pytest tests --impl my_kernel.cpp             # the exact tests
+CHIP=cpu python -m bench.bench_cpu --impl my_kernel.cpp pytorch v0    # the race
+```
+
+For an Intel GPU use `CHIP=intel` and `bench.bench_intel`. For an NVIDIA GPU use `CHIP=nvidia` and `bench.bench`, and put the file in `kernels/nvidia/` if it
+uses our `common.h`.
+
+## Let agents tune a kernel
+
+Open the repo in Claude Code and ask for what you want. It follows [these instructions](../.claude/skills/tune-kernel/SKILL.md)
 and starts a new subagent for each round.
 
 | You want to | Ask your agent | Or run |

@@ -2,7 +2,10 @@
 
 12 attempts, 7 failed. Speeds are compared with the kernel the run started from, in quick timings.
 
-![Speed of every attempt](attempts.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="attempts-dark.svg">
+  <img alt="Speed of every attempt" src="attempts-light.svg" width="600">
+</picture>
 
 | # | Round | Idea | Lessons used | Result |
 |---:|---:|---|---|---|

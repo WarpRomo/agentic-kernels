@@ -88,3 +88,32 @@ Machine: Intel graphics in a Core Ultra 7 255HX (device 0x7d67, 64 execution uni
 | The exact reference and every test | The matrix multiply: this chip has no matrix units |
 | Guessing the maximum | Memory handling: no shared tiles, and K is reordered first |
 | The way of working: test, measure, change one thing | Block sizes: 5 to 10 rows instead of 64 or 128 |
+
+## CPU
+
+Milliseconds, lower is better, on a Core Ultra 7 255HX with 20 threads. Median of 45 rounds from three starts, same shapes and inputs as above. The kernel and PyTorch ran in
+separate programs that took turns. PyTorch got 32-bit inputs in one column and FP16 in the other, ours always FP16. The last column compares ours with the faster of the two.
+
+| Tokens | Head size | Causal | v1 (loop) | PyTorch, 32-bit | PyTorch, FP16 | Ours compared with PyTorch |
+|---:|---:|---|---:|---:|---:|---:|
+| 512 | 64 | no | 3.21 | 4.73 | 4.67 | 1.46x |
+| 1,024 | 64 | no | 12.6 | 18.4 | 19.0 | 1.46x |
+| 2,048 | 64 | no | 50.3 | 73.4 | 72.5 | 1.44x |
+| 4,096 | 64 | no | 207.6 | 295.5 | 286.1 | 1.38x |
+| 512 | 64 | yes | 2.11 | 7.28 | 6.99 | 3.31x |
+| 1,024 | 64 | yes | 7.77 | 17.2 | 17.1 | 2.20x |
+| 2,048 | 64 | yes | 29.5 | 52.4 | 50.6 | 1.71x |
+| 4,096 | 64 | yes | 113.9 | 182.3 | 175.4 | 1.54x |
+| 512 | 128 | no | 3.66 | 7.60 | 7.12 | 1.94x |
+| 1,024 | 128 | no | 14.4 | 20.7 | 21.0 | 1.44x |
+| 2,048 | 128 | no | 54.9 | 75.3 | 75.1 | 1.37x |
+| 4,096 | 128 | no | 218.4 | 283.1 | 282.7 | 1.29x |
+| 512 | 128 | yes | 2.08 | 7.66 | 7.18 | 3.45x |
+| 1,024 | 128 | yes | 7.74 | 17.3 | 17.0 | 2.19x |
+| 2,048 | 128 | yes | 31.0 | 49.6 | 49.3 | 1.59x |
+| 4,096 | 128 | yes | 122.4 | 169.6 | 173.2 | 1.39x |
+
+- **On average 1.73x.** It's 21x as fast as our plain v0.
+- **Noise:** the same kernel timed under two names differed by at most 2.9%. Whole starts differ more: PyTorch's times by up to 35%, ours by up to 19%.
+- **At PyTorch's best, the lead is smaller.** Over five sizes, comparing the fastest short run of each, ours was 1.2 to 2.4x as fast.
+- **The rival** is PyTorch 2.16.0's standard CPU build. Its build for Intel GPUs was about as fast on this processor, and 8, 12 or 18 threads didn't beat its best with 20.

@@ -1,0 +1,409 @@
+[
+ {
+  "id": "flash-attention/intel/1",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "do",
+  "lesson": "Compute attention as a register-blocked matrix product: each thread keeps several rows of Q, their scores and their output sums in registers and walks once over K and V.",
+  "why": "Every loaded and converted value of K and V is used once per row instead of once in total, and one pass replaces two. This gave most of the speed: 14x with the first version.",
+  "how": "Pack K so that one register holds one channel of 16 keys. For each block of 16 keys, multiply each packed channel by one broadcast channel of each Q row and add to that row's 16 scores. Turn scores into weights relative to a reference: the largest score of the first block. Scale the sums down only if a later weight would get huge. Then add each row of V times one broadcast weight to each row's sums. Unroll the inner loops. Check the spill report: compilers may hoist all broadcasts of Q out of the loop, one register each. An empty inline assembly statement that claims to change Q inside the loop stops that and was worth almost 3x here.",
+  "holds_when": "Chips without a matrix unit but with many registers per thread. You notice it when the plain kernel is far below the chip's multiply-add rate. If spilled bytes equal rows x channels x register size, the broadcasts were hoisted.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 1,
+    "gain": 13.9970455987233,
+    "effect": "helped"
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 1,
+    "gain": 19.680296144515896,
+    "effect": "helped"
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 2,
+    "gain": 1.0449215780356136,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "verdict": "carried over",
+    "note": "The same idea gave 19.7x at once. With 16 registers it needs small tiles and blocks of keys that fit the cache, not one walk over K and V per few rows."
+   }
+  ]
+ },
+ {
+  "id": "flash-attention/intel/2",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "do",
+  "lesson": "Tune the rows per thread by timing, also below the largest number that fits: the fastest kernel left many registers free.",
+  "why": "At 128 channels 6 rows took 13.7 ms, 7 took 14.2 and 8 took over 18, even in a version that didn't spill. Nearly full registers slowed the code down. The cause wasn't seen; register bank conflicts are a guess.",
+  "how": "Make the number of rows a constant. Find the largest one that doesn't spill, then time that one and the next two or three below it at the same size. Take the fastest, not the largest. Do it again after each change that alters how many registers are in use. Reading Q again from memory to make room for more rows was slower here at every number of rows tried.",
+  "holds_when": "Threads with a fixed set of registers and a compiler that assigns them. You notice it when one more row makes the kernel slower although the spill report says zero.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 4,
+    "gain": 1.218706906109168,
+    "effect": "helped"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 5,
+    "gain": 1.0536658658652018,
+    "effect": "helped"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 8,
+    "gain": 0.9986703397121879,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 9,
+    "gain": 0.9736487602252666,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 10,
+    "gain": 0.9995898274472972,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 11,
+    "gain": 1.0185942014455918,
+    "effect": "no effect"
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 1,
+    "gain": 19.680296144515896,
+    "effect": "helped"
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 2,
+    "gain": 1.0449215780356136,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "verdict": "carried over",
+    "note": "Without a mask and with Q in registers, 6 stayed best. Its note that reading Q again is slower at every number did not hold: with 8 rows it won on causal sizes."
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "verdict": "carried over",
+    "note": "Timed 4, 5 and 6 rows at 2048 x 128 in a look: 49.7, 47.3 and 46.2 ms. The advice to time it held, but here the largest number that fits was best."
+   }
+  ]
+ },
+ {
+  "id": "flash-attention/intel/3",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "do",
+  "lesson": "If the number of work-items for packing is fixed, let a few sub-groups do all the work with block loads, an in-register transpose and block stores, and let the rest leave at once.",
+  "why": "Starting idle threads was almost free (0.05 ms for both kernels empty), while scattered access was slow. Packing fell from about 1.0 to 0.24 ms of a 4 to 5 ms run. It counts most for short inputs.",
+  "how": "Time the kernel with the main step switched off, then with packing empty too: this separates memory cost from thread cost. Give the group a fixed size that covers 16 keys. In one sub-group per 16 keys, load the 16 rows with block loads. Transpose each 16 x 16 square in four rounds: swap off-diagonal halves at distance 8, 4, 2 and 1 with sub-group shuffles. Write whole registers with block stores. Compute both shuffles before choosing per lane between them: shuffles inside a per-lane choice gave wrong answers in two tries.",
+  "holds_when": "Chips with block loads and stores and cheap thread starts. You notice it when time grows with length as well as with length squared, and an empty packing kernel takes almost no time.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 2,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 3,
+    "gain": null,
+    "effect": "wrong answers"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 4,
+    "gain": 1.218706906109168,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "verdict": "carried over",
+    "note": "Already in the kernel. In looks with attention off, spreading the packing over 8 times as many sub-groups took 0.70 ms against 0.45. Letting spare groups leave also helped in the main step."
+   }
+  ]
+ },
+ {
+  "id": "flash-attention/intel/4",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "avoid",
+  "lesson": "Don't start the longest causal rows first to even out the end of the run: the natural order was faster.",
+  "why": "Reversing the groups was meant to let short rows fill the gaps at the end. Causal runs took 2.19 ms reversed and 2.02 natural at length 512, and 7.89 against 6.98 at 1024. The reason wasn't measured.",
+  "how": "Keep group number and row number in the same order. If you want to try another order, change nothing else and time a causal size both ways. Here the reversal went in together with two other changes and the total still got better, which hid the loss until it was timed alone two tries later.",
+  "holds_when": "Many heads, with groups handed out head by head, so that long and short rows mix anyway. With one or two heads it may differ: time both.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 5,
+    "gain": 1.0536658658652018,
+    "effect": "helped"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 6,
+    "gain": 1.0423431651019732,
+    "effect": "helped"
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 1,
+    "gain": 19.680296144515896,
+    "effect": "helped"
+   },
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 2,
+    "gain": 1.0449215780356136,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "verdict": "carried over",
+    "note": "In one look at causal 512, reversing only the last heads was slower too: 2.16 ms against 2.01."
+   }
+  ]
+ },
+ {
+  "id": "flash-attention/intel/6",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "do",
+  "lesson": "With a causal mask, use a number of rows per thread that divides the number of keys per block, such as 8 rows with blocks of 16 keys.",
+  "why": "8 rows took 1.93 and 6.64 ms at causal 512 and 1024, 7 rows took 2.12 and 7.31, though 7 was faster at 512 without a mask. The likely reason: a group that straddles two blocks does a whole block for a few rows. That wasn't measured alone.",
+  "how": "A thread walks over keys in blocks up to its last row. If its rows start and end in the same block, it does no extra block. List the numbers that divide the block size. Take the ones that fit the registers without spilling, then time them against the best number so far, on causal sizes. If the next divisor needs too many registers, free some first, for example by reading Q again for every block. Keep the old number for inputs without a mask, where this doesn't matter, unless timing says otherwise.",
+  "holds_when": "Any chip that handles keys in blocks as wide as its vector. It counts most for short inputs, where one extra block is a larger share. Notice it when causal runs take clearly more than half of the time without a mask.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 9,
+    "gain": 0.9736487602252666,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 10,
+    "gain": 0.9995898274472972,
+    "effect": "no effect"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/intel/7",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "do",
+  "lesson": "If registers limit the rows per thread, try to read Q again for every block of keys, with multiply-adds in whole-row assembly blocks and Q loaded 32 channels at a time.",
+  "why": "It made room for 8 rows instead of 6 without spilling. In total it only tied (18.84x against 18.87x), but causal 1024 fell from 6.98 to 6.64 ms. At 512 without a mask it lost: 4.13 against 3.74 ms.",
+  "how": "Keep only scores and sums in registers. For every 16 keys, load Q again, 32 channels of each row per load, and widen 16 at a time. Make the address depend on the loop in a way that the compiler can't see through, or it moves the loads out of the loop and spills. Write the 64 multiply-adds of one V row group or eight key channels as one assembly statement on whole vectors. Avoid branches around the loads: one for a short last group spilled 1 KB in a look and took 22 ms. In looks with 7 rows at 512, loads of 16, 32 and 64 channels took 3.98, 3.83 and 3.88 ms.",
+  "holds_when": "Threads whose registers are nearly full of Q and sums. With many registers to spare, keep Q. Notice it when one more row spills. Time short and long inputs, because longer threads seem to end less evenly.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 8,
+    "gain": 0.9986703397121879,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 9,
+    "gain": 0.9736487602252666,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 10,
+    "gain": 0.9995898274472972,
+    "effect": "no effect"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/intel/5",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "do",
+  "lesson": "Give each kind of input its own number of rows per thread, also when the caller fixes the number of groups: start enough groups for the smallest number and let spare ones leave at once.",
+  "why": "Without a mask 6 rows were best at 512 and 1024, with a causal mask 8 rows were. One kernel with both reached 19.19x, against 18.87x and 18.84x for each alone. Spare groups cost nothing that could be seen.",
+  "how": "Time every candidate at all sizes, with and without the mask, and compare size by size, not only the total: a tie can hide opposite wins. Let the caller count groups for the smallest number of rows. In the build for the other kind of input, let each group take the larger number, counted from its own group number. A group whose first row is past the end returns before it loads anything. Make sure that the larger number is never below the one used for counting, or rows are left out. Choose between the two at compile time, so that neither loop pays for the other in registers.",
+  "holds_when": "Starting an idle thread is cheap and the mask is known when compiling. Notice it when two versions tie in total but win at different sizes. Time an empty kernel first to see what idle groups cost.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 8,
+    "gain": 0.9986703397121879,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 10,
+    "gain": 0.9995898274472972,
+    "effect": "no effect"
+   },
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 11,
+    "gain": 1.0185942014455918,
+    "effect": "no effect"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/intel/8",
+  "kernel": "flash-attention",
+  "learned_on": "intel",
+  "kind": "avoid",
+  "lesson": "Don't spend tries on larger loads of K once every loaded value is used by several rows: joining two loads into one of 512 bytes gained nothing.",
+  "why": "The try gave 18.68x against 18.87x. In a look, reading the same 32 keys over and over saved only about 1.0 of 13.5 ms, so cache misses are a small part.",
+  "how": "First measure the most that loads can give: make every step read the same small block, so that the number of loads stays and the misses go. If the time falls by less than a tenth, leave the loads alone. Prefetch, loads one step early and loads in pairs also lost in looks, in kernels whose answers weren't checked. Don't trust a gain below one percent in a single quick run: here a look showed 0.4% more speed and the full try showed 1% less.",
+  "holds_when": "Chips with a cache near the compute units and several threads per unit that cover each other's waits. With few threads or slow memory the same-block test will show a larger gap, and then loads are worth work.",
+  "evidence": [
+   {
+    "chip": "intel",
+    "run": "e5b2",
+    "number": 7,
+    "gain": 0.9939164075011078,
+    "effect": "no effect"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/cpu/1",
+  "kernel": "flash-attention",
+  "learned_on": "cpu",
+  "kind": "do",
+  "lesson": "On a CPU, compute attention as two register-blocked matrix products over blocks of keys, with K and V repacked as 32-bit floats and a softmax that keeps a running maximum.",
+  "why": "It gave 19.7x in one try. The fast cores ran at about 90% of their measured multiply-add peak, at 128 channels and length 2048. Each loaded value is used by several rows, and each block stays in a near cache.",
+  "how": "Pack K in panels of 16 keys, one channel after the other, and V in panels of 16 channels, one key after the other. Give a thread up to 96 rows of Q. For each 256 keys: score 6 rows against 16 keys at a time, so 12 registers hold scores. Find each row's largest score. If it beats the row's largest so far, scale that row's sums down. Turn scores into weights with a polynomial. Then add weights times V, 6 rows and 16 channels at a time. Store scores in the same 6 by 16 tiles that the second product reads. Keep weights above a tiny floor, to avoid slow subnormals. With a causal mask, let each row add its last few keys alone, because zero times infinity is NaN.",
+  "holds_when": "Cores with about 16 vector registers and no matrix unit. Notice it when the plain kernel is far below the multiply-add peak. With 32 registers use larger tiles. Here 5 rows, 128 or 512 keys and 48 rows per step were all within about 3% of this.",
+  "evidence": [
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 1,
+    "gain": 19.680296144515896,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/cpu/2",
+  "kernel": "flash-attention",
+  "learned_on": "cpu",
+  "kind": "do",
+  "lesson": "Pack only a few heads at a time into reused slots, a few heads ahead of the rows that need them, instead of packing all heads first.",
+  "why": "With 32 heads of 2048 x 128, all packed values take 64 MB, more than the L3 cache. Packing fell from about 6% to 1% of the threads' time. Side by side, the whole new version took 46.2 ms against 48.8. It also finds maxima in the score loop.",
+  "how": "Write one list of steps before the threads start: pack a part of a head, or compute some rows of a head. Put the packing of a head before the rows of a head that comes several places earlier. Let threads take steps from the list with one shared counter. Use enough slots for about 12 MB, but at least four. Keep two counters per head: keys packed and rows done. A row step waits until its head is packed. A packing step waits until the last user of its slot has all rows done. Each step waits only for steps earlier in the list, so there is no deadlock. Make the last row steps small, so that all threads end together.",
+  "holds_when": "Many heads whose packed form is larger than the last shared cache. Notice it when packing takes several percent of a long run, though it's a tiny part of the work. Slots for 6 MB were slower than 12 in most timings, and 20 MB was no better.",
+  "evidence": [
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 2,
+    "gain": 1.0449215780356136,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/cpu/3",
+  "kernel": "flash-attention",
+  "learned_on": "cpu",
+  "kind": "do",
+  "lesson": "For runs of a few milliseconds on a busy computer, leave about a tenth of the cores free: one late thread delays the whole parallel region.",
+  "why": "At 512 x 64, clean calls took 2.6 ms with 20 threads and 2.75 with 18. But most calls with 20 had a thread that started 1 to 6 ms late, and took 3 to 14 ms. In the full try the gain at this size didn't show: 3.10 ms against 2.88 before.",
+  "how": "Log for each call when every thread starts and ends its work, in the benchmark's own calls. If the threads end together but one starts late, or the region waits for it at the start, the core was busy with something else. Estimate the work from the sizes. Below a limit of about five milliseconds, ask for a tenth fewer threads. Above it, use all. Compare medians of many calls, as the fastest call always favours all threads. Don't switch the number of threads from call to call while timing: the runtime then rebuilds its team, and the next call is slow.",
+  "holds_when": "Shared or virtual machines and short runs. On a quiet machine with its own cores it costs about 5%. Notice it when the median is far above the fastest call. At 1024 x 128 and above, 18 threads were slower in the median.",
+  "evidence": [
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 2,
+    "gain": 1.0449215780356136,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "flash-attention/cpu/4",
+  "kernel": "flash-attention",
+  "learned_on": "cpu",
+  "kind": "avoid",
+  "lesson": "Don't expect the small cores to reach their register-only multiply-add rate: there, every broadcast from memory takes time from the multiply-adds.",
+  "why": "With 12 multiply-adds per step, a small core did 2.9 per clock tick without loads, 2.5 with 4 broadcasts, 2.1 with 8 and 1.8 with 12. Four plain loads were free, 12 cost as much as 9 broadcasts. Fast cores lost little.",
+  "how": "Time the inner loop shapes alone, pinned to each core, on all cores at once, and take medians. Add broadcasts and plain loads one kind at a time. Look at fast and small cores separately: without pinning, threads move to fast cores and hide the problem. Then weigh both kinds. Here shapes of 4 rows by 3 registers and 3 by 4 reached 2.1 on small cores, 5 by 2 reached 2.0, and the wider ones were slower on fast cores. So 6 by 2 stayed. Let threads take work as they get free, since a fast core did almost twice the rows of a small one.",
+  "holds_when": "Chips that mix core types, or split 256-bit work in halves. Measured in looks only, no try tested another shape. The timing of 6 by 2 on small cores was unreliable. Notice it when one core type is much further below its peak.",
+  "evidence": [
+   {
+    "chip": "cpu",
+    "run": "c1",
+    "number": 1,
+    "gain": 19.680296144515896,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ }
+]
