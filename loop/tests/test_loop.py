@@ -527,3 +527,11 @@ def test_nothing_new_without_looks(work):
     prompt = (work / "a" / "round-1" / "prompt.md").read_text()
     assert "Quick looks" not in prompt and "journal" not in prompt
     assert "No looks left" in call("look", work / "a" / "round-1")
+
+
+def test_the_token_limit_counts_what_was_loaded_again():
+    """An agent's own number once said 115,000 where its log showed 1,001,464."""
+    log = {"total": {"new": 900_000, "written": 100_000, "again": 9_000_000}}
+    assert loop.used_by({"tokens": 115_000, "transcript": log}) == 1_000_000
+    assert loop.used_by({"tokens": 115_000}) == 115_000
+    assert loop.used_by({"tokens": None}) == 0

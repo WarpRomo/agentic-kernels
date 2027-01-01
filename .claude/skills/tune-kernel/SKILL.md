@@ -35,7 +35,7 @@ command. The loop then empties it before and after each agent, so keep no files 
 Rules:
 - Never write or fix a kernel or a lesson yourself, also not when an agent is stuck.
 - If the loop itself has a bug, fix it in a general way and tell the user. In an experiment, start every arm again after that.
-- A round can use 100,000 tokens. Ask the user before you go past the limits they gave.
+- A round used 160,000 to 1 million new tokens in five rounds we measured, and up to 2.1 million with `--long`. Ask the user before you go past the limits they gave.
 - Nothing else may use the chip or many CPU cores while the loop is timing.
 
 If your agent runs on Windows and the loop in WSL, set `AGENT_ON_WINDOWS=1` and `AGENT_PYTHON="wsl python"` (whatever starts Python in

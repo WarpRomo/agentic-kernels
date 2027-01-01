@@ -1,6 +1,6 @@
 # Flash Attention on a CPU
 
-One agent, two of its four tries, one of its four questions to the proofs project, and about 115,000 tokens. It started from the plain CPU kernel and could read the Intel GPU's
+One agent, two of its four tries, one of its four questions to the proofs project, and about 1 million new tokens, counted from its log (Claude Code's own number, 115,000, leaves out most of what is loaded again after waits). It started from the plain CPU kernel and could read the Intel GPU's
 kernel and its lessons. The run was planned for three rounds and stopped after one. Against PyTorch, the second try is [1.7x as fast](../../RESULTS.md#cpu). [The question it asked](questions/001.py)
 
 2 attempts, 0 failed. Speeds are compared with the kernel the run started from, in quick timings.

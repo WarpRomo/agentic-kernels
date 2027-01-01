@@ -62,5 +62,5 @@ and starts a new subagent for each round.
 | **Add a chip or a kernel** | "Add my chip to flash-attention" | [Start from the template](../template/) |
 
 `run` prints what to do next, and you run it again after each round. `port` hands the agents the finished kernel from
-the other chip and the lessons in your knowledge base that fit. A round can use 100,000 tokens of your plan. The agents' code
+the other chip and the lessons in your knowledge base that fit. A round used 160,000 to 1 million new tokens in five rounds we measured, and up to 2.1 million with `--long`. The agents' code
 runs on your computer as you, [without a sandbox](../loop/#safety).

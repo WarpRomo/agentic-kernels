@@ -92,7 +92,7 @@ v3 for the Intel GPU came from [a run of the agent loop](runs/intel/) on the D 1
 ### One long run from the plain kernel
 
 v4 for the Intel GPU came from [a second run](runs/intel-long/), with agents that didn't get v1 to v3 or their lessons. They had 10 tries per round,
-40 quick timings that don't count as tries, and a journal for the next agent. In all they used about 288,000 tokens.
+40 quick timings that don't count as tries, and a journal for the next agent. In all they used about 2.7 million new tokens, much of it the agents' own conversation, loaded again after long waits.
 
 - **The first agent found almost everything:** 18.9x the plain kernel, in 6 tries. It came to the same main ideas as v3: several rows of Q per
   thread, K packed on its side, and one guessed maximum per row. The largest of the first block is what our NVIDIA kernels use too.

@@ -99,7 +99,7 @@ Then open the folder in Claude Code and ask for what you want:
 | **Read the lessons** | "What have the agents learned?" |
 | **Add a chip or a kernel** | "Add my chip to flash-attention" |
 
-A round can use 100,000 tokens of your plan. The agents' code runs on your computer as you, [without a sandbox](loop/#safety).
+A round used 160,000 to 1 million new tokens in five rounds we measured, and up to 2.1 million with `--long`. The agents' code runs on your computer as you, [without a sandbox](loop/#safety).
 
 The chip descriptions are of our laptop, so check yours before you start. [Setup for GPUs and the NPU, and the same steps as commands](docs/setup.md)
 

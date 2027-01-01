@@ -121,6 +121,13 @@ def rounds_done(run):
     return [read(f / "round.json") for f in folders(run) if (f / "round.json").exists()]
 
 
+def used_by(record):
+    """New tokens of a round: read for the first time or loaded again after a wait, and written. Your
+    coding agent's own number can leave out most of that, so its log counts if there is one."""
+    total = record.get("transcript", {}).get("total", {})
+    return max(record["tokens"] or 0, total.get("new", 0) + total.get("written", 0))
+
+
 def why_stop(run, max_tokens=0):
     about, done = read(run / "run.json"), rounds_done(run)
     if len(done) >= about["rounds"]:
@@ -129,7 +136,7 @@ def why_stop(run, max_tokens=0):
         if not any(r["gained"] for r in done[-about["patience"] :]):
             return f"{about['patience']} rounds in a row brought nothing"
     if max_tokens and done:
-        used = [r["tokens"] or 0 for r in done]
+        used = [used_by(r) for r in done]
         if sum(used) + max(used) > max_tokens:
             return "another round like the biggest one would pass the token limit"
     return None
@@ -559,7 +566,7 @@ def main():
             "--asks", type=int, help="questions about the math per round, 4 if they can be answered"
         )
         c.add_argument("--long", action="store_true", help="many tries per agent, and a journal")
-        c.add_argument("--max-tokens", type=int, default=0)
+        c.add_argument("--max-tokens", type=int, default=0, help="new tokens. They are counted from each round's log if `used` got one")
         c.add_argument("--agent", help="a command that starts agents, instead of your coding agent")
     c = commands.add_parser("status", help="how far a run is, and if it's stuck")
     c.add_argument("run", type=Path, help="the run's folder")

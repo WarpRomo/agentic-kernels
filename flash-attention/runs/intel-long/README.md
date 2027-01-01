@@ -1,6 +1,6 @@
 # One long run, from the plain kernel
 
-Two agents, one after the other, without any of our other kernels or lessons. 10 tries and 40 quick timings each, about 288,000 tokens in all.
+Two agents, one after the other, without any of our other kernels or lessons. 10 tries and 40 quick timings each, about 2.7 million new tokens in all, counted from their logs. Claude Code's own number, 288,000, leaves out most of what is loaded again after waits.
 The run was planned for 8 rounds and stopped after 2. Their journals: [round 1](journal-round-1.md), [round 2](journal-round-2.md). Scripts and
 kernels that the journals name but that aren't in `attempts/` weren't kept.
 

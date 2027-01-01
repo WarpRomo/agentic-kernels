@@ -1,6 +1,6 @@
 # Flash Attention on a CPU, without help
 
-One agent, two tries, four quick timings, and about 47,000 tokens. It started from the plain CPU kernel and got none of our other kernels or lessons. This was a check before a comparison:
+One agent, two tries, four quick timings, and about 162,000 new tokens, counted from its log (Claude Code's own number, 47,000, leaves out most of what is loaded again after waits). It started from the plain CPU kernel and got none of our other kernels or lessons. This was a check before a comparison:
 [what it was for, and what it says](../../../loop/LEARNED.md).
 
 Raced against [our best CPU kernel](../../kernels/cpu/v1_agents.cpp) each in a program of its own, its first try was **0.96x** as fast. That is the average of three starts (0.98x, 0.99x and 0.91x), each over 16 sizes.
