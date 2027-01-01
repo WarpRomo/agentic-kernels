@@ -67,7 +67,18 @@ def package(q, k, v, causal=False):
         sys.path.insert(0, str(ROOT.parent))
     from agentic_kernels import flash_attention
 
-    return flash_attention(q, k, v, is_causal=causal)
+    if CHIP != "intel":
+        return flash_attention(q, k, v, is_causal=causal)
+    q, k, v = (in_pieces(x, "xpu") for x in (q, k, v))
+    return in_pieces(flash_attention(q, k, v, is_causal=causal), "cpu")
+
+
+def in_pieces(x, device):
+    """x on another device. Under WSL2, one copy of 32 MB or more crashes the Intel GPU's driver."""
+    out = torch.empty(x.shape, dtype=x.dtype, device=device)
+    for to, part in zip(out.view(-1).split(1 << 22), x.contiguous().view(-1).split(1 << 22)):
+        to.copy_(part)
+    return out
 
 
 def rounded(q, k, v, causal=False):

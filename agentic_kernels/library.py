@@ -1,6 +1,7 @@
 """Compile a kernel the first time it's needed, and load it."""
 
 import ctypes
+import hashlib
 import importlib.util
 import os
 import platform
@@ -28,6 +29,24 @@ def _load(project, kernel, arch):
         return ctypes.CDLL(str(build.build(FILES / project / "kernels" / kernel, arch)))
     except (OSError, subprocess.CalledProcessError) as problem:
         raise RuntimeError(f"{kernel} could not be compiled or loaded: {problem}") from problem
+
+
+def compile_library(source, flags):
+    """One C++ file of this folder as a library, compiled again only when something changed."""
+    command = [os.environ.get("CXX", "g++"), "-std=c++17", "-O2", "-shared", "-fPIC", str(source)]
+    command += flags
+    digest = hashlib.sha256(source.read_bytes() + " ".join(command).encode()).hexdigest()[:12]
+    folder = Path(os.environ.get("AGENT_KERNELS_BUILD", BUILD))
+    target = folder / f"{source.stem}-{digest}.so"
+    if not target.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        partial = target.with_suffix(f".{os.getpid()}.tmp")
+        try:
+            subprocess.run([*command, "-o", str(partial)], check=True)
+        except (OSError, subprocess.CalledProcessError) as problem:
+            raise RuntimeError(f"{source.name} could not be compiled: {problem}") from problem
+        partial.replace(target)
+    return target
 
 
 def load(project, kernel, arch):

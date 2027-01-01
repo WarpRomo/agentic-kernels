@@ -89,6 +89,38 @@ Machine: Intel graphics in a Core Ultra 7 255HX (device 0x7d67, 64 execution uni
 | Guessing the maximum | Memory handling: no shared tiles, and K is reordered first |
 | The way of working: test, measure, change one thing | Block sizes: 5 to 10 rows instead of 64 or 128 |
 
+### Called from PyTorch on the Intel GPU
+
+Our kernels through [agentic_kernels](../agentic_kernels/), on PyTorch's own queue and tensors, so nothing is copied to or from the CPU. Milliseconds for the whole call. A model's q, k and v lie in memory in another
+order than the kernel reads, so they are copied on the GPU first, and that is in the time. Median of three starts with 9 rounds each.
+
+| Tokens | Head size | Causal | Ours, no copy needed | Ours, as in a model | PyTorch, as in a model | Ours compared with PyTorch |
+|---:|---:|---|---:|---:|---:|---:|
+| 512 | 64 | no | 3.71 | 4.17 | 7.18 | 1.72x |
+| 1,024 | 64 | no | 13.2 | 14.2 | 25.9 | 1.83x |
+| 2,048 | 64 | no | 49.0 | 51.0 | 100 | 1.96x |
+| 4,096 | 64 | no | 190 | 193 | 393 | 2.03x |
+| 512 | 64 | yes | 2.36 | 2.85 | 4.21 | 1.48x |
+| 1,024 | 64 | yes | 7.49 | 8.43 | 14.5 | 1.72x |
+| 2,048 | 64 | yes | 26.6 | 28.7 | 53.3 | 1.86x |
+| 4,096 | 64 | yes | 99.5 | 103 | 203 | 1.96x |
+| 512 | 128 | no | 4.06 | 4.47 | 5.23 | 1.17x |
+| 1,024 | 128 | no | 14.6 | 15.5 | 19.3 | 1.25x |
+| 2,048 | 128 | no | 54.6 | 56.6 | 73.3 | 1.30x |
+| 4,096 | 128 | no | 214 | 217 | 288 | 1.32x |
+| 512 | 128 | yes | 2.41 | 2.87 | 3.30 | 1.15x |
+| 1,024 | 128 | yes | 7.41 | 8.34 | 10.8 | 1.30x |
+| 2,048 | 128 | yes | 26.7 | 28.7 | 39.3 | 1.37x |
+| 4,096 | 128 | yes | 101 | 105 | 150 | 1.43x |
+
+- **On average 1.53x,** and faster at all 16 sizes. Without the copy it's 1.63x, and by the GPU's own clock v4 is 1.70x. The three starts were within 1% of each other.
+- **How it's timed:** the clock stops when a value of the answer has been read back, for both sides. `torch.xpu.synchronize()` can't be used for that on this computer (WSL2): it often returned before the work was done, for PyTorch's own
+  attention as well as for ours.
+- **128 channels with a mask uses v3 here.** v4 is the faster one through OpenCL, but lost about 20% when PyTorch's queue ran it. v3 was 9 to 11% faster than that. We think v4 runs short of registers there, and didn't prove it.
+- **A whole small model** ([the example](../agentic_kernels/example.py), 2,048 tokens) took 99 ms with ours and 115 ms with PyTorch's attention, in `float16`. That's **1.16x**. In `bfloat16` PyTorch took 115 ms too, in `float32` 251 ms. Three
+  starts gave the same numbers within 1%.
+- **Raw numbers:** `results/intel-laptop-gpu-from-pytorch.json`, `results/intel-laptop-gpu-whole-model.json`.
+
 ## CPU
 
 Milliseconds, lower is better, on a Core Ultra 7 255HX with 20 threads. Median of 45 rounds from three starts, same shapes and inputs as above. The kernel and PyTorch ran in
@@ -118,7 +150,7 @@ separate programs that took turns. PyTorch got 32-bit inputs in one column and F
 - **At PyTorch's best, the lead is smaller.** Over five sizes, comparing the fastest short run of each, ours was 1.2 to 2.4x as fast.
 - **The rival** is PyTorch 2.16.0's standard CPU build. Its build for Intel GPUs was about as fast on this processor, and 8, 12 or 18 threads didn't beat its best with 20.
 
-### Called from PyTorch
+### Called from PyTorch on the CPU
 
 The same kernel through [agentic_kernels](../agentic_kernels/), with the whole call timed. A model's q, k and v lie in memory in another order than the kernel reads, so they are copied first, and that is
 in the time. PyTorch gets the same layout, in `float32` or `float16`, whichever is faster. Median of three starts with 9 rounds each, every side in a program of its own.
@@ -146,7 +178,7 @@ in the time. PyTorch gets the same layout, in `float32` or `float16`, whichever 
 - **The call itself** costs less than 0.5 ms up to 2,048 tokens. The copy makes a call 12% slower on average.
 - **Raw numbers:** `results/core-ultra-7-cpu-from-pytorch.json`.
 
-### A whole small model
+### A whole small model on the CPU
 
 [The example's model](../agentic_kernels/example.py): 4 layers, 768 wide, 12 heads, 2,048 tokens, random weights. Only the attention changes. Milliseconds for the whole model, nine starts of one program in which all four take turns.
 

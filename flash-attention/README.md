@@ -79,7 +79,7 @@ chip at once. None of the kernels listed below do this, but that wasn't a thorou
 
 ## Try it
 
-**To call the CPU kernel from PyTorch:** [agentic_kernels](../agentic_kernels/). The commands here test and time the kernels.
+**To call the CPU and Intel GPU kernels from PyTorch:** [agentic_kernels](../agentic_kernels/). The commands here test and time the kernels.
 
 You need Linux or WSL2. For an NVIDIA GPU:
 
@@ -116,7 +116,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 - **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on the Intel GPU.
 - Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on the Intel GPU and the CPU). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
-- Random inputs, one layer at a time. Only the CPU kernel was also timed in [a small whole model](RESULTS.md#a-whole-small-model), and there it gains much less.
+- Random inputs, one layer at a time. The CPU and Intel GPU kernels were also timed in [a small whole model](RESULTS.md#a-whole-small-model-on-the-cpu), and there they gain much less.
 
 ## Files
 

@@ -1,10 +1,12 @@
-"""A small language model on the CPU, once with PyTorch's attention and once with ours.
+"""A small language model, once with PyTorch's attention and once with ours.
 
-    python agentic_kernels/example.py
+    python agentic_kernels/example.py           # on the CPU
+    python agentic_kernels/example.py xpu       # on an Intel GPU
 
 The weights are random, because only the speed and the difference between the answers matter here.
 """
 
+import sys
 import time
 from statistics import median
 
@@ -41,13 +43,16 @@ def run(model, attention, x):
         block.attention = attention  # the only change
     begin = time.perf_counter()
     answer = model(x)
+    answer[-1, -1, -1].item()  # a GPU works later than Python, so wait for the answer
     return answer, (time.perf_counter() - begin) * 1e3
 
 
 if __name__ == "__main__":
+    device = sys.argv[1] if len(sys.argv) > 1 else "cpu"
     torch.manual_seed(0)
-    model = nn.Sequential(*(Block(width=768, heads=12) for _ in range(4))).half().eval()
-    x = torch.randn(1, 2048, 768).half()
+    model = nn.Sequential(*(Block(width=768, heads=12) for _ in range(4)))
+    model = model.half().eval().to(device)
+    x = torch.randn(1, 2048, 768).half().to(device)
     answers, times = {}, {scaled_dot_product_attention: [], flash_attention: []}
     with torch.inference_mode():
         for turn in range(22):
@@ -55,7 +60,7 @@ if __name__ == "__main__":
                 answers[attention], took = run(model, attention, x)
                 if turn >= 2:  # the first turns warm up
                     found.append(took)
-    before, after = (x.float() for x in answers.values())
+    before, after = (x.cpu().float() for x in answers.values())
     slow, fast = (median(x) for x in times.values())
     apart = (after - before).abs().mean() / before.abs().mean()
     print(f"PyTorch's attention: {slow:.0f} ms for the whole model")

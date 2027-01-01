@@ -1,0 +1,23 @@
+{
+ "about": "The model of agentic_kernels/example.py on the Intel GPU, whole runs in milliseconds, median of 15 turns. Three starts of the program.",
+ "starts": [
+  {
+   "float32, PyTorch": 251,
+   "bfloat16, PyTorch": 115,
+   "float16, PyTorch": 115,
+   "float16, ours": 99
+  },
+  {
+   "float32, PyTorch": 249,
+   "bfloat16, PyTorch": 115,
+   "float16, PyTorch": 115,
+   "float16, ours": 99
+  },
+  {
+   "float32, PyTorch": 252,
+   "bfloat16, PyTorch": 115,
+   "float16, PyTorch": 115,
+   "float16, ours": 99
+  }
+ ]
+}

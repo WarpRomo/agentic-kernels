@@ -1,4 +1,4 @@
-"""Flash Attention. On a CPU so far."""
+"""Flash Attention, on a CPU or an Intel GPU. Each has its own kernel."""
 
 import ctypes
 import math
@@ -7,6 +7,7 @@ import threading
 
 import torch
 
+from agentic_kernels import intel
 from agentic_kernels.library import load
 
 RUNS_HERE = sys.platform == "linux" and torch.backends.cpu.get_cpu_capability() in (
@@ -17,9 +18,11 @@ RUNS_HERE = sys.platform == "linux" and torch.backends.cpu.get_cpu_capability() 
 
 def problem(q, k, v):
     """Why our kernel can't take these, or None. Looks at shapes, types and the device only."""
-    if not q.device.type == k.device.type == v.device.type == "cpu":
-        return "query, key and value have to be on the CPU"
-    if not RUNS_HERE:
+    if not q.device == k.device == v.device or q.device.type not in ("cpu", "xpu"):
+        return "query, key and value have to be on the CPU, or all on the same Intel GPU (xpu)"
+    if q.device.type == "xpu" and not intel.RUNS_HERE:
+        return "the kernel needs Linux (or WSL)"
+    if q.device.type == "cpu" and not RUNS_HERE:
         return "the kernel needs Linux (or WSL) and a processor with AVX2"
     return wrong_shape_or_type(q, k, v)
 
@@ -74,6 +77,8 @@ def operator(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, is_causal: bool)
     out = torch.empty_like(q, memory_format=torch.contiguous_format)
     if not out.numel():
         return out
+    if q.device.type == "xpu":
+        return intel.attention(q, k, v, is_causal)
     q, k, v = in_order((q, k, v))
     function = load("flash-attention", "cpu/v1_agents.cpp", "cpu").attention
     function.argtypes = [ctypes.c_void_p] * 4 + [ctypes.c_int] * 6
