@@ -32,6 +32,9 @@ but not once the reads were fixed. [Every attempt](runs/intel/) is saved, with i
 the speed of the plain kernel, the second 19.2x. That puts v4 level with v3 overall: 7 to 13% faster with a causal mask at 128 channels, up to 3%
 slower at 64. [What they tried, and their journals](runs/intel-long/)
 
+**Known fault in Intel GPU v4:** an infinity in the last row of V comes out as NaN when the length isn't a multiple of 16. With finite
+inputs nothing changes. v1 to v3 don't have it. A fix is on the way.
+
 ## The idea
 
 **What attention does.** Each word (token) scores every other word, turns the scores into weights that add
