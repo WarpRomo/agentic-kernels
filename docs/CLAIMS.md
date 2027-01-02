@@ -1,5 +1,37 @@
 # Our main claims, and how sure we are
 
+All of it is from one laptop with an RTX 5060 and a Core Ultra 7 255HX, with random inputs. "Fresh starts" are new starts of the program that times, not new tries by an agent. **Each agent round in this repo ran once,** unless it says otherwise.
+
+## Speed
+
+| Claim | Evidence | How sure | What would prove it wrong |
+|---|---|---|---|
+| Flash Attention on the NVIDIA GPU is about the same as PyTorch | 1.00x in five starts (1.00 to 1.01x), 20 sizes. Slower at 12. [Data](claims/nvidia.json) | Sure for this GPU | A start outside 0.97 to 1.03x |
+| The sampler is 1.44x vLLM's Triton kernel with many tokens kept, 0.93x with few | Five starts, all within 0.01x. 4 and 12 cases. [Data](claims/sampler.json) | Sure for these inputs. "Many" is one pattern at four batch sizes. FlashInfer, which vLLM prefers on NVIDIA, wasn't raced | Real model outputs, or FlashInfer |
+| Gated DeltaNet on the Intel NPU is 1.31x llama.cpp's graph for newer NPUs, and slower than the same laptop's CPU (0.62x) and built-in GPU (0.71x) | Three of five planned starts, 7 sizes. [Data](claims/npu.json) | Fairly. We rewrote llama.cpp's graph in Python, and never compared it with the original | The original graph, or Intel's own operation on an NPU where it runs |
+| Gated DeltaNet on the NVIDIA GPU is 1.23x FlashQLA | Three starts. [Data](../gated-deltanet/results/rtx5060-laptop-v6.json) | Fairly. FlashQLA ran as its authors set it up for other GPUs | FlashQLA tuned for this GPU |
+| Flash Attention on the Intel GPU is 1.7x PyTorch by the GPU's clock, 1.53x called from PyTorch | One start for 1.7x, [data](../flash-attention/results/intel-laptop-gpu-v4.json). Three for 1.53x, [data](../flash-attention/results/intel-laptop-gpu-from-pytorch.json) | Fairly. OpenVINO wasn't raced | Five starts that reach 1x, or a faster OpenVINO |
+| Flash Attention on the CPU is 1.7x PyTorch | Three starts, and whole starts differ by up to 35%. [Data](../flash-attention/results/core-ultra-7-cpu.json) | The direction yes, the size less so. OpenVINO wasn't raced | Five starts that reach 1x, or a faster OpenVINO |
+
+## Right answers
+
+| Claim | Evidence | How sure | What would prove it wrong |
+|---|---|---|---|
+| Each kernel gives the right answer, within the error of its tests | Exact answers in 64 bits at many shapes, hidden tests for Flash Attention and Gated DeltaNet on the GPU | For the shapes and values tested. No proof. The sampler and the NPU have no hidden tests. Infinity in one of the last rows did get through once, see [the log](../flash-attention/LOG.md) | Any input inside the promised range with a wrong answer |
+| Our NVIDIA Flash Attention is about as exact as PyTorch's | Typical error 2 to 7% higher, largest single error up to 43% higher. [Data](../flash-attention/results/rtx5060-laptop.json) | Sure for random inputs | |
+
+## The loop
+
+| Claim | Evidence | How sure | What would prove it wrong |
+|---|---|---|---|
+| Agents in the loop wrote the fastest kernels here for Flash Attention on the Intel GPU and the CPU, and for Gated DeltaNet on the NVIDIA GPU | Every try is saved in the projects' `runs/` | That it happened: sure. How often it would happen again: unknown, each round ran once | |
+| The loop's tests and timings make agents better | **Not shown.** No agent got the same task without them | Unknown | It needs a control: the same task with one try and no feedback |
+| Lessons from one chip help on the next | **Not shown.** In [the first comparison](../loop/LEARNED.md), an agent without any came almost as far | Unknown | |
+
+## Predictions that turned out wrong
+
+- **The NPU:** we expected our graph to be about level with the same processor's CPU and GPU. It was slower than both at all seven sizes.
+
 ## The plan for timing the main speeds again (January 1, 2027, written before the runs)
 
 Most speeds in the README come from one to three starts of the program. That's too few to say how much they vary. So each is timed again:
