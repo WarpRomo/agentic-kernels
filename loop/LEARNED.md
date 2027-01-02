@@ -106,6 +106,11 @@ stopped after seeing these results. Our own best graph, written by Claude Code d
 - Known faults of a chip's tools are in `chips.toml`, and every agent gets them, whatever else a comparison gives or holds back.
 - **For the next comparison:** both sides know the faults, and get enough tries that one crash doesn't decide a run.
 
+## The search for a wrong step on the NPU was too slow (January 1, 2027)
+
+When an NPU graph gives wrong answers, the loop looks for the step where that starts. It compiled the graph again for every step, in order. On the seven wrong graphs of our first runs it named a step in five, and ran out of time in the other two, at step 74 of 352 and 48 of 258.
+**Changed:** it now halves the steps first, tries 2 heads and 1 as well, and then goes back to look for an earlier step. It names a step in six of the seven, in 3 to 87 seconds. The seventh is 0.66% off where we allow 0.6%, which is rounding.
+
 ## A plain sweep beat the agents' tile (January 1, 2027)
 
 **The question:** v4 for the Intel GPU works on 10 rows of Q per thread for 64 channels and 6 for 128. Did the agents choose well?

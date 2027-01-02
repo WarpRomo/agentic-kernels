@@ -2,7 +2,7 @@
 Asked by gdn/graph.py: a line of JSON, then the inputs as 16-bit floats.
 python graph_server.py <graph.py> --compile    only builds and compiles it, for several numbers of heads
 python graph_server.py <graph.py> --report     what one run with 4 heads spends its time on
-python graph_server.py <graph.py> --where      the first step whose numbers differ between processor and NPU"""
+python graph_server.py <graph.py> --where      a step whose numbers differ between processor and NPU"""
 
 import json
 import runpy
@@ -57,13 +57,13 @@ class Named:
 
 
 def where(file, path, core, config, seconds=150):
-    """Compile the graph again and again with one step as its only output, and compare that with the processor."""
+    """Find a step that goes wrong on the NPU, though what it's made from is right. The graph is compiled with one
+    step as its only output and compared with the processor, and each time half of the steps are ruled out.
+    Then the steps before that one are tried in order."""
     began, lengths, most = time.time(), sorted(file["TOKENS"]), file.get("HEADS", 64)
     r, size = np.random.default_rng(0), lambda a: a / np.linalg.norm(a, axis=-1, keepdims=True)
-    # Short runs first, because they compile faster
-    for tokens, heads in [(lengths[0], h) for h in (4, 2, 1) if h <= most] + [
-        (n, min(4, most)) for n in lengths[1:]
-    ]:
+    # Short runs first, because they compile faster. Some faults need exactly 2 heads
+    for tokens, heads in [(n, h) for n in lengths for h in (4, 2, 1) if h <= most]:
         q, k, v = (r.normal(size=(heads, tokens, D)) for _ in range(3))
         gate, beta = -r.uniform(0, 0.1, (heads, tokens, 1)), r.uniform(0.1, 1, (heads, tokens, 1))
         given = [size(q), size(k), v, gate, beta, 0.1 * r.normal(size=(heads, D, D))]
@@ -74,37 +74,60 @@ def where(file, path, core, config, seconds=150):
             made = ov.Model(results, inputs).get_ordered_ops()
             plain = ("Parameter", "Constant", "Result")
             kept = [o for o in made if o.get_type_name() not in plain]
-            return [o for o in kept if o.get_output_element_type(0) == ov.Type.f16], inputs
+            kept = [o for o in kept if o.get_output_element_type(0) == ov.Type.f16]
+            return kept, inputs, [ov.Model([x], inputs) for x in results]
 
         def values(only, device):
-            made, inputs = steps()
+            made, inputs, _ = steps()
             net = ov.Model([o.output(0) for o in (made if only is None else [made[only]])], inputs)
             settings = config if device == "NPU" else {"INFERENCE_PRECISION_HINT": "f32"}
             found = core.compile_model(net, device, settings)(given).values()
             return [np.array(x).astype(np.float64) for x in found]
 
-        right = values(None, "CPU")
-        for i, (step, exact) in enumerate(zip(steps()[0], right)):
-            if time.time() - began > seconds:
-                return print(
-                    f"Out of time at step {i} of {len(right)} with {heads} heads and {tokens} tokens. All were right so far."
-                )
-            shape = list(step.get_output_shape(0))
-            what = f"`{step.get_friendly_name()}`, shape {shape}, with {heads} heads and {tokens} tokens"
-            came = ", ".join(v.get_node().get_friendly_name() for v in step.input_values())
+        made, _, parts = steps()
+        right, seen = values(None, "CPU"), {}
+
+        def off(i):
+            if i not in seen:
+                # The NPU turns numbers below 2^-14 into 0. That's its rounding, and not what we look for
+                gap = np.maximum(np.abs(values(i, "NPU")[0] - right[i]) - 2.0**-14, 0)
+                seen[i] = np.linalg.norm(gap) / (np.linalg.norm(right[i]) + 1e-30)
+            return seen[i]
+
+        for part in parts:  # the output, then the new state: only the steps that each is made from
+            names = {o.get_name() for o in part.get_ordered_ops()}
+            needed = [i for i, step in enumerate(made) if step.get_name() in names]
+            good, bad = -1, len(needed) - 1
             try:
-                found = values(i, "NPU")[0]
+                i = needed[bad]
+                if off(i) < 0.01:
+                    continue
+                while bad - good > 1:
+                    middle = (good + bad) // 2
+                    i = needed[middle]
+                    good, bad = (middle, bad) if off(i) < 0.01 else (good, middle)
+                # A fault can hide when more steps follow. So look for an earlier one in what time is left
+                stop = time.time() + 40
+                for i in needed[:bad]:
+                    if time.time() > stop or not off(i) < 0.01:
+                        break
+                i = i if i in seen and not seen[i] < 0.01 else needed[bad]
             except RuntimeError:
-                return print(f"The NPU's compiler fails on this step: {what}. Made from: {came}.")
-            # The NPU turns numbers below 2^-14 into 0. That's its rounding, and not what we look for
-            gap = np.maximum(np.abs(found - exact) - 2.0**-14, 0)
-            off = np.linalg.norm(gap) / (np.linalg.norm(exact) + 1e-30)
-            if not off < 0.01:
-                return print(
-                    f"The first step that differs on the NPU: {what}, {100 * off:.1f}% off. Made from: {came}."
-                )
+                said = "The NPU's compiler fails on this step"
+            else:
+                said = "A step that differs on the NPU"
+            came = ", ".join(v.get_node().get_friendly_name() for v in made[i].input_values())
+            how = f", {100 * seen[i]:.1f}% off" if i in seen else ""
+            return print(
+                f"{said}: `{made[i].get_friendly_name()}`, shape {list(made[i].get_output_shape(0))}, with "
+                f"{heads} heads and {tokens} tokens{how}. Made from: {came}."
+            )
+        if time.time() - began > seconds:
+            return print(
+                f"Out of time after {tokens} tokens with {heads} heads. All were right so far."
+            )
     print(
-        "No step differs by 1% when it's the only output. So the fault needs the whole graph, or other numbers."
+        "No output differs by 1% when it's the only one. So the fault needs the whole graph, or other numbers."
     )
 
 

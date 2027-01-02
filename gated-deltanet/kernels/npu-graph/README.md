@@ -66,6 +66,6 @@ tests catch that. Then this says if the graph or the compiler is to blame:
 python -m gdn.graph my_graph.py --why
 ```
 
-It runs the same graph on the processor. If that's right, it looks for the first step that differs on the NPU, and names the line that made it.
+It runs the same graph on the processor. If that's right, it looks for a step that differs on the NPU though what it's made from is right, and names the line that made it.
 The faults we know of, and what to write instead, are under `faults` in [chips.toml](../../../chips.toml). We saw them with OpenVINO 2026.5.1 and its own
 compiler (`PLUGIN`). Other versions may differ.
