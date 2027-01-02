@@ -18,6 +18,7 @@ say about the *kernels* is in each project's LOG.md.
 Each started fresh, on Claude Opus 5.6: one for the facts, one for the method, one for the code. None of this changed the result of a run we kept: only log-linear attention's runs had hidden tests at the time, and they aren't used for anything.
 
 - **A kernel that failed the hidden tests stayed the best.** The next agent built on it, and the last message didn't mention it. **Changed:** it can't be the best, and the kernel before it takes its place. Agents read that it's wrong somewhere, not where.
+- **A right kernel could still lose to a wrong one in the same round,** because the hidden tests came after it. A later review found this. No saved run was hit. **Changed:** they run as soon as a kernel would become the best.
 - **The list of what an agent looked at had holes.** `cat $HOME/...`, `cd "$(dirname ...)"` and a path inside a script got past it. **Changed:** it knows these now. A script can still hide a path, so only a container would be proof.
 - **The token limit did nothing if a round's tokens were unknown.** **Changed:** the run then stops and says so.
 - **The speed of a new best came from its first start,** and that could be a lucky one. **Changed:** it's the median of its starts.

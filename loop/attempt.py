@@ -72,30 +72,13 @@ def best_of(run, log, start):
     return (kept[-1]["speed"], run / kept[-1]["kernel"]) if kept else (1.0, start)
 
 
-def hidden_check(run):
-    """Checks that no agent can read, on the best kernel. A kernel can pass every test an agent sees and
-    still be wrong elsewhere. One that fails can't stay the best, so the one before it is next.
-    Returns what each of them said."""
-    about = read(run / "run.json")
-    task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
-    log, found = read_log(run), []
-    if "hidden" not in task:
-        return found
-    while kept := [a for a in log if a["kept"] and not a.get("hidden")]:
-        last = [a for a in log if a["kept"]][-1]
-        if last not in kept:
-            break  # the best one has passed already
-        words = command(task, "hidden", kernel=run / last["kernel"])
-        with alone():
-            passed, said = run_command(words, project, task["env"], 900)
-        last |= dict(hidden="passed" if passed else "FAILED", kept=passed)
-        half = run / "attempts.half"
-        text = "".join(json.dumps(a, ensure_ascii=False) + "\n" for a in log)
-        half.write_text(text, encoding="utf-8")
-        half.replace(run / "attempts.jsonl")
-        name = Path(last["kernel"]).name
-        found.append(dict(kernel=name, result=last["hidden"], said="" if passed else said[-1500:]))
-    return found
+def hidden_check(task, project, kernel):
+    """Checks that no agent can read, on a kernel that would become the best. It can pass every test
+    an agent sees and still be wrong elsewhere. This comes at once and not after the round: otherwise
+    a slower kernel that is right would lose to a fast one that is wrong."""
+    words = command(task, "hidden", kernel=kernel)
+    passed, said = run_command(words, project, task["env"], 900)
+    return dict(hidden="passed") if passed else dict(hidden="FAILED", hidden_said=said[-1500:])
 
 
 def counted(attempts):
@@ -429,10 +412,13 @@ def one_try(folder):
         record = dict(number=number, round=job["round"], **said, kind=kind, speed=speed)
         gain = median(gains) if gains else None
         kept_now = bool(gain and gain > needed(copy_off))
+        checks = hidden_check(task, project, kept) if kept_now and "hidden" in task else {}
+        fooled = checks.get("hidden") == "FAILED"
+        kept_now = kept_now and not fooled
         record |= dict(gain=gain, gains=gains, copy_off=copy_off, kept=kept_now)
         record |= dict(cases=cases, milliseconds=times)
         record |= dict(kernel=f"attempts/{kept.name}", problem=trouble and trouble[-1500:])
-        record |= dict(why=found_out) if found_out else {}
+        record |= checks | (dict(why=found_out) if found_out else {})
         record |= dict(seconds=round(time.time() - began, 1), ended=time.time(), time=now())
         with open(run / "attempts.jsonl", "a", encoding="utf-8") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -444,6 +430,11 @@ def one_try(folder):
         what = "gives wrong answers" if kind == "wrong" else "failed while being timed"
         found_out = f"\n\n{found_out}" if found_out else ""
         return f"Try {number} {what}. {left}\n{trouble}{found_out}"
+    if fooled:
+        return (
+            f"Try {number} passes your tests and is {speed:.2f}x as fast as the start, but it gives wrong answers in a "
+            f"case your tests don't have. So it doesn't count, and the best before it stays. {left}"
+        )
     lines = "\n".join(f"  {c}: {x:.2f}x, {times[c]:.2f} ms" for c, x in cases.items())
     than = f"{gain:.2f}x as fast as the best before it, which was at {before:.2f}x"
     if kept_now:

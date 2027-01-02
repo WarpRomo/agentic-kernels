@@ -99,9 +99,9 @@ If the same tries rest on several lessons, each says so, because the gain can't 
 - Log-Linear Attention's CPU tests and the template also look for threads that wait for each other forever. In our trial, three kernels passed every
   other test and then hung in the timing. The test calls a kernel for a while, also with more threads than cores, and fails all three of
   them, every time in four attempts each.
-- After a round that brought a new best kernel, it also runs hidden checks, if the project has them (`hidden` in `task.toml`). The
-  agents never see them. A kernel can pass every test it was tuned on and still be wrong elsewhere. One that fails can't be the best, and the
-  kernel before it takes its place. Later agents only read that it gives wrong answers in a case their tests don't have.
+- A kernel that would become the best also has to pass hidden checks, if the project has them (`hidden` in `task.toml`). The agents
+  never see them. A kernel can pass every test it was tuned on and still be wrong elsewhere. One that fails doesn't count. Its agent and the
+  later ones only read that it gives wrong answers in a case their tests don't have.
 - Later agents get the code of all earlier tries in the run, and the reason a wrong one failed.
 - A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do. Handing in an unchanged kernel costs
   nothing and isn't timed.

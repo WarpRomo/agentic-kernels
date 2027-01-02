@@ -142,7 +142,7 @@ def test_checks_for_people_only(work):
     said, log, rounds = run(work, "2 7\n3\n8", rounds=3)
     results = [[(h["kernel"], h["result"]) for h in r.get("hidden", [])] for r in rounds]
     assert results == [
-        [("02.cpp", "FAILED"), ("01.cpp", "passed")],
+        [("01.cpp", "passed"), ("02.cpp", "FAILED")],
         [("03.cpp", "passed")],
         [("04.cpp", "passed")],
     ]
@@ -154,6 +154,13 @@ def test_checks_for_people_only(work):
     for name in ("notes.md", "prompt.md"):
         text = (work / "a" / "round-2" / name).read_text()
         assert "unlucky" not in text and "idden" not in text
+
+
+def test_a_right_kernel_beats_a_faster_wrong_one(work):
+    """7 is wrong in a hidden check. 5 is slower, but right, and comes later in the same round."""
+    said, log, _ = run(work, "2 7 5", rounds=1)
+    assert [a["kept"] for a in log] == [True, False, True]
+    assert "The best kernel passed" in said
 
 
 @pytest.mark.parametrize(

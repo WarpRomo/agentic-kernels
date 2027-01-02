@@ -33,7 +33,6 @@ from attempt import (
     command,
     compile_test_time,
     counted,
-    hidden_check,
     load_task,
     look,
     now,
@@ -330,11 +329,13 @@ def close(folder, tokens, transcript=None):
     mine = [a for a in read_log(run) if a["round"] == job["round"]]
     record = dict(round=job["round"], tokens=tokens if tokens >= 0 else None)
     record |= dict(tries=len(counted(mine)), finished=(folder / "finished.json").exists())
-    if any(a["kept"] for a in mine) and (checks := hidden_check(run)):
-        record["hidden"] = checks
-        for x in checks:
+    if checked := [a for a in mine if a.get("hidden")]:
+        record["hidden"] = [
+            dict(kernel=Path(a["kernel"]).name, result=a["hidden"], said=a.get("hidden_said", ""))
+            for a in checked
+        ]
+        for x in record["hidden"]:
             print(f"Hidden checks, for you and not for the agents: {x['kernel']} {x['result']}")
-        mine = [a for a in read_log(run) if a["round"] == job["round"]]
     gains = [a["gain"] or 0 for a in mine if a.get("hidden") != "FAILED"]
     record |= dict(gained=any(x >= knowledge.NOTICEABLE for x in gains))
     if transcript:
