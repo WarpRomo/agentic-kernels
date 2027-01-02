@@ -5,12 +5,23 @@ say about the *kernels* is in each project's LOG.md.
 
 | Run | What we learned about the loop | What changed |
 |---|---|---|
+| No run: three agents reviewed the loop's code | A kernel that failed the hidden tests could still win, and our list of what agents looked at had holes | A failure rejects the kernel, and the list knows more ways out |
 | Gated DeltaNet on an NVIDIA GPU, one agent that could ask about its math | It asked nothing, and its real risk was one that questions can't check: blocks that could wait forever | Hidden tests for this kernel, a token limit that counts what is loaded again, and a person reads how a new kernel waits |
 | Flash Attention on a CPU, one agent without help | An agent with nothing from us reached 96% of our best kernel's speed, so this task can't show if help matters | One run with nothing comes first, before any comparison |
 | Flash Attention on a CPU, one agent | The idea from another chip worked at once. Our own race was the weak point | Rivals run in their own program, in their best form, on a quiet computer |
 | Gated DeltaNet as NPU graphs, 3 agents | The chip's compiler decided more than the agents' ideas | The loop says if a graph is right elsewhere, and names the step that goes wrong |
 | Flash Attention, one long run | The first agent found nearly everything. Our tests missed an infinity in the last row | Journal, quick looks and long runs have now been used once. New test |
 | Log-Linear Attention, a trial on CPU and GPUs | Large gains on the CPU were mistakes in the timing | Longer turns, an exact copy in every race, a test for threads that hang |
+
+## Three agents reviewed the loop's code (January 1, 2027)
+
+Each started fresh, on Claude Opus 5.6: one for the facts, one for the method, one for the code. None of this changed the result of a run we kept: only log-linear attention's runs had hidden tests at the time, and they aren't used for anything.
+
+- **A kernel that failed the hidden tests stayed the best.** The next agent built on it, and the last message didn't mention it. **Changed:** it can't be the best, and the kernel before it takes its place. Agents read that it's wrong somewhere, not where.
+- **The list of what an agent looked at had holes.** `cat $HOME/...`, `cd "$(dirname ...)"` and a path inside a script got past it. **Changed:** it knows these now. A script can still hide a path, so only a container would be proof.
+- **The token limit did nothing if a round's tokens were unknown.** **Changed:** the run then stops and says so.
+- **The speed of a new best came from its first start,** and that could be a lucky one. **Changed:** it's the median of its starts.
+- **A computer without pytest made every kernel "wrong".** **Changed:** the loop stops and says what is missing.
 
 ## Gated DeltaNet on an NVIDIA GPU, one agent that could ask about its math (January 1, 2027)
 

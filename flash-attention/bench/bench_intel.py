@@ -86,4 +86,4 @@ def make(name, inputs, causal):
 if __name__ == "__main__":
     device = intel.find_device()
     about = {"gpu": device.name, "driver": device.driver_version}
-    race(make, about, ["naive", "pytorch-onednn", "v3"], __doc__)
+    race(make, about, ["pytorch-onednn", "v3", "v4"], __doc__)

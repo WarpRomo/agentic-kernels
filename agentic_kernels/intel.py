@@ -64,6 +64,8 @@ def program(device, d, causal):
 
 def attention(q, k, v, causal):
     q, k, v = (x.contiguous() for x in (q, k, v))
+    # It reads 4 bytes at a time at least. A slice of a larger tensor can start in between.
+    q, k, v = (x.clone() if x.data_ptr() % 16 else x for x in (q, k, v))
     heads, d = math.prod(q.shape[:-2]), q.shape[-1]
     q_length, kv_length = q.shape[-2], k.shape[-2]
     with lock:  # two threads may make the first call at the same time

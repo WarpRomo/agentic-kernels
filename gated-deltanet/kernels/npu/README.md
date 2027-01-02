@@ -23,8 +23,11 @@ writes outputs below 0.00006 as zero.
 ## Is it safe?
 
 **A faulty kernel can make Windows reset the NPU.** That happened once, before the checks below existed. The NPU recovered by itself. Since then:
-- Every launch first runs on the processor with the same inputs, with memory checks, a limit on steps and a limit on stack. If anything is
+- Every kernel first does the whole job on the processor, with memory checks, a limit on steps and a limit on stack. If anything is
   off, the NPU never sees it.
+- **Two gaps are known.** From the second launch on, the NPU continues with its own rounded memory, which isn't exactly what the processor
+  rehearsed with. So a loop whose length depends on the memory's contents could still run away. And code can behave differently on the two chips, for
+  example where it asks for the size of a pointer. Read a kernel before you run it, and keep loop lengths independent of the data.
 - The NPU is checked before the first launch and after the last one.
 - If a launch fails, `npu-stopped.txt` is written to the build folder and nothing uses the NPU until you have looked into it and
   deleted it. The loop stops too, without blaming the kernel.

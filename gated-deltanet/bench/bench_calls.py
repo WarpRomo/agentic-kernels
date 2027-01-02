@@ -18,7 +18,7 @@ import torch
 from bench.bench import CASES, environment
 from gdn.implementations import get
 from gdn.inputs import make
-from gdn.reference import error
+from gdn.reference import worst
 
 
 def once(function, inputs, more):
@@ -48,14 +48,17 @@ def main():
             q, k = (x[:, :, :16] * 3 for x in (q, k))
             q, k, more = q.contiguous(), k.contiguous(), {"use_qk_l2norm_in_kernel": True}
         inputs = q, k, v, gate, beta
-        # Only a part, and then all spare memory goes back. A GPU that is out of memory moves some of it
+        # One answer at a time, and then all spare memory goes back. A GPU that is out of memory moves some of it
         # to the computer's, and whatever lies there is slow from then on.
-        answers = {name: f(*inputs, **more)[0][:1, :1024].double() for name, f in functions.items()}
-        first = next(iter(answers.values()))
-        apart = {name: error(x, first) for name, x in answers.items()}
-        assert max(apart.values()) < 0.01, f"the answers differ: {apart}"
-        del answers, first
-        torch.cuda.empty_cache()
+        first, apart = None, {}
+        for name, function in functions.items():
+            answer = function(*inputs, **more)[0]
+            first = answer.cpu() if first is None else first
+            apart[name] = worst(answer, first)
+            del answer
+            torch.cuda.empty_cache()
+        assert max(apart.values()) < 0.012, f"the answers differ: {apart}"
+        del first
         times = {name: [] for name in functions}
         for round_ in range(args.rounds + 3):
             names = list(functions)

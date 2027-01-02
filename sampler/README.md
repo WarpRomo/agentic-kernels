@@ -41,8 +41,8 @@ Sorting 150,000 numbers is slow, and so is reading them more than once. So:
 4. **Finish exactly.** Only the scores in the cutoff buckets are compared one by one.
 
 The answer is exact, not approximate: ties go to the lowest token number. Also, a row gets the
-same answer whatever else is in the batch, which vLLM's kernel
-[doesn't promise](https://github.com/vllm-project/vllm/issues/71701).
+same answer whatever else is in the batch. With vLLM's kernel, a near-tie can come out differently with another
+batch size ([an open issue](https://github.com/vllm-project/vllm/issues/71701)).
 
 ## Try it
 
@@ -73,8 +73,9 @@ Every number is in [RESULTS.md](RESULTS.md).
 - **One GPU.** v1 and v2 are CUDA only, tuned and timed on this laptop. v0 also compiles for AMD
   but has never run there.
 - **One stream.** Two streams can't call it at the same time, because they'd share its workspace.
-- **Small part of the total.** In one test by vLLM's developers on an AMD chip, this step was about 1.4%
-  of the time per token.
+- **Small part of the total.** In [an open pull request](https://github.com/vllm-project/vllm/pull/75263) for vLLM, on an AMD MI455X, this step took about 130 µs
+  of a 9.2 ms decode step. That's 1.4%.
+- **Not vLLM's first choice on NVIDIA.** There, vLLM uses FlashInfer's sampler where it can. We didn't race that one.
 
 ## Files
 

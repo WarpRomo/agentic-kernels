@@ -88,6 +88,8 @@ def table(log):
             result = f"[{a['speed']:.2f}x]({a['kernel']})"
             if a["kept"]:
                 result = f"**{result}, new best**"
+            if a.get("hidden") == "FAILED":
+                result += ", failed the hidden checks"
         else:
             result = f"[{WHY[a['kind']]}]({a['kernel']})"
         idea = a["idea"].replace("|", "/")

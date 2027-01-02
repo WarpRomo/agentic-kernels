@@ -72,6 +72,32 @@ def best_of(run, log, start):
     return (kept[-1]["speed"], run / kept[-1]["kernel"]) if kept else (1.0, start)
 
 
+def hidden_check(run):
+    """Checks that no agent can read, on the best kernel. A kernel can pass every test an agent sees and
+    still be wrong elsewhere. One that fails can't stay the best, so the one before it is next.
+    Returns what each of them said."""
+    about = read(run / "run.json")
+    task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
+    log, found = read_log(run), []
+    if "hidden" not in task:
+        return found
+    while kept := [a for a in log if a["kept"] and not a.get("hidden")]:
+        last = [a for a in log if a["kept"]][-1]
+        if last not in kept:
+            break  # the best one has passed already
+        words = command(task, "hidden", kernel=run / last["kernel"])
+        with alone():
+            passed, said = run_command(words, project, task["env"], 900)
+        last |= dict(hidden="passed" if passed else "FAILED", kept=passed)
+        half = run / "attempts.half"
+        text = "".join(json.dumps(a, ensure_ascii=False) + "\n" for a in log)
+        half.write_text(text, encoding="utf-8")
+        half.replace(run / "attempts.jsonl")
+        name = Path(last["kernel"]).name
+        found.append(dict(kernel=name, result=last["hidden"], said="" if passed else said[-1500:]))
+    return found
+
+
 def counted(attempts):
     """The ones that used up a try. Kernels that don't compile don't."""
     return [a for a in attempts if a["kind"] != "compile"]
@@ -202,6 +228,8 @@ def compile_test_time(task, project, kernel, start, best=None):
     if not worked:
         return "compile", None, {}, {}, [], [], said
     worked, said = run_command(command(task, "check", kernel=kernel), project, env)
+    if not worked and said.strip().endswith("No module named pytest"):
+        raise SystemExit(f"The tests can't run here, which says nothing about the kernel: {said}")
     if not worked:
         return "wrong", None, {}, {}, [], [], said
     if best:
@@ -348,7 +376,11 @@ def attempt(folder):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            return (folder / "answer.txt").read_text(encoding="utf-8")
+            answer = folder / "answer.txt"
+            return (
+                answer.read_text("utf-8") if answer.exists() else "That try broke off. Try again."
+            )
+        (folder / "answer.txt").unlink(missing_ok=True)  # the last try's
         answer = one_try(folder)
         (folder / "answer.txt").write_text(answer, encoding="utf-8")
         return answer
@@ -387,6 +419,10 @@ def one_try(folder):
         before, best = best_of(run, log, start)
         found = compile_test_time(task, project, kept, start, best)
         kind, speed, cases, times, gains, copy_off, trouble = found
+        # Only the first start had the starting kernel in it, and it may be a lucky one
+        if len(gains) > 1:
+            usual = median(gains) / gains[0]
+            speed, cases = speed * usual, {c: x * usual for c, x in cases.items()}
         if kind == "compile" and errors >= COMPILE_ERRORS * about["tries"]:
             kind = "wrong"  # the free compile errors are used up, so this one costs a try
         found_out = why(task, project, kept) if kind == "wrong" else ""

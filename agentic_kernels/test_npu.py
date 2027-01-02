@@ -82,6 +82,12 @@ def test_in_two_parts():
 
 
 def test_says_what_it_cannot_do():
+    large = make()
+    large[0] = large[0] * 1e6
+    with pytest.raises(ValueError, match="too large"):
+        gated_deltanet_npu(*large)
+    with torch.enable_grad(), pytest.raises(ValueError, match="no gradients"):
+        gated_deltanet_npu(*make(), initial_state=torch.zeros(1, 4, 128, 128, requires_grad=True))
     q, k, v, g, beta = make()
     for wrong, said in [
         (dict(q=q[..., :64]), "q, k and v have to be"),

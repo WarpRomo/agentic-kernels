@@ -139,8 +139,18 @@ def test_a_run(work):
 
 
 def test_checks_for_people_only(work):
-    _, _, rounds = run(work, "2 7\n3\n8", rounds=3)
-    assert [r.get("hidden", {}).get("result") for r in rounds] == ["FAILED", None, "passed"]
+    said, log, rounds = run(work, "2 7\n3\n8", rounds=3)
+    results = [[(h["kernel"], h["result"]) for h in r.get("hidden", [])] for r in rounds]
+    assert results == [
+        [("02.cpp", "FAILED"), ("01.cpp", "passed")],
+        [("03.cpp", "passed")],
+        [("04.cpp", "passed")],
+    ]
+    assert [a["kept"] for a in log] == [True, False, True, True]
+    assert "failed the hidden checks: try 2." in said and "The best kernel passed" in said
+    assert "a case your tests don't have" in (work / "a" / "round-2" / "notes.md").read_text()
+    subprocess.run([sys.executable, str(LOOP / "report.py"), str(work / "a")], check=True)
+    assert "failed the hidden checks" in (work / "a" / "README.md").read_text()
     for name in ("notes.md", "prompt.md"):
         text = (work / "a" / "round-2" / name).read_text()
         assert "unlucky" not in text and "idden" not in text
@@ -407,6 +417,18 @@ def test_a_broken_start_is_refused(work, monkeypatch):
         ("Bash", {"command": "python -c 'import urllib.request'"}, True),
         ("Bash", {"command": "grep -n digits kernel.cpp"}, False),
         ("Edit", {"file_path": "/w/run/round-1/kernel.cpp", "new_string": "// git curl"}, False),
+        ("Bash", {"command": "cat $HOME/notes.md"}, True),
+        ("Bash", {"command": 'cd "$(dirname "$PWD")" && ls'}, True),
+        ("Bash", {"command": "find / -name '*.cu'"}, True),
+        ("Bash", {"command": "cd && ls"}, True),
+        ("Bash", {"command": "cd /w/run/round-1 && grep -n 'a / b' kernel.cpp"}, False),
+        ("Write", {"file_path": "/w/run/round-1/a.py", "content": "open('/home/x/k.cu')"}, True),
+        ("Write", {"file_path": "/w/run/round-1/a.py", "content": "Path.home().glob('*')"}, True),
+        (
+            "Write",
+            {"file_path": "/w/run/round-1/a.sh", "content": "#!/bin/sh\nls /w/run/round-1"},
+            False,
+        ),
     ],
 )
 def test_looking_outside_is_noticed(monkeypatch, tool, given, flagged):

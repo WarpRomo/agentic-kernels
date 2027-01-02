@@ -24,7 +24,28 @@ Milliseconds, median of 9 rounds, copies included:
 - In the same race, v1's answers were 0.07% off at 1,024 tokens and 16 heads, and the agent's 0.5%. The tests allow 0.6%.
 - **Very small values are lost.** `exp` gives 0 for every result below 0.00006 on this NPU, where 16-bit numbers could still hold smaller ones, and other steps seem to do the same. With values 10,000x smaller than in our tests, our
   block graph's answers were more than 50% off.
-- Random inputs, one layer, one laptop. Not raced against Intel's own Gated DeltaNet operation.
+- Random inputs, one layer, one laptop.
+
+## Is it worth using?
+
+**On this laptop, only if the NPU is what you have free.** It beats the other graph we could run on the NPU, but the same processor's CPU cores and
+built-in GPU were faster at all seven sizes. Milliseconds, the median of three fresh starts with 15 rounds each:
+
+| Tokens, heads | Ours on the NPU | llama.cpp's graph on the NPU | Best on the CPU | Best on the built-in GPU |
+|---|---:|---:|---:|---:|
+| 128, 4 | 1.60 | 1.83 | **0.75** | 0.80 |
+| 256, 8 | 3.65 | 4.68 | 2.59 | **2.54** |
+| 384, 1 | 2.77 | 4.96 | **0.68** | 1.76 |
+| 512, 32 | 30.3 | 36.5 | **23.2** | 24.7 |
+| 1,024, 4 | 8.59 | 9.76 | **6.07** | 6.10 |
+| 1,024, 16 | 26.0 | 35.5 | 24.0 | **22.4** |
+| 2,048, 12 | 41.6 | 56.9 | 37.3 | **34.5** |
+
+- **On average ours is 1.31x as fast as llama.cpp's graph** (1.31 to 1.32x per start), 0.62x as fast as the CPU and 0.71x as fast as the built-in GPU.
+- **llama.cpp's graph** is the one it builds for newer Intel NPUs, [written again by us in Python](../../bench/npu/rivals/llamacpp.py), with 16, 64 or 128 tokens per chunk. The fastest counts. At 384 tokens and 1 head, only the version
+  with 16 compiled. Without that size, ours is 1.25x as fast.
+- **On the CPU and the GPU** the fastest of three counts: OpenVINO's own Gated DeltaNet operation, our graph and llama.cpp's. That operation didn't run on our NPU.
+- Three of the five planned starts are done. [Raw numbers](../../../docs/claims/npu.json), [the plan](../../../docs/CLAIMS.md).
 
 ## Try it
 

@@ -35,7 +35,8 @@ minus means ours was slower.
 - **Speed limit:** the matrix units alone reach 37.3 TFLOPS. Ours reaches 34.3 at 4,096 tokens
   with head size 64.
 - **Accuracy:** checked against 64-bit math. Ours has 2 to 7% more rounding error than PyTorch's
-  Flash backend, because the largest weight is no longer exactly 1.
+  Flash backend, because the largest weight is no longer exactly 1. That's the typical error. The largest single error was up to 43% higher (4,096
+  tokens, head size 64) and in other sizes lower.
 - **FP16, and scores that keep growing** (the worst case for guessing): about the same picture.
 - **Heat:** the GPU ran at 56 to 88 °C and its memory clock dropped partway. The kernels take turns
   in random order, so this affects them all alike.
@@ -69,7 +70,9 @@ Milliseconds, lower is better. Median of 12 rounds, FP16, same shapes and inputs
 
 - **v4 or v3?** v4 is 7 to 13% faster with a causal mask and 128 channels. With 64 channels v3 is up to 3% faster, and without a mask
   at 128 channels they are level. Over all 16 tests v4 comes out 1% ahead.
-- **Noise:** v4 timed under two names differed by at most 0.3%.
+- **Noise:** v4 timed under two names differed by at most 0.3% in this race. In [a later one](results/intel-laptop-gpu-v4-fix.json) it was 11% at one size (512 tokens, head size 128) in every
+  round, and at most 0.2% at the other 15. So a gap at a single size in a single start proves little.
+- **The table is from before a small fix** to v4, for infinities in the last row. [It changed single sizes by about 2%](LOG.md#a-fault-that-every-test-missed).
 - **v2**, written by hand, had lost to PyTorch in 4 of these tests, by up to 38% (`results/intel-laptop-gpu.json`). v3 against v2 is in
   `results/intel-laptop-gpu-v3.json`.
 - **The rival** is what PyTorch uses for attention on Intel GPUs, built on Intel's oneDNN library. This

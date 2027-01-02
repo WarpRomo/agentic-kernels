@@ -95,6 +95,30 @@ def test_a_key_of_zeros_writes_nothing():
     assert all(close(a, b) for a, b in zip(out, exact(q, k, v, g, beta)))
 
 
+@pytest.mark.parametrize("heads", [4, 64])
+def test_a_gate_that_forgets_everything(heads):
+    """exp(-infinity) is 0. From there on, the answer only depends on later tokens."""
+    q, k, v, g, beta = make(heads=heads)
+    g[:, 40], g[:, 70, 1] = -float("inf"), -1e7
+    more = dict(output_final_state=True, use_qk_l2norm_in_kernel=True)
+    out, final = gated_deltanet(q, k, v, g, beta, **more)
+    right, last = exact(q, k, v, g, beta)
+    assert close(out, right) and close(final, last)
+
+
+def test_inputs_that_start_anywhere_in_memory():
+    def moved(x):
+        larger = torch.empty(x.numel() + 1, dtype=x.dtype, device=x.device)
+        larger[1:] = x.flatten()
+        return larger[1:].view(x.shape)
+
+    inputs, start = make(), torch.randn(2, 4, 128, 128).cuda()
+    more = dict(output_final_state=True, use_qk_l2norm_in_kernel=True)
+    first = gated_deltanet(*inputs, initial_state=start, **more)
+    second = gated_deltanet(*map(moved, inputs), initial_state=moved(start), **more)
+    assert all(torch.equal(a, b) for a, b in zip(first, second))
+
+
 def test_options_for_other_parts_of_a_model_are_ignored():
     inputs = make(long=0)
     more = {"use_cache": True, "chunk_size": 64, "cu_seqlens": None, "state_v_first": False}

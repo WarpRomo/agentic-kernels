@@ -25,7 +25,7 @@ import torch
 from gdn.build import ROOT, device_arch
 from gdn.implementations import get
 from gdn.inputs import make
-from gdn.reference import error, reference
+from gdn.reference import error, reference, worst
 
 CASES = {  # name: (batch, tokens, heads)
     f"{batch}x {tokens} tokens, {heads} heads": (batch, tokens, heads)
@@ -95,7 +95,7 @@ def environment():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--impl", nargs="+", default=["fla", "flashqla", "v5"])
+    parser.add_argument("--impl", nargs="+", default=["fla", "flashqla", "v5", "v6"])
     parser.add_argument("--case", nargs="+", default=list(CASES))
     parser.add_argument("--rounds", type=int, default=30)
     parser.add_argument("--keep", type=float, default=8, help="how slowly memory fades")
@@ -115,12 +115,20 @@ def main():
         inputs = make(batch, tokens, heads, args.keep)
         part = [x[:1, :1024] for x in inputs]
         exact = reference(*part)[0]
-        accuracy = {}
+        # The exact version is too slow for all of it. So it checks the start of the first text, and the rest
+        # and the final state are compared with the first kernel in the race.
+        accuracy, apart, first = {}, {}, None
         for name, function in functions.items():
-            accuracy[name] = error(function(*inputs)[0][:1, :1024], exact)
-            assert os.environ.get("ANY_ANSWER") or accuracy[name] < 0.006, (
-                f"{name} is wrong: {accuracy[name]}"
-            )
+            answer = function(*inputs)
+            accuracy[name] = error(answer[0][:1, :1024], exact)
+            first = first or [x.cpu() for x in answer]
+            apart[name] = [worst(x, y) for x, y in zip(answer, first)]
+            del answer
+            torch.cuda.empty_cache()
+            assert os.environ.get("ANY_ANSWER") or (
+                accuracy[name] < 0.006 and max(apart[name]) < 0.012
+            ), f"{name} is wrong: {accuracy[name]}, and from the first kernel {apart[name]}"
+        del first
         waits = 0
         times = {name: [] for name in functions}
         sensors = []
@@ -140,6 +148,7 @@ def main():
             line += f"{f'{mid:.3f} ({low:.3f}-{high:.3f})':>24}"
         print(line, f"  late: {waits}" if waits else "", flush=True)
         results.append(dict(case=case, milliseconds=times, errors=accuracy, late_launches=waits))
+        results[-1]["apart_from_the_first"] = apart  # output, final state
         results[-1]["clock_memory_temperature_power"] = sensors
     print("Median, with the middle half of the rounds in brackets.")
     if args.output:

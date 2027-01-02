@@ -12,6 +12,8 @@ that agents had written about C kernels on the same NPU's small cores. We planne
 | 2 | yes | 102,992 | 19.6x | 1.10x |
 | 3 | yes | 89,669 | none | not raced |
 
+The tokens are as our coding agent reported them, which is too low: later rounds were counted from the log and used at least 160,000.
+
 "Compared with the plain one" is from the loop's own timing at the three sizes the agents knew. The last column is a separate race against [v1_blocks.py](../../kernels/npu-graph/v1_blocks.py), which Claude Code
 wrote directly: the geometric mean over those three sizes and four others, in three fresh starts. An exact copy of the same graph came out within 2%.
 

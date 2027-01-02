@@ -91,7 +91,7 @@ def _vllm_module():
 
 
 def vllm_triton(logits, k, p):
-    """The kernel vLLM runs today on NVIDIA and on MI300X. This is the one to beat."""
+    """vLLM's own kernel. On NVIDIA, vLLM uses FlashInfer's sampler where it can, and this one otherwise."""
     return _vllm_module().apply_top_k_top_p_triton(logits, k, p)
 
 

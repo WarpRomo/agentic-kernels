@@ -227,6 +227,7 @@ def table():
         "| What | Starts | Median | Lowest to highest start | Single sizes | Sizes where ours is slower |"
     )
     print("|---|---:|---:|---:|---:|---:|")
+    missing = []
     for name, (*_, claims) in RACES.items():
         file = FILES / f"{name}.json"
         if not file.exists():
@@ -239,6 +240,13 @@ def table():
                 f"| {what} | {len(starts)} | **{median(averages):.2f}x** | {min(averages):.2f} to {max(averages):.2f}x "
                 f"| {min(sizes.values()):.2f} to {max(sizes.values()):.2f}x | {slower} of {len(sizes)} |"
             )
+            ours, others, *_ = who
+            for size, x in times(starts[0]).items():
+                if size in sizes and (lost := [o for o in others if o not in x]):
+                    missing.append(f"{size}: {', '.join(lost)}. Ours there: {sizes[size]:.2f}x")
+    if missing:
+        print("\nRivals that didn't compile or run, so the best of the others counts:")
+        print("\n".join(f"- {line}" for line in missing))
 
 
 if __name__ == "__main__":

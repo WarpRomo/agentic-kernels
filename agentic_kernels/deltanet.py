@@ -90,7 +90,12 @@ def operator(
         final = torch.zeros(batch, heads, d, d, device=v.device) if state is None else state.clone()
         return out, final
     final = torch.empty(batch, heads, d, d, device=v.device)
+    # The kernel adds up gates, and can't take infinity away from infinity. exp(-1000) is 0 too.
+    g = g.clamp(min=-1000)
     q, k, v, g, beta = (x.contiguous() for x in (q, k, v, g, beta))
+    # It copies 16 bytes at a time. A slice of a larger tensor can start anywhere.
+    q, k, v, g, beta = (x.clone() if x.data_ptr() % 16 else x for x in (q, k, v, g, beta))
+    state = state.clone() if state is not None and state.data_ptr() % 16 else state
     library = load("gated-deltanet", f"nvidia/{kernel_for(batch, heads)}", arch(v.device))
     # The kernel has a second way for keys of any length and for shared heads. It's a little slower.
     way, more = "", ()

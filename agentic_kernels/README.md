@@ -5,6 +5,7 @@
 | [Flash Attention](#flash-attention) | a CPU | `bfloat16`, `float16` |
 | | an Intel GPU | `float16` |
 | [Gated DeltaNet](#gated-deltanet) | an NVIDIA GPU | `bfloat16` |
+| | [an Intel NPU](#on-an-intel-npu), on Windows | `bfloat16`, `float16`, `float32` |
 
 None of them can train a model, only run it.
 
@@ -13,7 +14,7 @@ git clone https://github.com/WarpRomo/agentic-kernels && cd agentic-kernels
 pip install .                 # with an NVIDIA GPU: pip install ".[nvidia]"
 ```
 
-It needs Linux (or WSL) and `g++`. The first call compiles the kernel for your chip, which takes a few seconds.
+It needs Linux (or WSL) and `g++`, except for the NPU. The first call compiles the kernel for your chip, which takes a few seconds.
 
 - **CPU:** a processor with AVX2.
 - **Intel GPU:** PyTorch from `https://download.pytorch.org/whl/xpu`, and Intel's [GPU runtime](https://github.com/intel/compute-runtime/releases) with its `intel-ocloc` package.
@@ -110,6 +111,24 @@ Options it doesn't know are ignored, as flash-linear-attention does it, because 
 Writing one token at a time goes through another function in `transformers`, which ours doesn't replace.
 
 `gated_deltanet` works inside a model compiled with `torch.compile`. `gated_deltanet_fits(q, k, v, g, beta)` says beforehand if it can take these tensors.
+
+### On an Intel NPU
+
+On Windows, with `pip install ".[npu]"`:
+
+```python
+from agentic_kernels import gated_deltanet_npu
+
+with torch.inference_mode():
+    out, state = gated_deltanet_npu(q, k, v, g, beta, output_final_state=True, use_qk_l2norm_in_kernel=True)
+```
+
+It takes the same arguments as `gated_deltanet`, with tensors on the CPU, and gives the answers back there. We tested it on one chip, the NPU 3720 in a Core Ultra 7 255HX.
+
+- **Don't expect it to be the fastest.** On our laptop, the processor's CPU cores and its built-in GPU did this step faster with OpenVINO. [The numbers](../gated-deltanet/kernels/npu-graph/#is-it-worth-using)
+- **The first call is slow,** because OpenVINO compiles the graphs then. They're kept until the program ends.
+- **This NPU only has 16-bit numbers,** and turns everything below 0.00006 into 0. So each channel of `v` and the state is brought to a good size first. If values within one channel are more than about 10,000x apart, the small ones get lost.
+- **No gradients,** no texts of different lengths in one batch, and only heads of 128 channels. It says so if you try.
 
 ## Test it
 

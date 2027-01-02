@@ -30,3 +30,13 @@ def as_used(q, k, heads):
 def error(result, exact):
     """Typical error, relative to the typical size of an exact value."""
     return ((result.double() - exact).norm() / exact.norm()).item()
+
+
+def worst(result, other, tokens=1024):
+    """The error of the worst stretch of tokens in any one text, so a fault in one place can't hide."""
+    found = [
+        error(a, b.double())
+        for x, y in zip(result, other)
+        for a, b in zip(x.split(tokens), y.to(x.device).split(tokens))
+    ]
+    return max(found)

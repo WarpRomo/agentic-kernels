@@ -56,7 +56,7 @@ neither.
 
 ## The knowledge base
 
-Everything is in `knowledge.json`, one list of lessons. **Agents write the words, the loop writes the numbers.**
+Everything is in `loop/knowledge.json`, one list of lessons. It's yours: a new copy of this repo starts without one. **Agents write the words, the loop writes the numbers.**
 
 | Part | Written by | |
 |---|---|---|
@@ -100,14 +100,15 @@ If the same tries rest on several lessons, each says so, because the gain can't 
   other test and then hung in the timing. The test calls a kernel for a while, also with more threads than cores, and fails all three of
   them, every time in four attempts each.
 - After a round that brought a new best kernel, it also runs hidden checks, if the project has them (`hidden` in `task.toml`). The
-  agents never hear about them. A failure is only shown to you and in the report, since a kernel can pass every test it was tuned on and still
-  be wrong elsewhere.
+  agents never see them. A kernel can pass every test it was tuned on and still be wrong elsewhere. One that fails can't be the best, and the
+  kernel before it takes its place. Later agents only read that it gives wrong answers in a case their tests don't have.
 - Later agents get the code of all earlier tries in the run, and the reason a wrong one failed.
 - A kernel that doesn't compile doesn't use up a try, up to 3 times per try. Wrong answers do. Handing in an unchanged kernel costs
   nothing and isn't timed.
 - Agents may not use the web, this repo or other runs. The [agent type](../.claude/agents/kernel-agent.md) for Claude Code has no web
   tools, but it does have a shell. So with a transcript, the loop also lists every tool call that left the agent's folder or could go
-  online. A run where that happened should be repeated. The transcript also gives the tokens per try.
+  online, in its commands and in the scripts it writes. A run where that happened should be repeated. This is a check and not a wall: a
+  script that puts a path together piece by piece gets past it. The transcript also gives the tokens per try.
 - **Agents can't read each other's leftovers.** Some harnesses give all subagents one scratch folder. Name it in `AGENT_KERNELS_SCRATCH`, and
   the loop moves everything in it away before and after each agent. Use a folder that nothing else needs, and one run at a time. An
   experiment doesn't start until this is set (`none` if there is no such folder), and it stops when an agent left its folder, until someone

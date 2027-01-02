@@ -25,7 +25,7 @@ Milliseconds of GPU time, lower is better. Median over three starts with 30 roun
 - **With 4 or 16 texts v6 is 4 to 8% slower than v5.** v6 gains by doing two steps at once, and with that many heads the GPU is busy anyway. So the [PyTorch function](../agentic_kernels/) uses v6 up to 48 heads over
   all texts, and v5 above that. If you use the files directly, choose the same way.
 - **Who made it:** the idea and nearly all of the code come from [an agent in one round of the loop](runs/questions/). Its version relied on the GPU starting blocks in order, which CUDA doesn't promise. We changed that by hand. It costs a
-  few percent, and [now no block can wait forever](LOG.md#v6-both-steps-at-once).
+  few percent, and [now no block can wait forever, as long as the GPU keeps running the blocks it has started](LOG.md#v6-both-steps-at-once).
 - Raw numbers: `results/rtx5060-laptop-v6.json`. FLA is flash-linear-attention's own Triton kernels.
 
 ### v5's first race

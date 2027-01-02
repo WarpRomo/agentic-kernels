@@ -84,11 +84,13 @@ def gated_deltanet_npu(
             raise ValueError(f"gated_deltanet_npu: {name} isn't supported")
     if said := problem(q, k, v, g, beta, initial_state):
         raise ValueError(f"gated_deltanet_npu: {said}")
-    if torch.is_grad_enabled() and any(x.requires_grad for x in (q, k, v, g, beta)):
+    if torch.is_grad_enabled() and any(
+        x.requires_grad for x in (q, k, v, g, beta, initial_state) if x is not None
+    ):
         raise ValueError("gated_deltanet_npu: no gradients, so call it under torch.no_grad()")
     if scale is not None and not math.isclose(scale, D**-0.5, rel_tol=1e-6):
         raise ValueError("gated_deltanet_npu: another scale isn't supported")
-    with lock, torch.inference_mode():
+    with lock, torch.no_grad():
         out, final = run(graphs(), q, k, v, g, beta, initial_state, use_qk_l2norm_in_kernel)
     return out, final if output_final_state else None
 
@@ -100,6 +102,10 @@ def run(graph, q, k, v, g, beta, state, normalize):
         q, k = (x * torch.rsqrt((x * x).sum(-1, keepdim=True) + 1e-6) for x in (q, k))
     if q.shape[2] != heads:  # neighbouring heads of values share one of keys
         q, k = (x.repeat_interleave(heads // x.shape[2], dim=2) for x in (q, k))
+    if tokens and any(x.abs().amax() > 65504 for x in (q, k, beta)):
+        raise ValueError(
+            "gated_deltanet_npu: q, k or beta is above 65,504, too large for this NPU's floats"
+        )
     # exp(-1000) is 0 too, and 16 bits can hold it
     g = g.clamp(min=-1000)
     parts = [x.transpose(1, 2).flatten(0, 1) for x in (q, k, v, g[..., None], beta[..., None])]

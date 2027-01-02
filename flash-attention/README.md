@@ -113,7 +113,7 @@ Every number is in [RESULTS.md](RESULTS.md).
 - **Intel GPU:** not slower in any of the 16 tests. But PyTorch may not be tuned for this chip, so the lead could shrink on
   other Intel GPUs.
 - **CPU:** not slower in any of the 16 tests. The lead is smallest without a mask at 4,096 tokens, and smaller in PyTorch's fastest runs. [The numbers](RESULTS.md#cpu)
-- **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA, less than PyTorch on the Intel GPU.
+- **Accuracy:** 2 to 7% more rounding error than PyTorch's Flash kernel on NVIDIA (the largest single error up to 43% higher), less than PyTorch on the Intel GPU.
 - Head sizes 64 and 128 only, in BF16 or FP16 (FP16 only on the Intel GPU and the CPU). No dropout, padding mask or gradients.
 - Tuned and measured on one laptop. Bigger GPUs will want other block sizes.
 - Random inputs, one layer at a time. The CPU and Intel GPU kernels were also timed in [a small whole model](RESULTS.md#a-whole-small-model-on-the-cpu), and there they gain much less.

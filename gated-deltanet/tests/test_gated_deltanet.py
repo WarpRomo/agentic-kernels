@@ -65,7 +65,8 @@ def test_repeated_key(run):
 def test_similar_keys(run, fade):
     """Every token corrects almost all earlier ones, but not exactly. Numbers inside a chunk can
     then grow very large and cancel, which neither random nor equal keys show. Without fading, this
-    is hard in 16 bits: FlashQLA is off by 0.013 here and flash-linear-attention by 0.021."""
+    is hard in 16 bits: FlashQLA is off by 0.013 here and flash-linear-attention by 0.021. We chose the
+    limit of 0.01 for it after we had seen our own kernels' errors."""
     q, k, v, gate, beta = make(1, 256, 2)
     k = torch.nn.functional.normalize(k.float() + 2 * k[:, :1].float(), dim=-1).bfloat16()
     q = torch.nn.functional.normalize(k.float() + 0.3 * q.float(), dim=-1).bfloat16()

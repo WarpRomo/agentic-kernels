@@ -233,7 +233,7 @@ class Experiment:
                 | dict(tokens=total(r["tokens"] for r in rounds))
                 | dict(outside=[o for r in rounds for o in r.get("outside", [])])
                 | dict(accepted=[read(f)["why"] for f in sorted(run.glob("round-*/accepted.json"))])
-                | dict(hidden=[r["hidden"] for r in rounds if "hidden" in r])
+                | dict(hidden=[h for r in rounds for h in r.get("hidden", [])])
             )
         for x in everyone:
             same = [y for y in everyone if y["chip"] == x["chip"]]

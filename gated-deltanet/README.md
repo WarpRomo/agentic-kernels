@@ -136,7 +136,8 @@ There are two kinds: [graphs for OpenVINO](kernels/npu-graph/), which can use th
 
 [Gated Delta Networks](https://arxiv.org/abs/2412.06464),
 [flash-linear-attention](https://github.com/fla-org/flash-linear-attention) and
-[FlashQLA](https://github.com/QwenLM/FlashQLA). The code here was written from scratch. Both public kernels are
-MIT-licensed, and are only installed for the race, not copied.
+[FlashQLA](https://github.com/QwenLM/FlashQLA). The kernels here were written from scratch. Both public kernels are
+MIT-licensed, and are only installed for the race, not copied. For the race on the NPU we translated
+[llama.cpp's graph](bench/npu/rivals/llamacpp.py) to Python, also under MIT.
 
 [Apache-2.0](../LICENSE).

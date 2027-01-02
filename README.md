@@ -35,19 +35,19 @@ flowchart TB
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg">
-  <img alt="Average speed of our kernels compared with the best public ones: Flash Attention on the Intel GPU 1.7x, on the CPU 1.7x, on the NVIDIA GPU 1.00x, Gated DeltaNet 1.23x, sampler 1.5x with many tokens kept and 0.93x with few" src="docs/results-light.svg" width="600">
+  <img alt="Average speed of our kernels compared with the best public ones: Flash Attention on the Intel GPU 1.7x, on the CPU 1.7x, on the NVIDIA GPU 1.00x, Gated DeltaNet 1.23x, sampler 1.44x with many tokens kept and 0.93x with few" src="docs/results-light.svg" width="600">
 </picture>
 
 All on one laptop, with an RTX 5060 and a Core Ultra 7 255HX that has its own GPU and NPU. Speeds are averages over all sizes tested.
 
 | Kernel | Chip | Our speed |
 |---|---|---|
-| [Flash Attention](flash-attention/), the step where each word looks at all the others | Intel GPU | **1.7x** PyTorch |
+| [Flash Attention](flash-attention/), the step where each word looks at all the others | Intel GPU | **1.7x** PyTorch, 1.5x when called from PyTorch as in a model |
 | | CPU | **1.7x** PyTorch |
 | | NVIDIA GPU | Level with PyTorch |
 | [Gated DeltaNet](gated-deltanet/), attention with a memory of fixed size, used in Qwen3.5 | NVIDIA GPU | **1.23x** FlashQLA, the fastest public one we found |
-| | Intel NPU | **6.6x** our own C kernel, by using [Intel's OpenVINO](gated-deltanet/kernels/npu-graph/). That is a weak comparison, because we found no public kernel for this chip |
-| [Sampler](sampler/), picks which words a model may say next | NVIDIA GPU | **1.5x** vLLM when many words are possible, 0.93x when few are, and 4 to 9x slower when one is forced |
+| | Intel NPU | **1.3x** [the graph llama.cpp builds for newer Intel NPUs](gated-deltanet/bench/npu/rivals/llamacpp.py), rewritten by us in Python. But the same laptop's CPU and built-in GPU are faster still: on average the NPU reaches 0.62x and 0.71x of their speed |
+| [Sampler](sampler/), picks which words a model may say next | NVIDIA GPU | **1.44x** vLLM when many words are possible, 0.93x when few are, and 4 to 9x slower when one is forced |
 
 The loop's agents wrote the winners for Flash Attention on the Intel GPU and the CPU, and for Gated DeltaNet on the NVIDIA GPU, where we changed one part by hand. Claude Code wrote the others directly. Each kernel's page has every size and how
 it was measured.
@@ -83,7 +83,7 @@ The chip descriptions are of our laptop, so check yours before you start. [Setup
 
 1. **A new agent starts each round.** It gets the best kernel, notes on earlier tries, a description of the chip and the lessons that fit.
 2. **It changes the kernel and hands it in,** by default up to four times.
-3. **The loop checks the answers** against a slow, exact version, with odd sizes and hard inputs. The agent can't change these tests, and some stay hidden from it. A wrong kernel is never timed.
+3. **The loop checks the answers** against a slow, exact version, with odd sizes and hard inputs. The agent can't change these tests. A kernel that fails them is never timed. Some projects also have hidden tests, which run on every new best kernel and show the person in charge what the agent's tests missed.
 4. **The loop races it** against the best kernel and an exact copy of that one. A new kernel has to win by more than the copy is off.
 5. **The agent writes down what it learned,** and the loop adds what it measured. Later runs and other chips start with these lessons.
 
@@ -108,7 +108,7 @@ The agent wrote this down as a lesson, with how to notice the same problem on an
 
 ## How we test and measure
 
-- **Answers first:** every kernel is compared with a slow, exact version in 64 bits before it's timed, within a fixed error limit.
+- **Answers first:** every kernel is compared with a slow, exact version in 64 bits before it's timed. It may be off by a fixed amount, or for Flash Attention by at most 1.5 times as much as a trusted 16-bit version.
 - **Hidden tests:** most projects have tests that agents never hear about. We planted faults in copies of kernels to see if the tests catch them.
 - **Fair races:** all kernels take turns on the same inputs, next to the best public one we could find. An exact copy of a kernel shows how far off the timing is.
 - **Who did what:** every kernel's page says if an agent in the loop, Claude Code directly or a person made it, and lists what failed.

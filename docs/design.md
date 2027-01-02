@@ -4,7 +4,7 @@
 |---|---|---|
 | **An exact copy of the best kernel is in every race,** and a new kernel has to win by more than the copy is off | Timing on a laptop is easy to get wrong. On our CPU, a copy once came out anywhere from 0.86x to 1.19x as fast as the original, because the slow plain kernel let the other cores fall asleep. After [the fix](../loop/#what-the-loop-checks) it's usually within 2%, with 5.4% as the worst of 25 starts. On the GPUs it was within 0.2% in the few starts tried | One more kernel to time in each race |
 | **Close calls are timed in three fresh starts,** and the median counts | The same code can differ by a few percent from one start to the next. In our trial, a gain of 7% in one start turned out to be 1% | Up to three times the timing for those tries |
-| **Tests first, timing after,** plus hidden checks that agents never hear about | A fast kernel that is wrong is worthless, and one can pass every test it was tuned on and still be wrong elsewhere | Someone has to write an exact reference and hard inputs for each kernel |
+| **Tests first, timing after,** plus hidden checks that agents never see | A fast kernel that is wrong is worthless, and one can pass every test it was tuned on and still be wrong elsewhere | Someone has to write an exact reference and hard inputs for each kernel |
 | **A new agent every round,** with notes instead of a long conversation | A run can stop and carry on at any point, and what an agent knows is in files that anyone can read | Each agent has to understand the kernel again |
 | **Agents write the lessons, the loop writes the numbers** | An agent's opinion of its own work isn't evidence | A try can change several things at once, so a gain still doesn't prove one lesson right |
 | **Speedups are averaged over sizes with the geometric mean** | The slowest size can take 30 times longer than the fastest, so adding up times would only show the slowest | The average isn't the speedup of any real workload, so every project also lists each size |
@@ -57,4 +57,5 @@ NVIDIA GPU and a CPU, which was there to find problems in the loop. [What each r
 - `sampler/baselines/vllm_triton/` is an unmodified copy of [vLLM](https://github.com/vllm-project/vllm)'s kernel, under Apache-2.0.
   [Where it came from](../sampler/baselines/vllm_triton/PROVENANCE.md).
 - The NPU kernels run through [npunlock](https://github.com/hsfzxjy/npunlock), under Apache-2.0. It isn't included.
+- `gated-deltanet/bench/npu/rivals/llamacpp.py` is translated from [llama.cpp](https://github.com/ggml-org/llama.cpp)'s OpenVINO backend, under MIT.
 - Everything else was written here, with Claude Code. Each project's README lists the papers and code it learned from.

@@ -56,4 +56,4 @@ if __name__ == "__main__":
     torch.set_num_threads(cpu.THREADS)
     names = [line for line in open("/proc/cpuinfo") if line.startswith("model name")]
     about = {"cpu": names[0].partition(":")[2].strip(), "threads": cpu.THREADS}
-    race(make, about, ["pytorch", "pytorch-fp16", "v0"], __doc__)
+    race(make, about, ["pytorch", "pytorch-fp16", "v1"], __doc__)

@@ -33,6 +33,7 @@ from attempt import (
     command,
     compile_test_time,
     counted,
+    hidden_check,
     load_task,
     look,
     now,
@@ -135,6 +136,8 @@ def why_stop(run, max_tokens=0):
     if about["patience"] and len(done) >= about["patience"]:
         if not any(r["gained"] for r in done[-about["patience"] :]):
             return f"{about['patience']} rounds in a row brought nothing"
+    if max_tokens and any(r["tokens"] is None and not r.get("transcript") for r in done):
+        return "a round's tokens are unknown, so the token limit can't be kept"
     if max_tokens and done:
         used = [used_by(r) for r in done]
         if sum(used) + max(used) > max_tokens:
@@ -161,6 +164,10 @@ def notes(run):
         if a["kind"] == "compile":
             continue
         result = f"{a['speed']:.2f}x" if a["speed"] else f"wrong: {reason(a)}"
+        if a.get("hidden") == "FAILED":
+            result += (
+                ", but it gives wrong answers in a case your tests don't have, so it doesn't count"
+            )
         text += f"- Try {a['number']}: {a['idea']} ({result})\n"
         if a.get("why"):
             text += "".join(f"  {line}\n" for line in a["why"].splitlines())
@@ -230,7 +237,7 @@ def next_round(run):
     fill = dict(about=task["about"], language=task["language"], goal=task["goal"], speed=speed)
     fill |= dict(folder=shown(folder), suffix=task["suffix"], extra=extra, tries=about["tries"])
     fill |= dict(notes=what if ids else what.partition(", and")[0] + ".", inside=folder)
-    fill |= dict(command=f"{os.environ.get('AGENT_PYTHON', 'python')} {HERE}")
+    fill |= dict(command=f"{os.environ.get('AGENT_PYTHON', sys.executable)} {HERE}")
     fill |= dict(looks=looks_text(about, task, fill["command"], folder))
     fill["looks"] += asks_text(about, fill["command"], folder)
     prompt = (HERE.parent / "prompt.md").read_text(encoding="utf-8").format(**fill)
@@ -323,10 +330,13 @@ def close(folder, tokens, transcript=None):
     mine = [a for a in read_log(run) if a["round"] == job["round"]]
     record = dict(round=job["round"], tokens=tokens if tokens >= 0 else None)
     record |= dict(tries=len(counted(mine)), finished=(folder / "finished.json").exists())
-    record |= dict(gained=any((a["gain"] or 0) >= knowledge.NOTICEABLE for a in mine))
-    if any(a["kept"] for a in mine) and (said := hidden_check(run)):
-        record["hidden"] = said
-        print("Hidden checks, for you and not for the agents: " + said["result"])
+    if any(a["kept"] for a in mine) and (checks := hidden_check(run)):
+        record["hidden"] = checks
+        for x in checks:
+            print(f"Hidden checks, for you and not for the agents: {x['kernel']} {x['result']}")
+        mine = [a for a in read_log(run) if a["round"] == job["round"]]
+    gains = [a["gain"] or 0 for a in mine if a.get("hidden") != "FAILED"]
+    record |= dict(gained=any(x >= knowledge.NOTICEABLE for x in gains))
     if transcript:
         steps = read_transcript(transcript)
         record["transcript"] = dict(
@@ -342,18 +352,16 @@ def close(folder, tokens, transcript=None):
     write(folder / "round.json", record | dict(began=job["began"], ended=now()))
 
 
-def hidden_check(run):
-    """Checks that no agent hears about, on the best kernel. A kernel can pass every test an agent
-    sees and still be wrong elsewhere. This changes nothing in the run. It's there to be known."""
-    about = read(run / "run.json")
-    task, (_, kernel) = load_task(about["project"], about["chip"]), best(run)
-    if "hidden" not in task:
-        return None
-    with alone():
-        words = command(task, "hidden", kernel=kernel)
-        passed, said = run_command(words, ROOT / about["project"], task["env"], 900)
-    result = "passed" if passed else "FAILED"
-    return dict(kernel=kernel.name, result=result, said="" if passed else said[-1500:])
+def hidden_words(run):
+    """What the hidden checks say about a run, for its end."""
+    log, about = read_log(run), read(run / "run.json")
+    failed = [str(a["number"]) for a in log if a.get("hidden") == "FAILED"]
+    text = f"Fast, but failed the hidden checks: try {', '.join(failed)}. " if failed else ""
+    if "hidden" not in load_task(about["project"], about["chip"]):
+        return text + "This project has no hidden checks for this chip."
+    if any(a["kept"] for a in log):
+        return text + "The best kernel passed the hidden checks."
+    return text + "No new best passed them, so the start stays."
 
 
 def status(run):
@@ -431,6 +439,13 @@ ONLINE = re.compile(  # in a shell command
     r"|\b(?:curl|wget|git|gh|ssh|scp|pip|iwr|irm|invoke-webrequest|invoke-restmethod)\b"
 )
 
+# Ways out of a folder that don't name a place: a home folder, a folder's parent, the whole disk
+AWAY = re.compile(
+    r"\$\{?(?:env:)?(?:home|userprofile|oldpwd)\b|expanduser|path\.home|\bdirname\b|os\.pardir"
+    r"|\.parents?\b|\bcd\s*(?:-|~)?\s*(?:$|[;&|\n])"
+    r"|\b(?:ls|find|cd|grep|rg|du|tree|cat)\b[^|;&\n]*\s[/~](?=\s|\*|$)"
+)
+
 
 # How a real absolute path starts, also in Git Bash. A line break in a script, \\n, isn't one.
 TOPS = {x.name.lower() for x in Path("/").iterdir()} | set("cdefgh")
@@ -442,7 +457,8 @@ def real(place):
 
 def outside(steps, folder, own_scratch=None):
     """Every tool call that could go online, or names a place outside the agent's own folder. The
-    scratch folder counts as its own if it was empty when the agent started."""
+    scratch folder counts as its own if it was empty when the agent started. This reads commands and the
+    scripts an agent writes. It's a check, not a wall: a place put together piece by piece gets by."""
     mine = [str(folder), str(HERE), shown(folder), "/dev/null"]
     mine += [own_scratch, shown(own_scratch)] if own_scratch else []
     mine += re.findall(r"\S*/\S*", os.environ.get("AGENT_PYTHON", ""))
@@ -453,15 +469,23 @@ def outside(steps, folder, own_scratch=None):
     allowed, found = re.compile(rf"(?:{'|'.join(mine)})(?:/|$)"), []
     for _, _, calls in steps:
         for name, given in calls:
+            written = ""
             values = given.values() if isinstance(given, dict) else [given]
             if name in ("Write", "Edit"):  # what it writes isn't a place, where it writes is
+                script = str(given.get("file_path", "")).endswith((".py", ".sh", ".ps1"))
+                written = str(given.get("content", "") or given.get("new_string", ""))
+                written = re.sub(r"^#!.*", "", written).lower() if script else ""
                 values = [given.get("file_path", "")]
             text = " ".join(map(str, values)).replace("\\", "/").lower()
             places = [x for x in PLACE.findall(text) if ".." in x or not allowed.match(x)]
             places = [x for x in places if real(x)]
-            online = name in ("Bash", "PowerShell", "Monitor") and ONLINE.search(text)
-            if places or online or name not in LOCAL:
-                found.append(f"{name}: {' '.join(places) or text[:200]}")
+            code = text if name in ("Bash", "PowerShell", "Monitor") else written
+            ways = [m[0].strip() for x in (ONLINE, AWAY) for m in x.finditer(code)]
+            ways += [
+                x for x in PLACE.findall(written) if real(x) and (".." in x or not allowed.match(x))
+            ]
+            if places or ways or name not in LOCAL:
+                found.append(f"{name}: {' '.join(places + ways) or text[:200]}")
     return found
 
 
@@ -534,7 +558,7 @@ def materials(args):
         lessons = knowledge.choose(knowledge.load(), args.project, args.chip)
     if args.give in ("kernel", "both"):
         tasks = (ROOT / args.project / "task.toml").read_text(encoding="utf-8")
-        for other in re.findall(r"^\[(\w+)\]", tasks, re.M):
+        for other in re.findall(r"^\[([\w-]+)\]", tasks, re.M):
             if other not in (args.chip, "all") and (
                 b := load_task(args.project, other).get("best")
             ):
@@ -566,7 +590,12 @@ def main():
             "--asks", type=int, help="questions about the math per round, 4 if they can be answered"
         )
         c.add_argument("--long", action="store_true", help="many tries per agent, and a journal")
-        c.add_argument("--max-tokens", type=int, default=0, help="new tokens. They are counted from each round's log if `used` got one")
+        c.add_argument(
+            "--max-tokens",
+            type=int,
+            default=0,
+            help="new tokens. They are counted from each round's log if `used` got one",
+        )
         c.add_argument("--agent", help="a command that starts agents, instead of your coding agent")
     c = commands.add_parser("status", help="how far a run is, and if it's stuck")
     c.add_argument("run", type=Path, help="the run's folder")
@@ -616,6 +645,7 @@ def main():
         run_agent(folder, args.agent)
     speed, kernel = best(run)
     print(f"Stopped: {stop}. The best kernel is {speed:.2f}x the start: {kernel}")
+    print(hidden_words(run))
     print(f"To keep its lessons: python loop/knowledge.py merge {run}")
 
 

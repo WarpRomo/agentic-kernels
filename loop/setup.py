@@ -90,7 +90,7 @@ def try_out(project, chip):
     start = folder / task["start"]
     with alone():
         for step, words in (("compile", "doesn't compile"), ("check", "fails its tests")):
-            worked, said = run_command(command(task, step, kernel=start), folder, task["env"], 600)
+            worked, said = run_command(command(task, step, kernel=start), folder, task["env"])
             if not worked:
                 return False, f"{start.name} {words}. {in_words(said)} {task.get('setup', '')}"
         times, said = time_kernels(task, folder, [start], task["cases"][:1], 1)

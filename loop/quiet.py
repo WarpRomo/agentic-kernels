@@ -10,6 +10,8 @@ import time
 
 ASIDE = 15  # seconds without the lock before it looks again
 MOST = {"processor": 15, "GPU": 25, "computer": 20}  # percent in use. An idle desktop is below
+MOST["processor"] = max(15, 120 / (os.cpu_count() or 1))  # one busy core of four is no game
+TELL = 600  # seconds between two messages while it waits
 
 
 def number(command):
@@ -48,13 +50,13 @@ def busy():
 def wait(looks=8, pause=2, aside=None):
     """Wait until it stays quiet for a while: a game uses little for a few seconds now and then.
     aside() lets go of the lock until its block ends, so others can work while this one waits."""
-    seen, told = 0, False
+    seen, told = 0, 0
     while seen < looks:
         if what := busy():
             seen = 0
-            if not told:
+            if not told or time.time() - told > TELL:
                 print(f"In use: {what}. Waiting, because times would be wrong.", flush=True)
-                told = True
+                told = time.time()
             if aside:
                 with aside():
                     time.sleep(ASIDE)
