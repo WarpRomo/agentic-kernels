@@ -15,7 +15,7 @@ say about the *kernels* is in each project's LOG.md.
 
 ## Three agents reviewed the loop's code (January 1, 2027)
 
-Each started fresh, on Claude Opus 5.6: one for the facts, one for the method, one for the code. None of this changed the result of a run we kept: only log-linear attention's runs had hidden tests at the time, and they aren't used for anything.
+Each started fresh, on Claude Opus 5.6: one for the facts, one for the method, one for the code. None of this changed the result of a run we kept: the best kernels of Flash Attention's long run and of log-linear attention's runs had passed their hidden tests.
 
 - **A kernel that failed the hidden tests stayed the best.** The next agent built on it, and the last message didn't mention it. **Changed:** it can't be the best, and the kernel before it takes its place. Agents read that it's wrong somewhere, not where.
 - **A right kernel could still lose to a wrong one in the same round,** because the hidden tests came after it. A later review found this. No saved run was hit. **Changed:** they run as soon as a kernel would become the best.
