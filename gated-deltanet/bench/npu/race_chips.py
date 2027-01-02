@@ -52,8 +52,7 @@ def exact(q, k, v, gate, beta, state):
 class Runner:
     def __init__(self, core, name):
         self.device, graph = name.split(":")
-        # Intel's own operation hangs this NPU, and Windows then resets it
-        assert name != "npu:op", "OpenVINO's own operation made the NPU hang. Don't run it there"
+        assert name != "npu:op", "only for cpu and gpu"
         graph, _, chunk = graph.partition("@")
         os.environ["CHUNK"] = chunk or "16"
         self.core, self.file, self.made = core, runpy.run_path(str(GRAPHS[graph])), {}
