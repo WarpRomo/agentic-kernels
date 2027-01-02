@@ -92,8 +92,8 @@ stopped after seeing these results. Our own best graph, written by Claude Code d
 **What decided the runs was the compiler:**
 - **A crash cost all three their first try.** The compiler fails on one multiplication when there are exactly 2 heads. The loop had only compiled for 4 and 16 heads,
   so the crash came up in the tests and counted as a wrong answer. Run 3's first graph passes all 28 tests once 2 heads are run as 4.
-- **Right graphs gave wrong answers.** With 16 tokens, five tries are 3 to 17% off on the NPU, and all five are right on the processor. The agents
-  couldn't see that. Run 3 spent three tries rewriting math that was right.
+- **Right graphs gave wrong answers.** With 16 tokens, five tries are 3 to 17% off on the NPU, and all five are right on the processor. All three
+  agents had been told that this compiler can turn right graphs wrong. But nothing told them that it had happened to this one. Run 3 spent three tries rewriting math that was right.
 - **A fault became bad advice.** Run 3's agent wrote the lesson "don't trust the block form on this NPU". Blocks are our fastest form. Had the loop passed that on, later agents would have stayed away from it.
 - **The cause, seen from outside:** with square matrices, the compiler can hand one step a matrix with its rows and columns swapped. Asked for P times P, it
   calculates P-turned times P. We only know what comes out, not where in the compiler it happens.
