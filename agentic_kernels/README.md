@@ -125,7 +125,7 @@ with torch.inference_mode():
 
 It takes the same arguments as `gated_deltanet`, with tensors on the CPU, and gives the answers back there. We tested it on one chip, the NPU 3720 in a Core Ultra 7 255HX.
 
-- **Don't expect it to be the fastest.** On our laptop, the processor's CPU cores and its built-in GPU did this step faster with OpenVINO. [The numbers](../gated-deltanet/kernels/npu-graph/#is-it-worth-using)
+- **The same laptop's CPU and built-in GPU are faster at this step,** with OpenVINO. [The numbers](../gated-deltanet/kernels/npu-graph/#is-it-worth-using)
 - **The first call is slow,** because OpenVINO compiles the graphs then. They're kept until the program ends.
 - **This NPU only has 16-bit numbers,** and turns everything below 0.00006 into 0. So each channel of `v` and the state is brought to a good size first. If values within one channel are more than about 10,000x apart, the small ones get lost.
 - **No gradients,** no texts of different lengths in one batch, and only heads of 128 channels. It says so if you try.

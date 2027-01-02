@@ -35,7 +35,7 @@ writes outputs below 0.00006 as zero.
 - If a launch fails, `npu-stopped.txt` is written to the build folder and nothing uses the NPU until you have looked into it and
   deleted it. The loop stops too, without blaming the kernel.
 
-This lowers the risk but doesn't remove it. It's your computer, so your decision.
+This lowers the risk but doesn't remove it.
 
 ## Set it up
 

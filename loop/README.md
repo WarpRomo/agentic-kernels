@@ -122,7 +122,7 @@ If the same tries rest on several lessons, each says so, because the gain can't 
 
 ## The experiment
 
-**Built, but only tried out in a small trial that can't compare anything, so there are no results.** Before a planned second one, a check [showed there was nothing to gain](LEARNED.md). [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
+It has run in one small trial, which was too small to compare anything, so there are no results. Before a planned second one, a check [showed there was nothing to gain](LEARNED.md). [experiment.py](experiment.py) compares four arms on a new chip. Agents get lessons from other chips, their finished kernels, both, or
 neither. Everything else is the same. Runs have meaningless names and a random order, and at the end all best kernels race together,
 half of the time at sizes no agent was told about.
 

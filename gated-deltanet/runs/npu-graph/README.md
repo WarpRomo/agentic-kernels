@@ -1,6 +1,6 @@
 # Three agents write NPU graphs, with and without lessons
 
-**This comparison shows nothing about lessons, and we stopped it early.** What it taught us about the loop is in [LEARNED.md](../../../loop/LEARNED.md). The graphs are kept because
+**Three of the six planned runs were done, and they can't show if lessons help.** What they taught us about the loop is in [LEARNED.md](../../../loop/LEARNED.md). The graphs are kept because
 they show which right graphs the NPU's compiler gets wrong.
 
 Each run is one new agent with 4 tries and 8 quick looks, starting from [the plain graph](../../kernels/npu-graph/v0_plain.py). Runs 2 and 3 also got [the eight lessons](../npu/lessons.json)
@@ -34,5 +34,5 @@ wrote directly: the geometric mean over those three sizes and four others, in th
 
 The limit in the tests is 0.6%. "Right on the processor" means that the same file passes all 28 tests there.
 
-**Don't trust one lesson of run 3.** It says not to trust blocks on this NPU. Blocks are the fastest form we know here, and what that agent saw were the compiler's faults. That run's lessons stay out of any knowledge base
+**One lesson of run 3 doesn't hold.** It says not to trust blocks on this NPU. Blocks are the fastest form we know here, and what that agent saw were the compiler's faults. That run's lessons stay out of any knowledge base
 ([do-not-merge.txt](run-3/do-not-merge.txt)).

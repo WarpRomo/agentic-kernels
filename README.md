@@ -112,11 +112,10 @@ The agent wrote this down as a lesson, with how to notice the same problem on an
 ## Limitations
 
 - Measured on one laptop, with random inputs and mostly one layer at a time.
-- We haven't shown that the loop does better than a plain coding agent with the same tests and timer.
 - Kernels are tested, not proven correct.
-- We tested it with Claude Code only. Other coding agents are untested.
-- It isn't shown that a kernel or its lessons help on another chip. In [our one check](loop/LEARNED.md), an agent without them wrote a CPU kernel that reached 96% of our best one's speed.
-- A faulty C kernel can make Windows reset the NPU: [read this first](gated-deltanet/kernels/npu/#is-it-safe).
+- We ran the agents with Claude Code only.
+- Two questions are open: whether the loop does better than a plain coding agent with the same tests and timer, and whether kernels and lessons from one chip help on another. In [our one check](loop/LEARNED.md), an agent without them wrote a CPU kernel that reached 96% of our best one's speed.
+- A faulty C kernel can make Windows reset the NPU. [The checks that run first, and what they don't cover](gated-deltanet/kernels/npu/#is-it-safe).
 
 ## Related work and links
 

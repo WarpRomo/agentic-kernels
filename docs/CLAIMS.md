@@ -80,7 +80,7 @@ was slightly faster than PyTorch at head size 64 and slower at 128, and ours was
 
 ### The Intel NPU, Gated DeltaNet (added January 1, 2027, before these runs)
 
-We compared our OpenVINO graph only with our own C kernel. That says little, because nobody would use that kernel. So:
+Before this, we compared our OpenVINO graph only with our own C kernel.
 
 - **Question:** is our graph faster than what somebody gets without us, on this NPU and on the other chips inside the same processor? And does the NPU need less energy?
 - **Compared with, on the NPU:** the graph that llama.cpp's OpenVINO backend builds for newer NPUs, which we [wrote again in Python](../gated-deltanet/bench/npu/rivals/llamacpp.py). With 16 tokens per chunk, its default, and with 64 and 128. The fastest counts at each size.
