@@ -36,7 +36,7 @@ To run one of these files that has no `// ROWS` line, add `// ROWS 64:7 128:5`. 
 | 23 | 2 | 3 | Request each block of K and V one step early | [0.777x](attempts/round2-agent3-3.cl) |
 | 24 | 2 | 3 | Read one step early, with Q kept FP16 to free registers | [1.679x](attempts/round2-agent3-4.cl) |
 
-The laptop was shut down during round 2, on Dec 28, 2026 at about 6:02. Agent 2 had finished its 4 tries and only had its lessons left to write. Agent 3 had finished 2 of 4, and did the other 2 after the restart. No attempt was lost or repeated, and none is counted as failed because of it.
+Round 2 was interrupted once. Agent 2 had finished its 4 tries and only had its lessons left to write. Agent 3 had finished 2 of 4, and did the other 2 afterwards. No attempt was lost or repeated, and none is counted as failed because of it.
 
 ## What each agent learned
 

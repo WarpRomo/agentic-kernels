@@ -578,7 +578,7 @@ def test_running_time_has_a_limit(work):
 def test_waiting_and_spoiled_timings_are_free(monkeypatch):
     import quiet
 
-    clock, uses = [0.0], iter([None] * 3 + ["game"] * 5 + [None] * 9)
+    clock, uses = [0.0], iter([None] * 3 + ["GPU 90%"] * 5 + [None] * 9)
     monkeypatch.setattr(quiet.time, "time", lambda: clock[0])
     monkeypatch.setattr(quiet.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
     monkeypatch.setattr(quiet, "busy", lambda: next(uses))

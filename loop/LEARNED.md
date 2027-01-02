@@ -66,7 +66,7 @@ see if there was any room for help to show. The rule, set before it: if that run
 - **Two of eight lessons were used,** and both held: work on several rows at once, and time how many. The rest were mostly about things this chip doesn't have.
 - **The question was about a shortcut for the exponential:** is it within 0.0000003? The search found nothing against it in 2,329 inputs, which isn't a proof. It took a second, after eight minutes in line for the
   computer.
-- **Our race against PyTorch had to be done again.** A game was running during the first one, and the race hadn't used the loop's own check for a quiet computer.
+- **Our race against PyTorch had to be done again.** Another program was using the computer during the first one, and the race hadn't used the loop's own check for a quiet computer.
 
 **What changed:**
 - Short jobs, such as questions and quick timings, don't wait behind a line of long ones.
@@ -123,7 +123,7 @@ When an NPU graph gives wrong answers, the loop looks for the step where that st
 
 **The question:** v4 for the Intel GPU works on 10 rows of Q per thread for 64 channels and 6 for 128. Did the agents choose well?
 
-- **For 64 channels, no.** We timed 4 to 14 rows with everything else the same. 12 rows are 9 to 12% faster than 10 at all four sizes, and an exact copy was off by at most 0.1%. All heights pass every test. **That's from one start.** We ran two more with about the same result, but a game was running on the laptop, so they don't count and we'll repeat them.
+- **For 64 channels, no.** We timed 4 to 14 rows with everything else the same. 12 rows are 9 to 12% faster than 10 at all four sizes, and an exact copy was off by at most 0.1%. All heights pass every test. **That's from one start.** We ran two more with about the same result, but another program was using the computer during them, so they don't count and we'll repeat them.
 - **Why the agents missed it: they never saw a time for 64.** All five sizes that the loop timed on the Intel GPU had 128 channels, for tries and for quick looks. The goal said 64 or 128, but nothing ever showed an agent how fast 64 was. The first agent noticed. [Its journal](../flash-attention/runs/intel-long/journal-round-1.md) calls 10 rows "a guess" and says that 12 would fit. So this doesn't show that agents are worse at picking a number than a sweep.
 - **For 128 channels with a causal mask, the agents win.** They let a thread read Q again for every block. In the same one start, that's about 5% faster than the best height of the sweep, and no sweep over one number finds it.
 

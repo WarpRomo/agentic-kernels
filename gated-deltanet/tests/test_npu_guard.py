@@ -50,7 +50,7 @@ BAD = {
     "the size of a pointer": (LOOP, "if (sizeof(void *) == 4) tokens = 9;" + LOOP, "sizeof"),
     "a type with two sizes": (LOOP, "unsigned long x = 0;" + LOOP, "long"),
     "the chip's name": (LOOP, "if (__x86_64__) tokens = 9;" + LOOP, "__x86_64__"),
-    "does not compile": (LOOP, "oops" + LOOP, "doesn't compile"),
+    "does not compile": (LOOP, "broken" + LOOP, "doesn't compile"),
 }
 
 

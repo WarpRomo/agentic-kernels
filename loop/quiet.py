@@ -1,4 +1,4 @@
-"""Wait until the computer is quiet, because a game or a big build makes every timing wrong.
+"""Wait until the computer is quiet, because another program that uses it makes every timing wrong.
 
 It looks at the processor and at NVIDIA GPUs. AGENT_KERNELS_BUSY can add a command that prints a
 percentage, for what can't be seen from here, like the Windows side of WSL.
@@ -10,7 +10,7 @@ import time
 
 ASIDE = 15  # seconds without the lock before it looks again
 MOST = {"processor": 15, "GPU": 25, "computer": 20}  # percent in use. An idle desktop is below
-MOST["processor"] = max(15, 120 / (os.cpu_count() or 1))  # one busy core of four is no game
+MOST["processor"] = max(15, 120 / (os.cpu_count() or 1))  # one busy core of four is fine
 TELL = 600  # seconds between two messages while it waits
 FREE = [0.0]  # seconds of this program that were waiting, or a timing that didn't count
 
@@ -49,7 +49,7 @@ def busy():
 
 
 def wait(looks=8, pause=2, aside=None):
-    """Wait until it stays quiet for a while: a game uses little for a few seconds now and then.
+    """Wait until it stays quiet for a while: a busy program can pause for a few seconds.
     aside() lets go of the lock until its block ends, so others can work while this one waits."""
     seen, told = 0, 0
     while seen < looks:
