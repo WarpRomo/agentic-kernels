@@ -24,6 +24,6 @@ read = ["attention/reference.py", "attention/intel.py"]
 compile = "{python} -m attention.intel {kernel}"
 report = "{python} -m attention.intel {kernel} --report"
 time = "{python} -W ignore -m bench.bench_intel --rounds {rounds} --impl {kernels} --case {cases} --output {output}"
-cases = ["512 x128", "1024 x128", "2048 x128", "512 x128 causal", "1024 x128 causal"]
+cases = ["1024 x64", "1024 x128", "2048 x128", "512 x64 causal", "1024 x128 causal"]
 new_cases = ["512 x64", "2048 x64", "2048 x128 causal"]
 rounds = 9

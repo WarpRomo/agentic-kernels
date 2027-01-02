@@ -66,7 +66,7 @@ was slightly faster than PyTorch at head size 64 and slower at 128, and ours was
 
 ### A sweep that beat our agents (added January 1, 2027, before v5's race)
 
-- **What we found:** on the Intel GPU, v4 works on 10 rows per thread for 64 channels. The agents chose that number once and never tried another one there. A sweep over 4 to 14 rows found 12 to be 9 to 12% faster at four sizes. So v5 is v4 with 12 rows. That's from one start. A game was running during the other two, so we don't count them and will repeat them.
+- **What we found:** on the Intel GPU, v4 works on 10 rows per thread for 64 channels. The agents never saw a time for 64 channels, because all sizes that our loop gave them had 128. So they guessed. A sweep over 4 to 14 rows found 12 to be 9 to 12% faster at four sizes. So v5 is v4 with 12 rows. That's from one start. A game was running during the other two, so we don't count them and will repeat them.
 - **What's still to measure:** v5 against v4, v3 and PyTorch at all 16 sizes, five starts, 12 rounds.
 - **We expect** v5 to be about 1.10x v4 and 1.07x v3 at 64 channels, and the same as v4 at 128, where nothing changed.
 

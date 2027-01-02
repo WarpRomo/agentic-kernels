@@ -117,10 +117,10 @@ When an NPU graph gives wrong answers, the loop looks for the step where that st
 **The question:** v4 for the Intel GPU works on 10 rows of Q per thread for 64 channels and 6 for 128. Did the agents choose well?
 
 - **For 64 channels, no.** We timed 4 to 14 rows with everything else the same. 12 rows are 9 to 12% faster than 10 at all four sizes, and an exact copy was off by at most 0.1%. All heights pass every test. **That's from one start.** We ran two more with about the same result, but a game was running on the laptop, so they don't count and we'll repeat them.
-- **Why the agents missed it:** of their 11 tries, ten had 10 rows for 64 channels and one had 9. They tuned the number for 128 channels and left the other one alone.
+- **Why the agents missed it: our mistake.** All five sizes that the loop timed on the Intel GPU had 128 channels, for tries and for quick looks. The goal said 64 or 128, but nothing ever showed an agent how fast 64 was. The first agent noticed. [Its journal](../flash-attention/runs/intel-long/journal-round-1.md) calls 10 rows "a guess" and says that 12 would fit. So this doesn't show that agents are worse at picking a number than a sweep.
 - **For 128 channels with a causal mask, the agents win.** They let a thread read Q again for every block. In the same one start, that's about 5% faster than the best height of the sweep, and no sweep over one number finds it.
 
-**So:** agents find new structures, and a sweep finds the best number in them. **Changed:** a quick look can now time up to six values of one number at once, and the prompt tells agents to do that before their last try. No agent has used it yet.
+**Changed:** the Intel task now times both widths, so its later runs can't be compared with these by their scores. The guide for new kernels says that every kind of input named in the goal needs a size. A quick look can also time up to six values of one number at once, and the prompt tells agents to do that before their last try. No agent has used it yet.
 
 ## Flash Attention on the Intel GPU, one long run from the plain kernel (December 31, 2026)
 
