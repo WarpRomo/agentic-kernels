@@ -6,10 +6,21 @@ tests check the answers, a race on the real chip decides whether it's kept, and 
 
 It works on NVIDIA GPUs, Intel GPUs, Intel NPUs (the AI chip in many new laptops) and CPUs.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg">
-  <img alt="Average speed of our kernels compared with the best public ones: Flash Attention on the Intel GPU 1.7x, on the CPU 1.7x, on the NVIDIA GPU 1.00x, Gated DeltaNet 1.23x, sampler 1.5x with many tokens kept and 0.93x with few" src="docs/results-light.svg" width="600">
-</picture>
+One of three connected projects. [agentic-attention](https://github.com/WarpRomo/agentic-attention) improves ML compilers, which turn whole models
+into kernels, and [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) checks and proves optimizations in Lean.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
+flowchart TB
+    S["Starting kernel"] --> A[AI agent]
+    A -- "new version" --> T["Tests against an exact reference,<br/>then timing on the chip"]
+    T -- "wrong or slower" --> A
+    T -- "new best" --> K["Best kernel + lessons"]
+    K -- "next round" --> A
+    K -- "new chip" --> N["AI agent on another chip,<br/>same loop"]
+    classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
+    class A,N ours
+```
 
 ## What you can use it for
 
@@ -22,6 +33,11 @@ It works on NVIDIA GPUs, Intel GPUs, Intel NPUs (the AI chip in many new laptops
 
 ## Results
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg">
+  <img alt="Average speed of our kernels compared with the best public ones: Flash Attention on the Intel GPU 1.7x, on the CPU 1.7x, on the NVIDIA GPU 1.00x, Gated DeltaNet 1.23x, sampler 1.5x with many tokens kept and 0.93x with few" src="docs/results-light.svg" width="600">
+</picture>
+
 All on one laptop, with an RTX 5060 and a Core Ultra 7 255HX that has its own GPU and NPU. Speeds are averages over all sizes tested.
 
 | Kernel | Chip | Our speed |
@@ -30,53 +46,11 @@ All on one laptop, with an RTX 5060 and a Core Ultra 7 255HX that has its own GP
 | | CPU | **1.7x** PyTorch |
 | | NVIDIA GPU | Level with PyTorch |
 | [Gated DeltaNet](gated-deltanet/), attention with a memory of fixed size, used in Qwen3.5 | NVIDIA GPU | **1.23x** FlashQLA, the fastest public one we found |
-| | Intel NPU | **6.6x** the C kernel our agents wrote, by using [Intel's OpenVINO](gated-deltanet/kernels/npu-graph/) |
+| | Intel NPU | **6.6x** our own C kernel, by using [Intel's OpenVINO](gated-deltanet/kernels/npu-graph/). That is a weak comparison, because we found no public kernel for this chip |
 | [Sampler](sampler/), picks which words a model may say next | NVIDIA GPU | **1.5x** vLLM when many words are possible, 0.93x when few are, and 4 to 9x slower when one is forced |
 
 The loop's agents wrote the winners for Flash Attention on the Intel GPU and the CPU, and for Gated DeltaNet on the NVIDIA GPU, where we changed one part by hand. Claude Code wrote the others directly. Each kernel's page has every size and how
 it was measured.
-
-## How it works
-
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
-flowchart TB
-    S["Starting kernel"] --> A[AI agent]
-    A -- "new version" --> T["Tests against an exact reference,<br/>then timing on the chip"]
-    T -- "wrong or slower" --> A
-    T -- "fastest so far" --> K["Best kernel + lessons"]
-    K -- "next round" --> A
-    K -- "new chip" --> N["AI agent on another chip,<br/>same loop"]
-    classDef ours fill:#1f6feb,stroke:#1f6feb,color:#ffffff
-    class A,N ours
-```
-
-1. **A new agent starts each round.** It gets the best kernel, notes on earlier tries, a description of the chip and the lessons that fit.
-2. **It changes the kernel and hands it in,** by default up to four times.
-3. **The loop checks the answers** against a slow, exact version, with odd sizes and hard inputs. The agent can't change these tests, and some stay hidden from it. A wrong kernel is never timed.
-4. **The loop races it** against the best kernel and an exact copy of that one. The copy shows how much timings vary by chance, and a new kernel has to win by more.
-5. **The agent writes down what it learned,** and the loop adds what it measured. Later runs and other chips start with these lessons.
-
-This is one run, for Flash Attention on the Intel GPU. Each dot is one try, and the best was 1.7x as fast as the kernel the agents started from. [Every try, with its idea and code](flash-attention/runs/intel/)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="flash-attention/runs/intel/attempts-dark.svg">
-  <img alt="Speed of every try on the Intel GPU" src="flash-attention/runs/intel/attempts-light.svg" width="600">
-</picture>
-
-[More about the loop](loop/) · [Why it's built this way](docs/design.md)
-
-## What an agent found
-
-In attention, every word is compared with all the others. The plain kernel read the other words from memory again for each word, and memory is slow. An agent changed it to
-handle several words at once, so that one trip serves all of them. With that, its [first try](flash-attention/runs/intel-long/) on the Intel GPU was 14x as fast as the plain kernel.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/one-trip-dark.svg">
-  <img alt="Before: six words make six trips to memory. After: six words share one trip." src="docs/one-trip-light.svg" width="600">
-</picture>
-
-The agent wrote this down as a lesson, with how to notice the same problem on another chip.
 
 ## Try it
 
@@ -90,7 +64,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 python loop/loop.py setup       # what works on this computer, and what is missing
 ```
 
-Then open the folder in Claude Code and ask for what you want:
+Then open the folder in your coding agent and ask for what you want. It follows [AGENTS.md](AGENTS.md).
 
 | You want to | Ask your agent |
 |---|---|
@@ -99,24 +73,57 @@ Then open the folder in Claude Code and ask for what you want:
 | **Read the lessons** | "What have the agents learned?" |
 | **Add a chip or a kernel** | "Add my chip to flash-attention" |
 
+Or let the loop start the agents, with any command that takes a prompt: `python loop/loop.py run log-linear-attention cpu --name first --agent "<command>"`.
+
 A round used 160,000 to 1 million new tokens in five rounds we measured, and up to 2.1 million with `--long`. The agents' code runs on your computer as you, [without a sandbox](loop/#safety).
 
 The chip descriptions are of our laptop, so check yours before you start. [Setup for GPUs and the NPU, and the same steps as commands](docs/setup.md)
+
+## How it works
+
+1. **A new agent starts each round.** It gets the best kernel, notes on earlier tries, a description of the chip and the lessons that fit.
+2. **It changes the kernel and hands it in,** by default up to four times.
+3. **The loop checks the answers** against a slow, exact version, with odd sizes and hard inputs. The agent can't change these tests, and some stay hidden from it. A wrong kernel is never timed.
+4. **The loop races it** against the best kernel and an exact copy of that one. A new kernel has to win by more than the copy is off.
+5. **The agent writes down what it learned,** and the loop adds what it measured. Later runs and other chips start with these lessons.
+
+[More about the loop](loop/)
+
+## What an agent found
+
+In attention, every word is compared with all the others. The plain kernel read the other words from memory again for each word, and memory is slow. An agent changed it to
+handle several words at once, so that one trip serves all of them. With that, its [first try](flash-attention/runs/intel-long/) on the Intel GPU was 14x as fast as the plain kernel.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/one-trip-dark.svg">
+  <img alt="Before: six words make six trips to memory. After: six words share one trip." src="docs/one-trip-light.svg" width="600">
+</picture>
+
+The agent wrote this down as a lesson, with how to notice the same problem on another chip. Each dot below is one try in an earlier run on the same chip. [Every try, with its idea and code](flash-attention/runs/intel/)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="flash-attention/runs/intel/attempts-dark.svg">
+  <img alt="Speed of every try on the Intel GPU" src="flash-attention/runs/intel/attempts-light.svg" width="600">
+</picture>
+
+## How we test and measure
+
+- **Answers first:** every kernel is compared with a slow, exact version in 64 bits before it's timed, within a fixed error limit.
+- **Hidden tests:** most projects have tests that agents never hear about. We planted faults in copies of kernels to see if the tests catch them.
+- **Fair races:** all kernels take turns on the same inputs, next to the best public one we could find. An exact copy of a kernel shows how far off the timing is.
+- **Who did what:** every kernel's page says if an agent in the loop, Claude Code directly or a person made it, and lists what failed.
+
+[What the loop checks](loop/#what-the-loop-checks) · [Design choices](docs/design.md)
 
 ## Limitations
 
 - Measured on one laptop, with random inputs and mostly one layer at a time. In whole models, the gain was [much smaller](agentic_kernels/#is-it-faster).
 - Kernels are tested, not proven correct.
-- Tested with Claude Code as the agent.
+- We tested it with Claude Code only. Other coding agents are untested.
 - It isn't shown that a kernel or its lessons help on another chip. In [our one check](loop/LEARNED.md), an agent without them wrote a CPU kernel that reached 96% of our best one's speed.
 - A faulty C kernel can make Windows reset the NPU: [read this first](gated-deltanet/kernels/npu/#is-it-safe).
 
-## Related projects
-
-[agentic-attention](https://github.com/WarpRomo/agentic-attention) improves an ML compiler, which turns whole models into kernels.
-[agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs) checks and proves such optimizations in Lean.
-
-## Links
+## Related work and links
 
 [Setup and commands](docs/setup.md) · [Design choices](docs/design.md) · [What each run taught us](loop/LEARNED.md) ·
-[Related work and credit](docs/design.md#built-on) · [License: Apache-2.0](LICENSE)
+[Related work, credit and who wrote the code](docs/design.md#built-on) · [License: Apache-2.0](LICENSE)

@@ -49,8 +49,13 @@ uses our `common.h`.
 
 ## Let agents tune a kernel
 
-Open the repo in Claude Code and ask for what you want. It follows [these instructions](../.claude/skills/tune-kernel/SKILL.md)
-and starts a new subagent for each round.
+Open the repo in your coding agent and ask for what you want. It follows [AGENTS.md](../AGENTS.md) and starts a new agent for each round. Or let the loop start the agents itself, with any command that takes a prompt at the end:
+
+```
+python loop/loop.py run log-linear-attention cpu --name first --agent "<command>"
+```
+
+We tested both ways of working with Claude Code only. For `--agent`, we tested the loop's side with a stand-in, not with a real agent.
 
 | You want to | Ask your agent | Or run |
 |---|---|---|

@@ -16,9 +16,13 @@ measured, chip by chip, and given to the next agent, also on a different chip.
 
 ## Run it with your own coding agent
 
-You need Linux or WSL2, Python 3.11 or newer, and the setup from the project's own README. Open this repo in Claude Code and ask it to
-tune a kernel on your chip. It follows [these instructions](../.claude/skills/tune-kernel/SKILL.md) and starts one new subagent per
-round. Other coding agents can follow the same file, but that is untested. It uses up tokens of your plan.
+You need Linux or WSL2, Python 3.11 or newer, and the setup from the project's own README. Agents start in one of two ways:
+
+- **Your coding agent drives the loop.** Open this repo in it and ask it to tune a kernel on your chip. It follows [AGENTS.md](../AGENTS.md) and starts one new agent per round. We did all our rounds this way, with Claude Code. Other coding agents are
+  untested.
+- **The loop starts them by command,** with `--agent "<command>"`. The prompt is added at the end. Tested with a stand-in, not with a real agent.
+
+Either way, it uses up tokens of your plan.
 
 ```
 python loop/loop.py setup                                         # what works here, and what is missing
@@ -34,7 +38,7 @@ python loop/loop.py port flash-attention --from intel --to cpu --name moved
 `python loop/loop.py status work/first` says how far a run is, and if its agent has been silent for too long.
 
 `--give nothing`, `kernel`, `lessons` or `both` chooses what agents start with: finished kernels from other chips, lessons, or
-neither. Add `--agent "<command>"` to start agents by command instead. The prompt is added at the end.
+neither.
 
 ## What agents can do besides a try
 
