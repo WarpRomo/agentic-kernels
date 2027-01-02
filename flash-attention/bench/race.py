@@ -22,6 +22,14 @@ from attention.reference import errors, reference
 from bench.bench import CASES, git_state
 
 
+def size(case):
+    """A case from bench.py, or any other length written the same way, like "1001 x64 causal"."""
+    if case in CASES:
+        return CASES[case]
+    length, d, *causal = case.split()
+    return 1, 4096 // int(d[1:]), int(length), int(d[1:]), causal == ["causal"]
+
+
 def turn(once, rest=20, least=50):
     """One kernel's turn: calls that add up to `least` milliseconds. What runs in the first `rest`
     milliseconds doesn't count, because cores that slept while another kernel ran need time to wake
@@ -65,7 +73,7 @@ def race(make, about, default, description):
     print(f"{'milliseconds':18}" + "".join(f"{name:>26}" for name in args.impl))
     results, order = [], random.Random()
     for case in args.case:
-        batch, heads, length, d, causal = CASES[case]
+        batch, heads, length, d, causal = size(case)
         torch.manual_seed(0)
         shape = (batch, heads, length, d)
         inputs = [torch.randn(shape).to(next(iter(TYPES.values()))) for _ in range(3)]

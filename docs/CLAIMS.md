@@ -49,6 +49,16 @@ Most speeds in the README come from one to three starts of the program. That's t
 A reviewer asked if PyTorch is a weak rival on this GPU. So OpenVINO's attention joins: five starts, 12 rounds, the 12 sizes up to 2,048 tokens, and the faster of the two counts at each size. Its time comes from its own profile of the GPU. Before this plan we saw three sizes with 3 rounds. OpenVINO
 was slightly faster than PyTorch at head size 64 and slower at 128, and ours was faster than both. We expect the average to stay near 1.7x.
 
+**At odd lengths, too:** 499, 1,001 and 1,999 tokens, which no tile divides, with the same rivals and repeats. We expect a little less than at 512 to 2,048, because the last tile is partly empty.
+
+### Is the NPU slow, or our graph? (added January 1, 2027, before these runs)
+
+- **Question:** is there room for a faster graph on this NPU?
+- **Measure:** at the seven sizes, the time of a graph that does almost nothing (starting and copying), of one with only the seven matrix products per block that we can't avoid, and of our graph on half of the tokens. Next to them our whole graph on the NPU and the fastest graph on the CPU. Five starts, 15 rounds.
+- **How we read it:** if the bare products alone take longer than the CPU's whole run, this NPU can't win at that size with OpenVINO and blocks of this kind. If they take under 0.77 of our graph's time and less than the CPU, there is room for 1.3x or more. In between we're close to what the tools give.
+- **No proof:** another method may need fewer products.
+- **We expect** room at the small sizes, where starting and copying count most, and little at the large ones.
+
 ### The Intel NPU, Gated DeltaNet (added January 1, 2027, before these runs)
 
 We compared our OpenVINO graph only with our own C kernel. That says little, because nobody would use that kernel. So:

@@ -72,6 +72,26 @@ RACES = {
             )
         ],
     ),
+    "intel-gpu-odd": (  # lengths that no tile divides
+        "flash-attention",
+        {"CHIP": "intel"},
+        [
+            "bench.bench_intel --rounds 12 --impl v4 v4:again pytorch-onednn openvino --case "
+            + " ".join(
+                f"'{n} x{d}{mask}'"
+                for d in (64, 128)
+                for mask in ("", " causal")
+                for n in (499, 1001, 1999)
+            )
+        ],
+        [
+            (
+                "The same at 499, 1,001 and 1,999 tokens",
+                "v4",
+                ["pytorch-onednn", "openvino"],
+            )
+        ],
+    ),
     "cpu": (
         "flash-attention",
         {"CHIP": "cpu"},
@@ -134,6 +154,15 @@ RACES = {
                 "gpu:op gpu:ours gpu:llamacpp@128".split(),
             ),
         ],
+    ),
+    "npu-floor": (  # how much room is left, see bench/npu/floor.py
+        "gated-deltanet",
+        {},
+        [
+            "windows bench/npu/race_chips.py --case 128,4 256,8 384,1 512,32 1024,4 1024,16 2048,12 "
+            "--run npu:floor@empty npu:floor@math npu:floor@half npu:ours cpu:op cpu:ours cpu:llamacpp@128"
+        ],
+        [],
     ),
     "npu-pytorch": (
         "gated-deltanet",

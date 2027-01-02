@@ -6,6 +6,7 @@ A name is a chip and a graph: ours (v1_blocks.py), op (OpenVINO's own operation)
 With PyTorch installed there's also npu:pytorch, our graph through agentic_kernels, and cpu:pytorch, a plain loop over the
 tokens. Both get bfloat16 tensors shaped like a model's. All take
 turns in a new random order every round. A time runs from arrays in memory to arrays in memory, so copies count.
+floor@empty, floor@math and floor@half only show how much room is left, see floor.py. Their answers are wrong on purpose.
 With --seconds each one also runs that long without a break, and we read what the whole processor package used
 meanwhile, and what it used while nothing ran.
 """
@@ -29,6 +30,7 @@ GRAPHS = {
     "ours": HERE.parents[1] / "kernels" / "npu-graph" / "v1_blocks.py",
     "op": HERE / "rivals" / "openvino_op.py",
     "llamacpp": HERE / "rivals" / "llamacpp.py",
+    "floor": HERE / "floor.py",
 }
 
 
@@ -56,12 +58,13 @@ class Runner:
         self.device, graph = name.split(":")
         assert name != "npu:op", "only for cpu and gpu"
         graph, _, chunk = graph.partition("@")
-        os.environ["CHUNK"] = chunk or "16"
+        os.environ["CHUNK"] = chunk if chunk.isdigit() else "16"
         self.core, self.file, self.made = core, runpy.run_path(str(GRAPHS[graph])), {}
+        self.build = self.file[chunk] if graph == "floor" else self.file["build"]
 
     def request(self, heads, tokens):
         if (heads, tokens) not in self.made:
-            results, given = self.file["build"](opset13, heads, tokens)
+            results, given = self.build(opset13, heads, tokens)
             config = (
                 self.file["CONFIG"] if self.device == "npu" else {"PERFORMANCE_HINT": "LATENCY"}
             )
@@ -171,7 +174,7 @@ def main():
                 run.check(out, last)
             off = [np.linalg.norm(a - b) / np.linalg.norm(b) for a, b in zip((out, last), right)]
             errors[name] = float(max(off))
-            if errors[name] < 0.006:
+            if errors[name] < 0.006 or ":floor" in name:
                 times[name] = []
         for round_ in range(args.rounds + 2):
             for name in random.sample(list(times), len(times)):
