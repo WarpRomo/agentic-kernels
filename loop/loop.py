@@ -36,10 +36,12 @@ from attempt import (
     load_task,
     look,
     now,
+    over,
     question,
     read,
     read_log,
     run_command,
+    running_time,
     write,
 )
 
@@ -72,6 +74,7 @@ def create(
     looks=0,
     journal=False,
     asks=0,
+    minutes=0,
 ):
     """Make a run's folder. lessons: what the agents get to know. kernels: [(chip, file)]."""
     if missing := setup.unfinished(project, chip):
@@ -98,7 +101,7 @@ def create(
     knowledge.save(list(lessons), run / "given.json")
     knowledge.save(list(lessons), run / "lessons.json")
     about = dict(project=project, chip=chip, rounds=rounds, tries=tries, patience=patience)
-    about |= dict(looks=looks, journal=journal, asks=asks)
+    about |= dict(looks=looks, journal=journal, asks=asks, minutes=minutes)
     # One round of the start took `clock`, tests included. Far more than that means a kernel hangs
     about["longest"] = round(min(LONGEST, max(300, usual * clock)))
     code = [p.read_text(encoding="utf-8") for p in run.glob("kernels/*/*")]
@@ -132,6 +135,8 @@ def why_stop(run, max_tokens=0):
     about, done = read(run / "run.json"), rounds_done(run)
     if len(done) >= about["rounds"]:
         return f"{len(done)} rounds done"
+    if done and over(run, about):
+        return f"the {about['minutes']} minutes of running time are used up"
     if about["patience"] and len(done) >= about["patience"]:
         if not any(r["gained"] for r in done[-about["patience"] :]):
             return f"{about['patience']} rounds in a row brought nothing"
@@ -239,6 +244,11 @@ def next_round(run):
     fill |= dict(command=f"{os.environ.get('AGENT_PYTHON', sys.executable)} {HERE}")
     fill |= dict(looks=looks_text(about, task, fill["command"], folder))
     fill["looks"] += asks_text(about, fill["command"], folder)
+    if about.get("minutes"):
+        fill["looks"] += (
+            f"\n**Time.** All agents of this run together have {about['minutes']} minutes of tests and timings, "
+            f"and {running_time(run) / 60:.0f} are used. Waiting is free. When they're used up, nothing runs any more.\n"
+        )
     prompt = (HERE.parent / "prompt.md").read_text(encoding="utf-8").format(**fill)
     (folder / "prompt.md").write_text(prompt, encoding="utf-8")
     write(folder / "job.json", dict(round=number, lessons=ids, began=now()))
@@ -617,6 +627,9 @@ def main():
         c.add_argument("--tries", type=int, help="per round, 4 if not given")
         c.add_argument("--looks", type=int, help="quick timings per round that aren't tries, 8")
         c.add_argument(
+            "--minutes", type=int, default=0, help="limit for tests and timings of all rounds"
+        )
+        c.add_argument(
             "--asks", type=int, help="questions about the math per round, 4 if they can be answered"
         )
         c.add_argument("--long", action="store_true", help="many tries per agent, and a journal")
@@ -666,7 +679,7 @@ def main():
         tries = usual["tries"] if args.tries is None else args.tries
         looks = usual["looks"] if args.looks is None else args.looks
         asks = (ask.ASKS if ask.tools() else 0) if args.asks is None else args.asks
-        more = dict(looks=looks, journal=args.long, asks=asks)
+        more = dict(looks=looks, journal=args.long, asks=asks, minutes=args.minutes)
         create(run, args.project, args.chip, args.rounds, tries, PATIENCE, lessons, kernels, **more)
     while True:
         folder, stop = advance(run, args.max_tokens)

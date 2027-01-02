@@ -12,6 +12,7 @@ ASIDE = 15  # seconds without the lock before it looks again
 MOST = {"processor": 15, "GPU": 25, "computer": 20}  # percent in use. An idle desktop is below
 MOST["processor"] = max(15, 120 / (os.cpu_count() or 1))  # one busy core of four is no game
 TELL = 600  # seconds between two messages while it waits
+FREE = [0.0]  # seconds of this program that were waiting, or a timing that didn't count
 
 
 def number(command):
@@ -69,11 +70,15 @@ def wait(looks=8, pause=2, aside=None):
 
 def undisturbed(timing, looks=5, pause=2, aside=None):
     """Run timing() when it's quiet, and again if something else turned up before it ended."""
+    began = time.time()
     while True:
         wait(looks=3, aside=aside)
+        start = time.time()
         result = timing()
+        took = time.time() - start
         for _ in range(looks):  # our own work needs a moment to fade
             if not busy():
+                FREE[0] += time.time() - began - took
                 return result
             time.sleep(pause)
         print("Something else started, so these times don't count.", flush=True)

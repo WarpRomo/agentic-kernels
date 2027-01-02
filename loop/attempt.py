@@ -284,6 +284,8 @@ def look(folder, case=None, sweep=None):
     log = run / "looks.jsonl"
     limit = task.get("look_seconds", LOOK)
     with alone(short=limit <= LOOK):
+        if used_up := over(run, about):
+            return used_up
         seen = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
         left = about.get("looks", 0) - sum(x["round"] == job["round"] and x["counts"] for x in seen)
         if left <= 0:
@@ -298,7 +300,7 @@ def look(folder, case=None, sweep=None):
         for header in start.parent.glob("*.h"):  # the original ones
             shutil.copy(header, kernel.parent)
         _, best = best_of(run, read_log(run), start)
-        began, times = time.time(), None
+        began, times, free = time.time(), None, quiet.FREE[0]
 
         def left_over():
             return max(5, round(limit - (time.time() - began)))
@@ -321,7 +323,9 @@ def look(folder, case=None, sweep=None):
             if sweep:
                 found = {value: took[str(k)] for value, k in kernels.items()}
                 record |= dict(sweep=sweep, milliseconds=min(found.values()), values=found)
-        record |= dict(seconds=round(time.time() - began, 1), time=now())
+        seconds = time.time() - began
+        record |= dict(seconds=round(seconds, 1), running=round(seconds - quiet.FREE[0] + free, 1))
+        record |= dict(time=now())
         with open(log, "a", encoding="utf-8") as file:
             file.write(json.dumps(record) + "\n")
         facts = report(task, project, kernel, left_over()) if compiled and not sweep else ""
@@ -374,6 +378,23 @@ def question(folder, file):
     return f"{said}\n\nQuestions left: {left - worked}." + ("" if worked else " That one was free.")
 
 
+def running_time(run):
+    """Seconds of testing and timing in all of a run's rounds. Waiting for a quiet computer is free."""
+    total = 0
+    for name in ("attempts.jsonl", "looks.jsonl"):
+        if (run / name).exists():
+            log = (run / name).read_text(encoding="utf-8").splitlines()
+            total += sum(x.get("running", x["seconds"]) for x in map(json.loads, log))
+    return total
+
+
+def over(run, about):
+    """What an agent hears when the run's time on the chip is used up, else nothing."""
+    if about.get("minutes") and running_time(run) >= 60 * about["minutes"]:
+        return f"The {about['minutes']} minutes of running time are used up. Write lessons.json and finish."
+    return ""
+
+
 def plan_of(folder, known):
     """The agent's own words about this try, from try.json."""
     try:
@@ -422,6 +443,8 @@ def one_try(folder):
         used, errors = len(counted(mine)), len(mine) - len(counted(mine))
         if used >= about["tries"]:
             return "No tries left. Write lessons.json and finish."
+        if used_up := over(run, about):
+            return used_up
         start = project / task["start"]
         code = (folder / f"kernel{task['suffix']}").read_bytes()
         known = [("the starting kernel", start)]
@@ -435,7 +458,7 @@ def one_try(folder):
         shutil.copy(folder / f"kernel{task['suffix']}", kept)
         for header in start.parent.glob("*.h"):  # the original ones
             shutil.copy(header, kept.parent)
-        began = time.time()
+        began, free = time.time(), quiet.FREE[0]
         before, best = best_of(run, log, start)
         found = compile_test_time(task, project, kept, start, best)
         kind, speed, cases, times, gains, copy_off, trouble = found
@@ -456,7 +479,9 @@ def one_try(folder):
         record |= dict(cases=cases, milliseconds=times)
         record |= dict(kernel=f"attempts/{kept.name}", problem=trouble and trouble[-1500:])
         record |= checks | (dict(why=found_out) if found_out else {})
-        record |= dict(seconds=round(time.time() - began, 1), ended=time.time(), time=now())
+        seconds = time.time() - began
+        record |= dict(seconds=round(seconds, 1), running=round(seconds - quiet.FREE[0] + free, 1))
+        record |= dict(ended=time.time(), time=now())
         with open(run / "attempts.jsonl", "a", encoding="utf-8") as file:
             file.write(json.dumps(record, ensure_ascii=False) + "\n")
     left = about["tries"] - used - (kind != "compile")

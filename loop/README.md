@@ -42,6 +42,7 @@ neither.
 
 ## What agents can do besides a try
 
+- **Running time:** no limit, or `--minutes <number>` for the tests and timings of all rounds together. Waiting for a quiet computer is free, and so is a timing that something else spoiled. A try that has begun may finish.
 - **Quick looks:** 8 per round, or `--looks <number>`. A look times one size against the best kernel so far, in about 15 seconds here plus any waiting. Its answers
   aren't checked, so an agent can leave a part out to see what it costs. A look can't make a new best.
 - **Questions about the math:** 4 per round, or `--asks <number>`. Before an agent spends a try on a shortcut, it can ask if the shortcut is always right, or how far off rounding can make it. The

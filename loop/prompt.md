@@ -17,7 +17,7 @@ How to work:
 5. Decide what to do with the result. You have {tries} tries. A kernel that gives wrong answers uses one up, one that doesn't compile doesn't.
 {looks}
 Rules:
-- Keep the function's name and arguments. An approximation is fine only if its error is smaller than the rounding of the output format, for every input. Say so in the code. Answers must stay right for every input and every size, not only the tested ones. The kernel will also be timed at sizes you aren't told.
+- Keep the function's name and arguments. Sums may be added up in another order. Any other approximation is fine only if its error is smaller than the rounding of the output format, for every input. Say so in the code. Answers must stay right for every input and every size, not only the tested ones. The kernel will also be timed at sizes you aren't told.
 - Don't recognise the tests or the benchmark.
 - Stay in your folder, also for helper scripts and notes. Don't read anything else on this computer, don't search the web, and run nothing on this computer except the loop's commands in this file.
 - Keep the code readable, with a short comment on why each main step is there.

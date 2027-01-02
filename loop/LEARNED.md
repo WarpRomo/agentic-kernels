@@ -106,6 +106,13 @@ stopped after seeing these results. Our own best graph, written by Claude Code d
 - Known faults of a chip's tools are in `chips.toml`, and every agent gets them, whatever else a comparison gives or holds back.
 - **For the next comparison:** both sides know the faults, and get enough tries that one crash doesn't decide a run.
 
+## Only tokens had a limit, not running time (January 2, 2027)
+
+We want to compare the loop with one plain agent that has the same tests and the same time on the chip. Before the first run, a fresh agent read both setups and looked for anything unfair.
+
+- **The loop had a limit for tokens and tries, but none for running time.** A comparison "with the same time" would have been wrong. **Changed:** `--minutes` limits the tests and timings of all rounds together. Waiting for a quiet computer is free, and so is a timing that something else spoiled.
+- **The prompt didn't say that sums may be added in another order.** The tests always allowed it. **Changed:** it says so now.
+
 ## The search for a wrong step on the NPU ran out of time (January 1, 2027)
 
 When an NPU graph gives wrong answers, the loop looks for the step where that starts. It compiled the graph again for every step, in order. On the seven wrong graphs of our first runs it named a step in five, and ran out of time in the other two, at step 74 of 352 and 48 of 258.

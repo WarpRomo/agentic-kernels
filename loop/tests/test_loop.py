@@ -553,6 +553,40 @@ def test_what_a_sweep_changes():
     assert isinstance(attempt.variants("float M = 6.5; int MM = 6;", "M=1,2"), str)
 
 
+def test_running_time_has_a_limit(work):
+    """It counts for all rounds together, tries and looks, and waiting for a quiet computer is free."""
+    call("run", PROJECT, "cpu", "--name", "a", "--rounds", 2, "--looks", 2, "--minutes", 5)
+    folder = work / "a" / "round-1"
+    assert (
+        "have 5 minutes of tests and timings, and 0 are used" in (folder / "prompt.md").read_text()
+    )
+    (folder / "kernel.cpp").write_text("3")
+    assert "3.00x as fast" in call("look", folder)
+    log = work / "a" / "looks.jsonl"
+    seen = json.loads(log.read_text())
+    assert 0 <= seen["running"] <= seen["seconds"]
+    log.write_text(json.dumps(seen | dict(seconds=900, running=299)) + "\n")
+    assert "Looks left: 0" in call("look", folder)
+    log.write_text(json.dumps(seen | dict(running=300)) + "\n")
+    assert "minutes of running time are used up" in call("look", folder)
+    (folder / "try.json").write_text('{"idea": "late", "lessons": []}')
+    assert "minutes of running time are used up" in call("try", folder)
+    (folder / "round.json").write_text('{"tokens": 1, "gained": true}')
+    assert "minutes of running time" in loop.why_stop(work / "a")
+
+
+def test_waiting_and_spoiled_timings_are_free(monkeypatch):
+    import quiet
+
+    clock, uses = [0.0], iter([None] * 3 + ["game"] * 5 + [None] * 9)
+    monkeypatch.setattr(quiet.time, "time", lambda: clock[0])
+    monkeypatch.setattr(quiet.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(quiet, "busy", lambda: next(uses))
+    monkeypatch.setattr(quiet, "FREE", [0.0])
+    quiet.undisturbed(lambda: clock.__setitem__(0, clock[0] + 100))
+    assert clock[0] - quiet.FREE[0] == 100  # ran twice, and only the second one counts
+
+
 def test_a_look_is_not_a_try(work):
     call("run", PROJECT, "cpu", "--name", "a", "--rounds", 2, "--looks", 2)
     folder = work / "a" / "round-1"
