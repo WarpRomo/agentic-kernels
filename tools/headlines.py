@@ -72,6 +72,15 @@ RACES = {
             )
         ],
     ),
+    "intel-gpu-v5": (  # v4 with more rows per thread, found by a sweep
+        "flash-attention",
+        {"CHIP": "intel"},
+        ["bench.bench_intel --rounds 12 --impl v5 v5:again v4 v3 pytorch-onednn"],
+        [
+            ("Flash Attention, Intel GPU, v5 compared with PyTorch", "v5", ["pytorch-onednn"]),
+            ("v5 compared with the best kernel by agents", "v5", ["v4", "v3"]),
+        ],
+    ),
     "intel-gpu-odd": (  # lengths that no tile divides
         "flash-attention",
         {"CHIP": "intel"},

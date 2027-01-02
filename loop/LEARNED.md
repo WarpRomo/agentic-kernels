@@ -106,6 +106,16 @@ stopped after seeing these results. Our own best graph, written by Claude Code d
 - Known faults of a chip's tools are in `chips.toml`, and every agent gets them, whatever else a comparison gives or holds back.
 - **For the next comparison:** both sides know the faults, and get enough tries that one crash doesn't decide a run.
 
+## A plain sweep beat the agents' tile (January 1, 2027)
+
+**The question:** v4 for the Intel GPU works on 10 rows of Q per thread for 64 channels and 6 for 128. Did the agents choose well?
+
+- **For 64 channels, no.** We timed 4 to 14 rows with everything else the same. 12 rows are 10 to 12% faster than 10, in all three starts and at all four sizes. An exact copy was off by at most 0.5%. All heights pass every test.
+- **Why the agents missed it:** of their 11 tries, ten had 10 rows for 64 channels and one had 9. They tuned the number for 128 channels and left the other one alone.
+- **For 128 channels with a causal mask, the agents win.** They let a thread read Q again for every block. That's about 5% faster than the best height of the sweep, and no sweep over one number finds it.
+
+**So:** agents find new structures, and a sweep finds the best number in them. **Still open:** a step in the loop that sweeps a kernel's own numbers after an agent is done. Until then, sweep by hand.
+
 ## Flash Attention on the Intel GPU, one long run from the plain kernel (December 31, 2026)
 
 **The question:** how far do agents get without our fast kernels and lessons, when each has more tries, quick looks and a journal for the next?

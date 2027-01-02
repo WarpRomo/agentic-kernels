@@ -64,6 +64,12 @@ was slightly faster than PyTorch at head size 64 and slower at 128, and ours was
 
 **At odd lengths, too:** 499, 1,001 and 1,999 tokens, which no tile divides, with the same rivals and repeats. We expect a little less than at 512 to 2,048, because the last tile is partly empty.
 
+### A sweep that beat our agents (added January 1, 2027, before v5's race)
+
+- **What we found:** on the Intel GPU, v4 works on 10 rows per thread for 64 channels. The agents chose that number once and never tried another one there. A sweep over 4 to 14 rows found 12 to be 10 to 12% faster, in three starts at four sizes. So v5 is v4 with 12 rows.
+- **What's still to measure:** v5 against v4, v3 and PyTorch at all 16 sizes, five starts, 12 rounds.
+- **We expect** v5 to be about 1.10x v4 and 1.07x v3 at 64 channels, and the same as v4 at 128, where nothing changed.
+
 ### Is the NPU slow, or our graph? (added January 1, 2027, before these runs)
 
 - **Question:** is there room for a faster graph on this NPU?
