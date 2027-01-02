@@ -66,6 +66,13 @@ def test_the_way_a_model_calls_it(batch, heads, share):
     assert final is None and close(out, exact(*inputs, scale=0.5)[0])
 
 
+@pytest.mark.parametrize("batch, heads", [(1, 48), (1, 49), (4, 12), (7, 7)])
+def test_both_sides_of_the_switch_between_two_kernels(batch, heads):
+    inputs = make(batch=batch, heads=heads)
+    out = gated_deltanet(*inputs, output_final_state=True, use_qk_l2norm_in_kernel=True)
+    assert all(close(a, b) for a, b in zip(out, exact(*inputs)))
+
+
 @pytest.mark.parametrize("heads", [4, 64])
 def test_shared_heads_are_the_same_as_copies(heads):
     q, k, *rest = make(heads=heads, key_heads=heads // 2, long=0)

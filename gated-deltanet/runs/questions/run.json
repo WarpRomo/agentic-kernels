@@ -1,0 +1,13 @@
+{
+ "project": "gated-deltanet",
+ "chip": "rtx5060",
+ "rounds": 1,
+ "tries": 4,
+ "patience": 2,
+ "looks": 8,
+ "journal": false,
+ "asks": 4,
+ "longest": 846,
+ "extra_letters": 0,
+ "began": "2027-01-01 15:02:48 -0800"
+}

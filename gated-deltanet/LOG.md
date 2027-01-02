@@ -32,6 +32,22 @@ gave 1.03x to 1.17x. The main lessons:
 - **Working in windows that fit the L2 cache lost too** (0.80x and 0.85x).
 - **Nobody timed the two steps separately,** so most explanations are guesses. Three agents asked for that.
 
+## v6: both steps at once
+
+v6 came from [one agent in one round](runs/questions/) that started from v5: 4 tries, 8 quick looks, about 234,000 new tokens.
+
+- **What it found:** step 1 took about a fifth of the time, and step 2 waited for it. Now blocks of both steps run at the same time, and step 1 stays just ahead. That gave 1.05x.
+- **Three blocks per SM:** with 168 registers per thread instead of 172, one more block fits. Together with loading the next chunk earlier, that gave 1.16x.
+- **16-bit sums everywhere,** which the kernel's own comments had already shown to be safe.
+- **What failed:** only evening out the work (0.90x), and splitting each block of step 1 in two (0.88x).
+
+**The part changed by hand.** Blocks of step 2 wait for other blocks. In the agent's version that was safe only if the GPU starts blocks in order of their numbers, and CUDA doesn't promise that. Now a block finds out what to do when it starts,
+and step 1 takes its chunks from a queue. Nothing can wait forever then, in any order, also if only some blocks fit at once. Why is written at the end of [the kernel](kernels/nvidia/v6_one_launch.cu). It needs one thing from the GPU: a block that has
+started keeps running. We also went through every start order in a small model with up to 3 heads and 3 chunks: blocks got stuck in 0 of 88 setups, and with the agent's rule in 71. A simpler fix, one counter for all
+blocks, was safe too, but it cost all of the gain, because two blocks of step 1 could land on the same SM.
+
+**Slower with many heads:** 4 to 8% behind v5 with 64 heads or more over all texts, so the PyTorch function uses v5 there.
+
 ## Similar keys
 
 The tests had random keys and equal keys, but no similar ones, where every token corrects almost all earlier ones. Now they do. When such
@@ -68,7 +84,7 @@ the RTX 5060, and again with that step for free ([script](bench/qwen_share.py), 
 | Read 16,384 tokens | 1,353 ms | 1,268 ms | 6% |
 | Write one token | 28.9 ms | 21.7 ms | 25% |
 
-- **Reading:** we expected v5 to make the whole model about 1% faster. Later we built it in, and [it was 2 to 3%](RESULTS.md#called-from-pytorch).
+- **Reading:** we expected v5 to make the whole model about 1% faster. Later we built ours in, and [it was 1 to 3%](RESULTS.md#called-from-pytorch).
 - **Writing:** the 25% come from Transformers' slow fallback, which runs many small steps from Python for each token. One kernel for that step would save most of it, but flash-linear-attention already has one. It wasn't installed here.
 - This is Hugging Face's model code, which has its own overhead. In a faster engine the shares will differ.
 
@@ -83,7 +99,7 @@ thread. When memory ran out, calls got slow and stayed slow, probably because th
 
 ## Next
 
-- Always use 16-bit sums, and race that in full.
+- Make v6 as fast as v5 with many heads, so that one kernel is enough.
 - Step 1 reads Q only to compute Mix. Doing that in step 2 would save memory traffic but add math.
 - Texts of different lengths in one batch.
 - A second chip.

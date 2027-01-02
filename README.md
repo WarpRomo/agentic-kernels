@@ -8,7 +8,7 @@ It works on NVIDIA GPUs, Intel GPUs, Intel NPUs (the AI chip in many new laptops
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.svg">
-  <img alt="Average speed of our kernels compared with the best public ones: Flash Attention on the Intel GPU 1.7x, on the CPU 1.7x, on the NVIDIA GPU 1.00x, Gated DeltaNet 1.11x, sampler 1.5x with many tokens kept and 0.93x with few" src="docs/results-light.svg" width="600">
+  <img alt="Average speed of our kernels compared with the best public ones: Flash Attention on the Intel GPU 1.7x, on the CPU 1.7x, on the NVIDIA GPU 1.00x, Gated DeltaNet 1.23x, sampler 1.5x with many tokens kept and 0.93x with few" src="docs/results-light.svg" width="600">
 </picture>
 
 ## What you can use it for
@@ -29,11 +29,11 @@ All on one laptop, with an RTX 5060 and a Core Ultra 7 255HX that has its own GP
 | [Flash Attention](flash-attention/), the step where each word looks at all the others | Intel GPU | **1.7x** PyTorch |
 | | CPU | **1.7x** PyTorch |
 | | NVIDIA GPU | Level with PyTorch |
-| [Gated DeltaNet](gated-deltanet/), attention with a memory of fixed size, used in Qwen3.5 | NVIDIA GPU | **1.11x** FlashQLA, the fastest public one we found |
+| [Gated DeltaNet](gated-deltanet/), attention with a memory of fixed size, used in Qwen3.5 | NVIDIA GPU | **1.23x** FlashQLA, the fastest public one we found |
 | | Intel NPU | **6.6x** the C kernel our agents wrote, by using [Intel's OpenVINO](gated-deltanet/kernels/npu-graph/) |
 | [Sampler](sampler/), picks which words a model may say next | NVIDIA GPU | **1.5x** vLLM when many words are possible, 0.93x when few are, and 4 to 9x slower when one is forced |
 
-The loop's agents wrote the winners for Flash Attention on the Intel GPU and the CPU, and for Gated DeltaNet on the NVIDIA GPU. Claude Code wrote the others directly. Each kernel's page has every size and how
+The loop's agents wrote the winners for Flash Attention on the Intel GPU and the CPU, and for Gated DeltaNet on the NVIDIA GPU, where we changed one part by hand. Claude Code wrote the others directly. Each kernel's page has every size and how
 it was measured.
 
 ## How it works

@@ -10,6 +10,7 @@ import torch
 from agentic_kernels.library import load
 
 D = 128
+MOST_HEADS_FOR_V6 = 48  # over all texts of a batch. See kernel_for
 # What flash-linear-attention can also do and this kernel can't. Each changes the answer or what comes back.
 # Everything else is ignored, as it is there: models pass on options that are meant for other parts.
 CANNOT = """cu_seqlens cu_seqlens_cpu chunk_indices cp_context return_intermediate_states use_graph
@@ -63,6 +64,12 @@ def arch(device):
     return f"sm_{about.major}{about.minor}"
 
 
+def kernel_for(batch, heads):
+    """v6 does two steps at once, which pays as long as a few heads leave parts of the GPU idle. On an
+    RTX 5060 Laptop it was up to 1.3x as fast as v5 with 32 heads in all, and up to 15% slower with 64."""
+    return "v6_one_launch.cu" if batch * heads <= MOST_HEADS_FOR_V6 else "v5_agent_loop.cu"
+
+
 @torch.library.custom_op("agentic_kernels::gated_deltanet", mutates_args=())
 def operator(
     q: torch.Tensor,
@@ -84,7 +91,7 @@ def operator(
         return out, final
     final = torch.empty(batch, heads, d, d, device=v.device)
     q, k, v, g, beta = (x.contiguous() for x in (q, k, v, g, beta))
-    library = load("gated-deltanet", "nvidia/v5_agent_loop.cu", arch(v.device))
+    library = load("gated-deltanet", f"nvidia/{kernel_for(batch, heads)}", arch(v.device))
     # The kernel has a second way for keys of any length and for shared heads. It's a little slower.
     way, more = "", ()
     if normalize or q.shape[2] != heads:

@@ -13,10 +13,10 @@
 
 | | Kernels |
 |---|---|
-| **By the agent loop** | Gated DeltaNet v5 for the NVIDIA GPU and Flash Attention v3 and v4 for the Intel GPU, the fastest here for their job, and the C kernel v2 of Gated DeltaNet for the Intel NPU |
+| **By the agent loop** | Gated DeltaNet v5 and v6 for the NVIDIA GPU (one part of v6 was changed by hand) and Flash Attention v3 and v4 for the Intel GPU, the fastest here for their job, and the C kernel v2 of Gated DeltaNet for the Intel NPU |
 | **By Claude Code directly, in one session** | All the others, including the ones the agents started from, plus the references, tests, benchmarks and the loop |
 
-**What the agents added** to the GPU kernels they started from: up to 17% for Gated DeltaNet on the NVIDIA GPU, and up to 2x for Flash
+**What the agents added** to the GPU kernels they started from: up to 17% for Gated DeltaNet v5 on the NVIDIA GPU and up to 35% more for v6, and up to 2x for Flash
 Attention on the Intel GPU.
 
 This is the run on the Intel GPU: three agents, two rounds, 24 tries. Each dot is one try, compared with the kernel they
@@ -39,7 +39,7 @@ NVIDIA GPU and a CPU, which was there to find problems in the loop. [What each r
 - **What helps an agent most on a new chip?** Lessons from another chip, its finished kernel, both, or neither. The
   [experiment](../loop/#the-experiment) is built. For Flash Attention on a CPU we [stopped before it](../loop/LEARNED.md), because an agent with neither came within 4% of our best. It
   needs a kernel or a chip where an agent alone falls short.
-- **Gated DeltaNet with 16-bit math everywhere.** A first test was [up to 20% faster](../gated-deltanet/RESULTS.md#where-v5s-lead-comes-from) than v5.
+- **One Gated DeltaNet kernel for every batch.** v6 is the fastest up to 48 heads at once, and v5 above that.
 
 ## Built on
 

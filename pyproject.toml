@@ -23,6 +23,7 @@ packages = ["agentic_kernels"]
 "flash-attention/kernels/cpu/v1_agents.cpp" = "agentic_kernels/files/flash-attention/kernels/cpu/v1_agents.cpp"
 "gated-deltanet/kernels/nvidia/tensor_core.h" = "agentic_kernels/files/gated-deltanet/kernels/nvidia/tensor_core.h"
 "gated-deltanet/kernels/nvidia/v5_agent_loop.cu" = "agentic_kernels/files/gated-deltanet/kernels/nvidia/v5_agent_loop.cu"
+"gated-deltanet/kernels/nvidia/v6_one_launch.cu" = "agentic_kernels/files/gated-deltanet/kernels/nvidia/v6_one_launch.cu"
 
 [tool.ruff]
 line-length = 100

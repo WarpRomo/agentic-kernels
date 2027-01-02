@@ -1,0 +1,89 @@
+[
+ {
+  "id": "gated-deltanet/rtx5060/1",
+  "kernel": "gated-deltanet",
+  "learned_on": "rtx5060",
+  "kind": "do",
+  "lesson": "Run the preparation step and the step that carries the state as different blocks of one launch, with the preparation just ahead, instead of one launch after the other.",
+  "why": "Preparation alone took about a fifth of the time and left the state step idle. Together they overlap, and keys and queries that preparation read should still be in the cache. Gains at 16 and 32 heads, a loss at 128 and 256 chains until each SM also had two state blocks.",
+  "how": "Give the first blocks, one per SM, the preparation and the rest the state. Cut all chunks of all heads into equal parts, one per pair of state blocks. Number the chunks in the order the state blocks will reach them, and deal them to the preparing blocks. After writing a chunk, a preparing block does a memory fence and a barrier, then sets a flag for it. State blocks read the flag one chunk early and wait if it is unset. Clear all flags before the launch. Only ever wait for blocks with a lower number, so that nothing can hang if not all blocks fit.",
+  "holds_when": "One stage feeds another chunk by chunk and both are long. The chip must start blocks in order and keep them running. You see it if leaving out the second stage still takes a good part of the time. If the state blocks wait for flags, preparation is too slow.",
+  "evidence": [
+   {
+    "chip": "rtx5060",
+    "run": "p1",
+    "number": 2,
+    "gain": 1.0501779063693357,
+    "effect": "helped"
+   },
+   {
+    "chip": "rtx5060",
+    "run": "p1",
+    "number": 3,
+    "gain": 1.0968349772223651,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/rtx5060/2",
+  "kernel": "gated-deltanet",
+  "learned_on": "rtx5060",
+  "kind": "do",
+  "lesson": "Keep registers low enough that two state blocks and one preparing block fit on each SM, and load the next chunk's inputs before finishing the current one.",
+  "why": "At 172 registers only two blocks fitted, at 168 three do. With both changes it went from 1.05x to 1.16x, and the large batches went from a loss to no loss. Fewer registers alone gave about 1.07x over the version before it in one quick look at 32 heads.",
+  "how": "Work out how many registers per lane allow one more block per SM, and tell the compiler with launch bounds. Then find where most values are alive at once. Here it was the output: finish and store it before computing the correction, and step one address along instead of holding sixteen. In the preparing block, start loading the next chunk's keys, queries, decays and betas as soon as this chunk's first products are done. Put off the fence and the flag for a finished chunk until the next chunk's products are done, so that the wait for memory overlaps with work.",
+  "holds_when": "Chips where registers limit how many blocks run together. Check the compiler's register count against the limit, which goes in steps of 8. The two parts were only tried together at all sizes, so their shares aren't known.",
+  "evidence": [
+   {
+    "chip": "rtx5060",
+    "run": "p1",
+    "number": 3,
+    "gain": 1.0968349772223651,
+    "effect": "helped"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/rtx5060/3",
+  "kernel": "gated-deltanet",
+  "learned_on": "rtx5060",
+  "kind": "avoid",
+  "lesson": "Don't only even out the work per SM by letting blocks take equal shares of chunks, if the two blocks that share a head then drift apart in time.",
+  "why": "It gave 1.01x at 16 heads, where 6 of 26 SMs had double work, and 0.75x at 128 and 256 chains. Probably the halves of a head no longer read the same keys and queries together, so the cache helped less. This try also changed the number type and block count at large sizes.",
+  "how": "What was done: each block got an equal run of chunks, with the two halves of a head as separate tasks, and a head's state handed from one block to another through GPU memory and a flag. If you share work this way, cut it by whole heads and give both halves of a head to a pair of blocks with the same schedule, as the later tries do. Before balancing, send all reads to one head in a quick look: if that is much faster, memory traffic matters too. Here it took 0.71 instead of 0.96 ms at 32 heads.",
+  "holds_when": "Chips where several blocks read the same inputs and GPU memory is close to its limit. Notice it by a time per head that stays the same from few heads to many, although the SMs are loaded less evenly with few.",
+  "evidence": [
+   {
+    "chip": "rtx5060",
+    "run": "p1",
+    "number": 1,
+    "gain": 0.9030296691491738,
+    "effect": "hurt"
+   }
+  ],
+  "verdicts": []
+ },
+ {
+  "id": "gated-deltanet/rtx5060/4",
+  "kernel": "gated-deltanet",
+  "learned_on": "rtx5060",
+  "kind": "avoid",
+  "lesson": "Don't split the preparing block into two halves of 64 threads that each do their own chunk, in the hope of hiding waits.",
+  "why": "It fell from 1.16x to 0.88x, slower at every size. The reason wasn't measured. Each chunk has half the threads, its inputs no longer load ahead during the matrix inverse, and barriers with a number chosen at run time may cost more.",
+  "how": "What was done: each half had its own shared memory, its own barrier and its own chunks. Keys and queries shared their memory with the inverse, so the next chunk could only start loading at the end. Instead keep all 128 threads on one chunk: two warps for the keys' products and two for the queries', with a separate place for the next keys and queries, so that they arrive during the inverse. If you try halves again, change one of these things at a time and time each in a quick look first.",
+  "holds_when": "Likely on chips where a block's shared memory has no room for a second set of inputs per half. With more room, halves that also load ahead are untested. Notice it in a quick look at one size, which wasn't done before this try.",
+  "evidence": [
+   {
+    "chip": "rtx5060",
+    "run": "p1",
+    "number": 4,
+    "gain": 0.7559176461905989,
+    "effect": "hurt"
+   }
+  ],
+  "verdicts": []
+ }
+]

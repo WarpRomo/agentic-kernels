@@ -4,6 +4,32 @@ The short version is in the [README](README.md).
 
 ## RTX 5060 Laptop
 
+Milliseconds of GPU time, lower is better. Median over three starts with 30 rounds each. v6 timed under two names differed by at most 2%.
+
+| Texts at once | Tokens | Heads | v6 | v5 | FlashQLA | FLA | v6 vs v5 | v6 vs FlashQLA | v6 vs FLA |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1,024 | 16 | 0.133 | 0.146 | 0.183 | 0.217 | 1.10x | 1.38x | 1.63x |
+| 1 | 1,024 | 32 | 0.255 | 0.265 | 0.295 | 0.514 | 1.04x | 1.16x | 2.01x |
+| 1 | 4,096 | 16 | 0.508 | 0.636 | 0.763 | 1.167 | 1.25x | 1.50x | 2.30x |
+| 1 | 4,096 | 32 | 1.017 | 1.114 | 1.215 | 2.405 | 1.10x | 1.20x | 2.37x |
+| 1 | 16,384 | 16 | 2.010 | 2.639 | 3.127 | 4.818 | 1.31x | 1.56x | 2.40x |
+| 1 | 16,384 | 32 | 3.992 | 4.574 | 4.838 | 9.635 | 1.15x | 1.21x | 2.41x |
+| 1 | 32,768 | 16 | 4.064 | 5.468 | 6.262 | 9.834 | 1.35x | 1.54x | 2.42x |
+| 1 | 32,768 | 32 | 8.076 | 9.558 | 9.838 | 19.543 | 1.18x | 1.22x | 2.42x |
+| 4 | 4,096 | 16 | 2.124 | 2.067 | 2.236 | 4.783 | 0.97x | 1.05x | 2.25x |
+| 4 | 4,096 | 32 | 4.176 | 4.024 | 4.344 | 9.613 | 0.96x | 1.04x | 2.30x |
+| 16 | 1,024 | 16 | 2.167 | 2.010 | 2.286 | 4.855 | 0.93x | 1.06x | 2.24x |
+| 16 | 1,024 | 32 | 4.337 | 4.000 | 4.484 | 9.744 | 0.92x | 1.03x | 2.25x |
+
+- **On average v6 is 1.23x as fast as FlashQLA** and 1.10x as fast as v5.
+- **With 4 or 16 texts v6 is 4 to 8% slower than v5.** v6 gains by doing two steps at once, and with that many heads the GPU is busy anyway. So the [PyTorch function](../agentic_kernels/) uses v6 up to 48 heads over
+  all texts, and v5 above that. If you use the files directly, choose the same way.
+- **Who made it:** the idea and nearly all of the code come from [an agent in one round of the loop](runs/questions/). Its version relied on the GPU starting blocks in order, which CUDA doesn't promise. We changed that by hand. It costs a
+  few percent, and [now no block can wait forever](LOG.md#v6-both-steps-at-once).
+- Raw numbers: `results/rtx5060-laptop-v6.json`. FLA is flash-linear-attention's own Triton kernels.
+
+### v5's first race
+
 Milliseconds, lower is better. Median of 30 rounds. "About the same" means within 3%, because v4
 timed under two names once differed by up to 3.0%. For v5 it was at most 1.9%.
 
@@ -41,36 +67,37 @@ timed under two names once differed by up to 3.0%. For v5 it was at most 1.9%.
 
 ### Called from PyTorch
 
-v5 through [agentic_kernels](../agentic_kernels/), with the whole call timed from Python until the GPU is done. The other tables count only the GPU's own time. "As in a model" means the way Qwen3-Next calls this step: keys and queries
-aren't scaled to length 1 yet, and there are always 16 heads of them, which 32 heads of values share. Each function gets them like that and prepares them itself. Milliseconds, median of three starts with 25 rounds each.
+Our function from [agentic_kernels](../agentic_kernels/), with the whole call timed from Python until the GPU is done. It uses v6 up to 48 heads over all texts, and v5 above that. The other tables count only the GPU's own time. "As in a model" means the
+way Qwen3-Next calls this step: keys and queries aren't scaled to length 1 yet, and there are always 16 heads of them, which 32 heads of values share. Each function gets them like that and prepares them itself. Milliseconds, median of three
+starts with 25 rounds each.
 
-| Texts at once | Tokens | Heads | v5, as in a model | FlashQLA | FLA | v5 compared with FlashQLA | The same with prepared inputs |
+| Texts at once | Tokens | Heads | Ours, as in a model | FlashQLA | FLA | Ours compared with FlashQLA | The same with prepared inputs |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1,024 | 16 | 0.20 | 0.39 | 0.51 | 1.91x | 1.32x |
-| 1 | 1,024 | 32 | 0.30 | 0.45 | 0.65 | 1.49x | 1.18x |
-| 1 | 4,096 | 16 | 0.64 | 0.85 | 1.18 | 1.33x | 1.17x |
-| 1 | 4,096 | 32 | 0.97 | 1.18 | 1.98 | 1.21x | 1.06x |
-| 1 | 16,384 | 16 | 2.26 | 3.20 | 4.92 | 1.41x | 1.15x |
-| 1 | 16,384 | 32 | 3.49 | 4.51 | 8.14 | 1.29x | 1.02x |
-| 1 | 32,768 | 16 | 4.50 | 6.29 | 9.82 | 1.40x | 1.09x |
-| 1 | 32,768 | 32 | 7.40 | 8.85 | 15.78 | 1.20x | 1.00x |
-| 4 | 4,096 | 16 | 1.71 | 2.41 | 4.63 | 1.41x | 1.01x |
-| 4 | 4,096 | 32 | 2.98 | 3.96 | 7.56 | 1.33x | 1.02x |
-| 16 | 1,024 | 16 | 1.68 | 2.46 | 4.68 | 1.46x | 1.11x |
-| 16 | 1,024 | 32 | 3.00 | 4.15 | 7.68 | 1.39x | 1.08x |
+| 1 | 1,024 | 16 | 0.20 | 0.37 | 0.50 | 1.87x | 1.39x |
+| 1 | 1,024 | 32 | 0.31 | 0.45 | 0.67 | 1.46x | 1.16x |
+| 1 | 4,096 | 16 | 0.53 | 0.85 | 1.23 | 1.58x | 1.39x |
+| 1 | 4,096 | 32 | 0.94 | 1.17 | 1.98 | 1.24x | 1.15x |
+| 1 | 16,384 | 16 | 1.74 | 3.14 | 4.64 | 1.80x | 1.48x |
+| 1 | 16,384 | 32 | 3.36 | 4.51 | 8.17 | 1.34x | 1.19x |
+| 1 | 32,768 | 16 | 3.30 | 6.27 | 9.45 | 1.90x | 1.52x |
+| 1 | 32,768 | 32 | 6.58 | 8.78 | 15.74 | 1.33x | 1.19x |
+| 4 | 4,096 | 16 | 1.71 | 2.40 | 4.62 | 1.40x | 0.99x |
+| 4 | 4,096 | 32 | 2.96 | 3.94 | 7.57 | 1.33x | 1.02x |
+| 16 | 1,024 | 16 | 1.68 | 2.45 | 4.68 | 1.46x | 1.06x |
+| 16 | 1,024 | 32 | 2.93 | 4.08 | 7.67 | 1.39x | 1.05x |
 
-- **As in a model: 1.39x** FlashQLA on average and 2.3x FLA, and faster at all 12 sizes. v5 doesn't write scaled keys to memory. It works the scale into numbers that it multiplies by anyway.
-- **With prepared inputs: 1.10x** FlashQLA on average, and level at 32,768 tokens with 32 heads. 2.1x FLA.
+- **As in a model: 1.50x** FlashQLA on average and 2.5x FLA, and faster at all 12 sizes. Ours doesn't write scaled keys to memory. It works the scale into numbers that it multiplies by anyway.
+- **With prepared inputs: 1.20x** FlashQLA on average, and level with 4 texts of 4,096 tokens. 2.4x FLA.
 
 A whole model with the layer sizes of Qwen3.5-0.8B and random weights, reading one text ([script](bench/qwen_model.py)):
 
-| Tokens | v5 | FlashQLA | FLA | v5 compared with FlashQLA |
+| Tokens | Ours | FlashQLA | FLA | Ours compared with FlashQLA |
 |---:|---:|---:|---:|---:|
-| 1,024 | 62 ms | 64 ms | 67 ms | 1.03x |
-| 4,096 | 259 ms | 264 ms | 270 ms | 1.02x |
-| 16,384 | 1337 ms | 1374 ms | 1392 ms | 1.03x |
+| 1,024 | 61 ms | 63 ms | 65 ms | 1.03x |
+| 4,096 | 263 ms | 271 ms | 277 ms | 1.03x |
+| 16,384 | 1,343 ms | 1,362 ms | 1,378 ms | 1.01x |
 
-So a whole model gains 2 to 3%. [This step is only a small part of its time.](LOG.md#would-a-faster-kernel-help-a-whole-model) Raw numbers: `results/rtx5060-laptop-from-pytorch.json`.
+So a whole model gains 1 to 3%. [This step is only a small part of its time.](LOG.md#would-a-faster-kernel-help-a-whole-model) Raw numbers: `results/rtx5060-laptop-from-pytorch.json`.
 
 ### Where v5's lead comes from
 
@@ -93,8 +120,7 @@ v5 with its 16-bit math switched off or always on, compared with v4 (`rtx5060-la
 - **Keeping the table in registers** gives a few percent everywhere.
 - **16-bit math** gives the rest, but v5 only uses it with 16 heads and one text. That's where its biggest leads are.
 - **v5 switches it off too early.** The agent decided that from an earlier version, which needed 171 registers per thread and was slow with
-  32 heads. v5 needs 168. That likely lets three blocks fit on each SM instead of two. So there's more speed left here, but it hasn't had
-  a full race against every rival yet.
+  32 heads. v5 needs 168. That likely lets three blocks fit on each SM instead of two. v6 uses 16-bit math everywhere.
 
 Machine: RTX 5060 Laptop (8 GB), plugged in, also driving the display. WSL2, driver 617.71, PyTorch
 2.16.0+cu132, CUDA 13.2, Triton 3.9.0, TileLang 0.1.16, FlashQLA 0.1.4, flash-linear-attention `5f3f99b`. Every

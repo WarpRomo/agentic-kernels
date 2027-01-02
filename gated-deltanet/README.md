@@ -1,8 +1,8 @@
 # Gated DeltaNet, written by AI agents
 
 Normal attention keeps every past token in memory. Gated DeltaNet, used in Qwen3-Next and Qwen3.5, keeps one fixed-size
-memory instead. This is a CUDA kernel for it, built by AI agents. On a laptop RTX 5060 it's 1.5 to 2.5x faster than
-flash-linear-attention's own kernels. Against FlashQLA, the fastest public one found, it's 11% faster on average (2 to 24%).
+memory instead. This is a CUDA kernel for it, built by AI agents. On a laptop RTX 5060 it's 1.6 to 2.4x as fast as
+flash-linear-attention's own kernels. Against FlashQLA, the fastest public one found, it's 1.23x as fast on average (1.03 to 1.56x).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/chart-dark.svg">
@@ -12,26 +12,25 @@ flash-linear-attention's own kernels. Against FlashQLA, the fastest public one f
 | Compared with | Faster | About the same (within 3%) | Slower |
 |---|---:|---:|---:|
 | flash-linear-attention's own kernels | 12 | 0 | 0 |
-| FlashQLA, by the Qwen team | 11 | 1 | 0 |
+| FlashQLA, by the Qwen team | 12 | 0 | 0 |
 
 ## How the agents built it
 
 | Versions | Written by | Result |
 |---|---|---|
 | v1 to v4 | Claude Code, directly in one session | v4 is about level with FlashQLA |
-| **v5, the best** | [The agent loop](../loop/): three agents, two rounds, 24 attempts | 3 to 17% faster than v4 in all 12 tests |
+| v5 | [The agent loop](../loop/): three agents, two rounds, 24 attempts | 3 to 17% faster than v4 in all 12 tests |
+| **v6, the best for up to 48 heads at once** | The agent loop: one agent, [one round, 4 attempts](runs/questions/). One part [changed by hand](LOG.md#v6-both-steps-at-once) | 4 to 35% faster than v5 with one text, 4 to 8% slower with 4 or 16 |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="runs/first/attempts-dark.svg">
   <img alt="Speed of every attempt, compared with v4" src="runs/first/attempts-light.svg" width="600">
 </picture>
 
-Most ideas didn't work: 5 attempts failed the tests and 13 were slower than v4. The ones that did:
+The picture shows the 24 attempts for v5. Most ideas didn't work: 5 attempts failed the tests and 13 were slower than v4. The ones that did:
 - **Keep the memory table in registers** the whole time (round 1).
 - **Use faster 16-bit math when the GPU isn't full** (round 2, built on the first).
-
-The agent was too careful with that last one: later tests showed 16-bit math also helps when the GPU is full.
-[Where v5's lead comes from](RESULTS.md#where-v5s-lead-comes-from)
+- **Run both steps at the same time** (v6), so that the second doesn't wait for the first.
 
 [Every attempt, with its idea and code](runs/first/), is saved.
 
@@ -108,12 +107,12 @@ Every number is in [RESULTS.md](RESULTS.md).
 
 ## Where it's slower, and what it can't do
 
-- With 32 heads and one long text, the lead over FlashQLA can shrink to 2 to 4%.
+- With 4 or 16 texts at once, the lead over FlashQLA shrinks to 3 to 5%, and v5 is the faster of ours.
 - It only runs the model forward, and all texts in a batch must be equally long. The public kernels also do
   training and mixed lengths.
 - Head size 128 only, with BF16 inputs.
 - Tuned and measured on one laptop. FlashQLA is also built for much bigger GPUs, where this could look different.
-- Random inputs, and mostly one layer at a time. A [whole model](RESULTS.md#called-from-pytorch) got only 2 to 3% faster than with FlashQLA.
+- Random inputs, and mostly one layer at a time. A [whole model](RESULTS.md#called-from-pytorch) got only 1 to 3% faster than with FlashQLA.
 
 ## On an Intel NPU
 
@@ -126,8 +125,9 @@ There are two kinds: [graphs for OpenVINO](kernels/npu-graph/), which can use th
 |---|---|
 | `gdn/reference.py` | The exact method in about 10 lines. Read this first |
 | `kernels/nvidia/v4_wide_slices.cu` | The best kernel written by hand, simpler to read. The math is at the top |
-| `kernels/nvidia/v5_agent_loop.cu` | The best kernel, from the agent loop |
-| `runs/first/` | Everything the agents tried |
+| `kernels/nvidia/v6_one_launch.cu` | The best kernel for up to 48 heads at once, from the agent loop |
+| `kernels/nvidia/v5_agent_loop.cu` | The best kernel for more, from the agent loop |
+| `runs/first/`, `runs/questions/` | Everything the agents tried |
 | `RESULTS.md` | Every number, with the machine and settings |
 | `LOG.md` | Every attempt, including what didn't help |
 | `tests/`, `bench/` | Correctness and timing |

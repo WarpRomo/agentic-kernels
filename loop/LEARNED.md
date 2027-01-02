@@ -5,11 +5,29 @@ say about the *kernels* is in each project's LOG.md.
 
 | Run | What we learned about the loop | What changed |
 |---|---|---|
+| Gated DeltaNet on an NVIDIA GPU, one agent that could ask about its math | It asked nothing, and its real risk was one that questions can't check: blocks that could wait forever | Hidden tests for this kernel, a token limit that counts what is loaded again, and a person reads how a new kernel waits |
 | Flash Attention on a CPU, one agent without help | An agent with nothing from us reached 96% of our best kernel's speed, so this task can't show if help matters | One run with nothing comes first, before any comparison |
 | Flash Attention on a CPU, one agent | The idea from another chip worked at once. Our own race was the weak point | Rivals run in their own program, in their best form, on a quiet computer |
 | Gated DeltaNet as NPU graphs, 3 agents | The chip's compiler decided more than the agents' ideas | The loop says if a graph is right elsewhere, and names the step that goes wrong |
 | Flash Attention, one long run | The first agent found nearly everything. Our tests missed an infinity in the last row | Journal, quick looks and long runs have now been used once. New test |
 | Log-Linear Attention, a trial on CPU and GPUs | Large gains on the CPU were mistakes in the timing | Longer turns, an exact copy in every race, a test for threads that hang |
+
+## Gated DeltaNet on an NVIDIA GPU, one agent that could ask about its math (January 1, 2027)
+
+**The question:** does an agent ask when rounding could go wrong, and does the answer change its kernel? We didn't tell it that rounding was the risk. Two standard texts touched on it: the prompt says what questions are for, and a comment in the starting
+kernel says that 16-bit sums are faster.
+
+- **It asked nothing.** It did switch to 16-bit sums at every size, but the kernel's comments already said how large those sums can get. With questions on, agents have now asked one in two rounds. That's too few to say how often they would.
+- **Its real risk was of another kind.** Its blocks wait for each other, and could wait forever if the GPU starts them out of order. It said so itself at the end. The questions tool checks formulas, so it couldn't have helped. Our tests couldn't
+  show it either: they only see the orders that this GPU happens to use.
+- **The kernel got better:** 1.16x in the loop's race. We [changed how blocks share the work by hand](../gated-deltanet/LOG.md#v6-both-steps-at-once), and after that it was 1.10x as fast as the old best and 1.23x as fast as FlashQLA over 12 sizes.
+- **Making it safe cost some speed.** With 4 or 16 texts the agent's own version was about level with the old best, and ours is 4 to 8% slower. The PyTorch function uses the old one there.
+- **The agent's own first lesson is unsafe as written.** It says to wait for lower numbers, without a way to be sure of the order.
+
+**What changed:**
+- This kernel had no hidden tests. Now it has 76, with limits set before the run from what our kernel and two public ones reach. We planted 16-bit faults in copies to see if they're caught. One wasn't at first: rounding the state itself. It is now.
+- The loop's `--max-tokens` counted with a number that leaves out most of what is loaded again after waits. In one earlier round it was nearly nine times too low. Now the agent's log counts.
+- If a kernel's blocks or threads wait for each other, passing tests isn't enough. Someone has to write down why none can wait forever.
 
 ## Flash Attention on a CPU, one agent without help (January 1, 2027)
 

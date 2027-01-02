@@ -66,7 +66,7 @@ def results():
     rows = [
         ("Flash Attention, Intel GPU", "compared with PyTorch", speeds(flash + "intel-laptop-gpu-v4.json", "v4", "pytorch-onednn")),
         ("Flash Attention, NVIDIA GPU", "compared with PyTorch", fastest(nvidia, "v3", ["pytorch-flash", "pytorch-cudnn"])),
-        ("Gated DeltaNet, NVIDIA GPU", "compared with FlashQLA", speeds("gated-deltanet/results/rtx5060-laptop-v5.json", "v5", "flashqla")),
+        ("Gated DeltaNet, NVIDIA GPU", "compared with FlashQLA", speeds("gated-deltanet/results/rtx5060-laptop-v6.json", "v6", "flashqla")),
         ("Sampler, NVIDIA GPU", "vLLM, many tokens kept", speeds(vllm, "v2", "vllm", lambda case: case["median_tokens_kept"] > 1000)),
         ("Sampler, NVIDIA GPU", "vLLM, few tokens kept", speeds(vllm, "v2", "vllm", lambda case: case["median_tokens_kept"] <= 1000)),
     ]
@@ -124,14 +124,14 @@ def main():
         end=4,
     )
     folder = "gated-deltanet/results/"
-    file = folder + "rtx5060-laptop-v5.json"
+    file = folder + "rtx5060-laptop-v6.json"
     if (ROOT / file).exists():
         chart(
             folder + "chart",
             "Speed compared with public kernels, one dot per test",
             [
-                ("flash-linear-attention", "its own kernels", speeds(file, "v5", "fla")),
-                ("FlashQLA", "by the Qwen team", speeds(file, "v5", "flashqla")),
+                ("flash-linear-attention", "its own kernels", speeds(file, "v6", "fla")),
+                ("FlashQLA", "by the Qwen team", speeds(file, "v6", "flashqla")),
             ],
             end=3,
         )

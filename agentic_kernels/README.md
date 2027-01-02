@@ -94,10 +94,10 @@ modeling_qwen3_5.torch_chunk_gated_delta_rule = gated_deltanet
 
 | Ours compared with | FlashQLA | flash-linear-attention's own kernels |
 |---|---:|---:|
-| The call alone, inputs as in Qwen3-Next, average over 12 sizes | **1.39x** (1.20 to 1.91x) | 2.3x |
-| A whole model with Qwen3.5-0.8B's layer sizes, reading a text | **1.03x** (1.02 to 1.03x) | 1.05x |
+| The call alone, inputs as in Qwen3-Next, average over 12 sizes | **1.50x** (1.24 to 1.90x) | 2.5x |
+| A whole model with Qwen3.5-0.8B's layer sizes, reading a text | **1.02x** (1.01 to 1.03x) | 1.05x |
 
-This step is only a small part of such a model's time, so the whole model gains little. [All numbers](../gated-deltanet/RESULTS.md#called-from-pytorch)
+This step is only a small part of such a model's time, so the whole model gains little. It picks the faster of our two kernels by the number of heads in the batch. [All numbers](../gated-deltanet/RESULTS.md#called-from-pytorch)
 
 **What it doesn't do.** These raise a `ValueError` that says why:
 
