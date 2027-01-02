@@ -47,6 +47,7 @@ neither.
 - **Questions about the math:** 4 per round, or `--asks <number>`. Before an agent spends a try on a shortcut, it can ask if the shortcut is always right, or how far off rounding can make it. The
   answer comes in seconds from [agentic-compute-proofs](https://github.com/WarpRomo/agentic-compute-proofs): an input that breaks the idea, or a limit on the error. Questions are on if `AGENT_KERNELS_PROOFS` names a copy of
   that project. Limits need Lean there. Without it, agents only hear the worst error that a search found. Every question is saved with its answer, and the next agent sees both. In an experiment, `asks` holds for all sides.
+- **Sweeps:** `look --sweep "M=4,6,8,10"` times up to six values of one number of the kernel, and counts as one look. Agents once [left 10% behind](LEARNED.md) because they never tried another number.
 - **What became of the registers:** looks and tries also show what the project's `report` command says. That is registers per lane on an NVIDIA GPU, bytes that didn't fit in
   registers on an Intel GPU, vector instructions that use the stack on a CPU, and steps and stack on the NPU.
 - **Why an answer is wrong:** if the project has a `why` command, the loop runs it on every try with wrong answers and passes on what it finds. For NPU graphs, it says if the same graph is right on the

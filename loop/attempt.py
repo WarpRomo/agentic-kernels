@@ -10,6 +10,7 @@ import fcntl
 import json
 import math
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -247,9 +248,25 @@ def why(task, project, kernel):
     return said.strip() if worked else ""
 
 
-def look(folder, case=None):
+def variants(text, sweep):
+    """{value: the same kernel with that value}. `sweep` is like "M=4,6,8", and the kernel has one line
+    like "#define M 6", "int M = 6" or "M:6". Otherwise a sentence that says what is wrong."""
+    name, _, values = sweep.rpartition("=")
+    values = [x.strip() for x in values.split(",")]
+    if not name or not all(x.isdigit() for x in values) or not 2 <= len(set(values)) <= 6:
+        return 'Write it like --sweep "M=4,6,8", with 2 to 6 whole numbers.'
+    places = list(re.finditer(rf"(?<!\w)({re.escape(name)}[ \t]*[ \t:=][ \t]*)\d+\b(?!\.)", text))
+    if len(places) != 1:
+        found = f"It's there {len(places)} times" if places else "It isn't there"
+        return f"The kernel needs exactly one place that sets {name} to a number. {found}."
+    a, b = places[0].end(1), places[0].end()
+    return {x: text[:a] + x + text[b:] for x in dict.fromkeys(values)}
+
+
+def look(folder, case=None, sweep=None):
     """A quick timing of one size against the best kernel so far. It isn't a try: nothing is tested
-    exactly, one start decides nothing, and it can't make a new best."""
+    exactly, one start decides nothing, and it can't make a new best. With `sweep`, one number of the
+    kernel takes several values, all in the same race."""
     run, job = folder.parent, read(folder / "job.json")
     about = read(run / "run.json")
     task, project = load_task(about["project"], about["chip"]), ROOT / about["project"]
@@ -258,6 +275,12 @@ def look(folder, case=None):
         return "This round is over."
     if case not in task["cases"]:
         return "Choose one of these sizes: " + ", ".join(f'"{c}"' for c in task["cases"])
+    made = f"kernel{task['suffix']}"
+    texts = {"": (folder / made).read_text(encoding="utf-8")}
+    if sweep:
+        texts = variants(texts[""], sweep)
+        if isinstance(texts, str):
+            return texts
     log = run / "looks.jsonl"
     limit = task.get("look_seconds", LOOK)
     with alone(short=limit <= LOOK):
@@ -265,9 +288,12 @@ def look(folder, case=None):
         left = about.get("looks", 0) - sum(x["round"] == job["round"] and x["counts"] for x in seen)
         if left <= 0:
             return "No looks left in this round. Tries still work."
-        kernel = run / "looks" / f"{len(seen) + 1:03}{task['suffix']}"
-        kernel.parent.mkdir(exist_ok=True)
-        shutil.copy(folder / f"kernel{task['suffix']}", kernel)
+        kernels = {}
+        for value, text in texts.items():
+            end = f"-{value}" if sweep else ""
+            kernel = kernels[value] = run / "looks" / f"{len(seen) + 1:03}{end}{task['suffix']}"
+            kernel.parent.mkdir(exist_ok=True)
+            kernel.write_bytes(text.encode()) if sweep else shutil.copy(folder / made, kernel)
         start = project / task["start"]
         for header in start.parent.glob("*.h"):  # the original ones
             shutil.copy(header, kernel.parent)
@@ -277,10 +303,14 @@ def look(folder, case=None):
         def left_over():
             return max(5, round(limit - (time.time() - began)))
 
-        words = command(task, "compile", kernel=kernel)
-        compiled, said = run_command(words, project, task["env"], limit)
+        for kernel in kernels.values():
+            words = command(task, "compile", kernel=kernel)
+            compiled, said = run_command(words, project, task["env"], left_over())
+            if not compiled:
+                break
         if compiled:
-            both = [kernel] if kernel.read_bytes() == best.read_bytes() else [best, kernel]
+            same = not sweep and kernel.read_bytes() == best.read_bytes()
+            both = [kernel] if same else [best, *kernels.values()]
             # ANY_ANSWER: a kernel with a part left out shows what that part costs
             quick = task | dict(longest=left_over(), env=task["env"] | {"ANY_ANSWER": "1"})
             times, said = time_kernels(quick, project, both, [case], min(3, task["rounds"]))
@@ -288,16 +318,23 @@ def look(folder, case=None):
         if times:
             took = {name: median(t) for name, t in times[case].items()}
             record |= dict(milliseconds=took[str(kernel)], best=took[str(both[0])])
+            if sweep:
+                found = {value: took[str(k)] for value, k in kernels.items()}
+                record |= dict(sweep=sweep, milliseconds=min(found.values()), values=found)
         record |= dict(seconds=round(time.time() - began, 1), time=now())
         with open(log, "a", encoding="utf-8") as file:
             file.write(json.dumps(record) + "\n")
-        facts = report(task, project, kernel, left_over()) if compiled else ""
+        facts = report(task, project, kernel, left_over()) if compiled and not sweep else ""
     left = f"Looks left: {left - compiled}."
     if not compiled:
         return f"It doesn't compile. That didn't use up a look. {left}\n{said}"
     if not times:
         return f"It failed or was far too slow. {left}\n{said}"
     mine, old = record["milliseconds"], record["best"]
+    if sweep:
+        rows = [f"  {value}: {ms:.3f} ms, {old / ms:.2f}x" for value, ms in found.items()]
+        text = f"{case}, {sweep}, compared with the best so far ({old:.3f} ms):\n" + "\n".join(rows)
+        return text + f"\nOnly a hint: answers not checked, one start, one size. {left}"
     text = f"{case}: {mine:.3f} ms. "
     if len(both) == 2:
         text += f"The best so far takes {old:.3f} ms, so this is {old / mine:.2f}x as fast. "

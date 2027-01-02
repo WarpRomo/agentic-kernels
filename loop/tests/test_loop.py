@@ -530,6 +530,29 @@ def test_asking_twice_counts_once(work):
     assert len((work / "d" / "attempts.jsonl").read_text().splitlines()) == 1
 
 
+def test_a_look_can_sweep_one_number(work):
+    call("run", PROJECT, "cpu", "--name", "a", "--rounds", 2, "--looks", 2)
+    folder = work / "a" / "round-1"
+    assert "--sweep" in (folder / "prompt.md").read_text()
+    (folder / "kernel.cpp").write_text("#define M 3")
+    said = call("look", folder, "--sweep", "M=2,3,9")
+    assert "2: 6.000 ms, 2.00x" in said and "9: 1.333 ms, 9.00x" in said and "Looks left: 1" in said
+    assert (folder / "kernel.cpp").read_text() == "#define M 3"
+    assert "It isn't there" in call("look", folder, "--sweep", "N=2,3")  # these cost nothing
+    assert "2 to 6 whole numbers" in call("look", folder, "--sweep", "M=fast")
+    (folder / "kernel.cpp").write_text("M 3\nM 4")
+    assert "2 times" in call("look", folder, "--sweep", "M=2,3")
+    assert "Looks left: 0" in call("look", folder)
+
+
+def test_what_a_sweep_changes():
+    for text in ("#define M 6 // M rows", "int M = 6;", "// ROWS M:6 K:8"):
+        changed = attempt.variants(text, "M=4,10")
+        assert changed == {x: text.replace("6", x) for x in ("4", "10")}
+    assert attempt.variants("// ROWS 64:10 128:6", "ROWS 64=12,8")["12"] == "// ROWS 64:12 128:6"
+    assert isinstance(attempt.variants("float M = 6.5; int MM = 6;", "M=1,2"), str)
+
+
 def test_a_look_is_not_a_try(work):
     call("run", PROJECT, "cpu", "--name", "a", "--rounds", 2, "--looks", 2)
     folder = work / "a" / "round-1"

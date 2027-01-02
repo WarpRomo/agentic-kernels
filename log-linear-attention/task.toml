@@ -1,7 +1,7 @@
 # What the loop needs to know about this kernel. See loop/README.md.
 
 [all]
-goal = "The forward pass of Log-Linear Attention: attention without softmax, whose memory of the past is split into levels that double in length. Heads of 64 channels, any number of heads and tokens. The function gets a workspace, whose size a kernel can choose."
+goal = "The forward pass of Log-Linear Attention: attention without softmax, whose memory of the past is split into levels that double in length. Heads of 64 channels, any number of heads and tokens. The function gets a workspace, whose size a kernel can choose. Inputs and outputs are aligned like their own number type, and not more."
 read = ["lla/reference.py", "lla/implementations.py", "lla/inputs.py"]
 check = "{python} -W ignore -m pytest tests -q -x -p no:cacheprovider --impl {kernel}"
 hidden = "{python} -W ignore -m pytest hidden -q -x -p no:cacheprovider --impl {kernel}"  # agents never hear about it

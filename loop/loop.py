@@ -257,7 +257,15 @@ def looks_text(about, task, base, folder):
     text += (
         "only a try can make a new best. You may also look at kernels that leave a part out, to "
     )
-    text += f"see what that part costs. Sizes: {sizes}.\n"
+    text += f"see what that part costs. Sizes: {sizes}.\n\n"
+    text += (
+        '**Sweep your numbers.** With `--sweep "M=4,6,8,10"` one look times up to six values of a '
+    )
+    text += "number that your kernel sets in one place, such as `#define M 6`. Sweep each "
+    text += (
+        "number that matters before your last try, at every kind of size where the best value can "
+    )
+    text += "differ, and go past the best one on both sides.\n"
     return text
 
 
@@ -627,6 +635,7 @@ def main():
         c.add_argument("folder", type=Path)
         if name == "look":
             c.add_argument("--case", help="one of the project's sizes")
+            c.add_argument("--sweep", help='values for one number of the kernel, like "M=4,6,8"')
     c = commands.add_parser("ask", help="a question about the math of an idea")
     c.add_argument("folder", type=Path)
     c.add_argument("question", help="a file in that folder")
@@ -639,7 +648,7 @@ def main():
     if args.command == "try":
         return print(attempt(args.folder.resolve()))
     if args.command == "look":
-        return print(look(args.folder.resolve(), args.case))
+        return print(look(args.folder.resolve(), args.case, args.sweep))
     if args.command == "ask":
         return print(question(args.folder.resolve(), args.question))
     if args.command == "setup":
