@@ -44,6 +44,19 @@ Most speeds in the README come from one to three starts of the program. That's t
 - **We expect** about what the README says: Flash Attention 1.7x on the Intel GPU and the CPU and 1.0x on the NVIDIA GPU, Gated DeltaNet 1.23x FlashQLA, the sampler about 1.45x with many tokens kept and 0.93x with few.
 - **Same sizes, inputs and kernels as on each project's page.** `tools/headlines.py` has the exact commands.
 
+### Does the loop beat a plain coding agent? (added January 1, 2027, before any run)
+
+We haven't shown that our loop adds anything to one agent that works alone. This test can show that it doesn't.
+
+- **Task:** Log-Linear Attention on the CPU, from the plain starting kernel. Both sides get the same start, chip description, visible tests, timer and limits: 600,000 new tokens and 60 minutes of computing. Same model and settings, `claude-opus-5-6`. No web, and no finished kernels to look at.
+- **The plain agent** works in one go, with as many tests and timings as it likes, and with good advice: test first, time again, and time an exact copy to see the noise. **The loop** uses its own prompt, its judge, lessons and up to 3 new agents.
+- **Five runs each,** in an order drawn beforehand. Before them, one plain agent alone: if it already gets over 90% of the best gain we know (on a log scale), the task has no room, and we take another one. That run doesn't count.
+- **Judge:** a new set of hidden tests that neither side had, written by somebody who knew only the specification. Then all final kernels race in five fresh starts, half of the time at sizes nobody was told.
+- **What counts:** the final speed over the starting kernel, and 1.0x for a wrong kernel. Exact permutation test, two-sided. Also the number of wrong kernels, and how much each side overrates its own speed.
+- **Only large differences can show with five runs each.** If runs of the same kind typically differ by 1.3x, which is a guess, a true gap of 1.5x is found about half of the time.
+- **What we'll write:** if the loop is faster, that it helps on this task. If the plain agent is, that the loop costs speed here, at the top of the README. If there's no clear difference, that we can't show that the loop beats a plain agent, and the README stops leading with it.
+- **We expect** about the same speed, within 1.3x, and fewer wrong or overrated kernels from the loop.
+
 ### OpenVINO on the Intel GPU (added January 1, 2027, before its full race)
 
 A reviewer asked if PyTorch is a weak rival on this GPU. So OpenVINO's attention joins: five starts, 12 rounds, the 12 sizes up to 2,048 tokens, and the faster of the two counts at each size. Its time comes from its own profile of the GPU. Before this plan we saw three sizes with 3 rounds. OpenVINO
