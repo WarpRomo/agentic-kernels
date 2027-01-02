@@ -23,3 +23,6 @@ We compared our OpenVINO graph only with our own C kernel. That says little, bec
 - **Sizes:** the seven from the NPU's page. 15 rounds, five starts, time from arrays in memory to arrays in memory.
 - **Energy:** at 1,024 tokens with 4 and with 16 heads, each runs for 8 seconds per start. We read Windows' meter for the whole processor package, and subtract what it uses while nothing runs. Five starts.
 - **What we saw before this plan:** two sizes in one start, with other programs running. Ours was 1.1 and 1.4x as fast as llama.cpp's best, and about level with the CPU and the GPU. We expect the same, and less energy on the NPU.
+
+**Called from PyTorch (added January 1, 2027, after one start with two sizes, before the runs that count):** the same seven sizes, 9 rounds, five starts, with `bfloat16` tensors shaped like a model's. Compared with a plain loop over the tokens in PyTorch on the CPU, and with our
+graph without PyTorch around it. In the first look it was about 4x as fast as the loop, and 5 to 17% slower than the graph alone.

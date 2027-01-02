@@ -2,7 +2,9 @@
 
 python race_chips.py --run npu:ours npu:llamacpp@128 cpu:op gpu:op --case 1024,16 [--seconds 8] [--output file.json]
 
-A name is a chip and a graph: ours (v1_blocks.py), op (OpenVINO's own operation), or llamacpp@<tokens per chunk>. All take
+A name is a chip and a graph: ours (v1_blocks.py), op (OpenVINO's own operation), or llamacpp@<tokens per chunk>.
+With PyTorch installed there's also npu:pytorch, our graph through agentic_kernels, and cpu:pytorch, a plain loop over the
+tokens. Both get bfloat16 tensors shaped like a model's. All take
 turns in a new random order every round. A time runs from arrays in memory to arrays in memory, so copies count.
 With --seconds each one also runs that long without a break, and we read what the whole processor package used
 meanwhile, and what it used while nothing ran.
@@ -86,6 +88,49 @@ class Runner:
             last[a:b] = now
 
 
+class PyTorch:
+    def __init__(self, name):
+        import sys
+
+        import torch
+
+        sys.path.insert(0, str(HERE.parents[2]))
+        from agentic_kernels import gated_deltanet_npu
+
+        self.torch, self.seen = torch, None
+        self.function = gated_deltanet_npu if name.startswith("npu") else self.loop
+
+    def loop(self, q, k, v, gate, beta, initial_state, output_final_state):
+        q, k, v, gate, beta = (x.transpose(1, 2).float() for x in (q, k, v, gate, beta))
+        state, outs = initial_state.float(), []
+        gate, beta = gate.exp()[..., None, None], beta[..., None]
+        for t in range(v.shape[2]):
+            state, key = state * gate[:, :, t], k[:, :, t, None]
+            change = beta[:, :, t] * (v[:, :, t] - (key @ state)[:, :, 0])
+            state = state + key.transpose(2, 3) * change[:, :, None]
+            outs.append((q[:, :, t, None] @ state)[:, :, 0])
+        return self.torch.stack(outs, 1) * D**-0.5, state
+
+    def __call__(self, parts, out, last):
+        if self.seen is not parts:  # not timed: the first call of a case is the check
+            turn = lambda x: self.torch.from_numpy(x).transpose(0, 1)[None].contiguous()  # noqa: E731
+            *most, gate, beta, state = parts
+            self.given = [turn(x).bfloat16() for x in most]
+            self.given += [turn(gate[..., 0]).float(), turn(beta[..., 0]).bfloat16()]
+            self.given.append(self.torch.from_numpy(state)[None])
+            self.seen = parts
+        with self.torch.inference_mode():
+            whole, final = self.function(
+                *self.given[:5], initial_state=self.given[5], output_final_state=True
+            )
+            float(final[0, 0, 0, 0])
+        self.answer = whole, final
+
+    def check(self, out, last):
+        whole, final = self.answer
+        out[:], last[:] = whole[0].transpose(0, 1).half().numpy(), final[0].half().numpy()
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
@@ -98,7 +143,10 @@ def main():
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     core, results = ov.Core(), []
-    runners = {name: Runner(core, name) for name in args.run}
+    runners = {
+        name: PyTorch(name) if name.endswith(":pytorch") else Runner(core, name)
+        for name in args.run
+    }
     about = {
         "openvino": ov.__version__,
         "system": platform.platform(),
@@ -119,6 +167,8 @@ def main():
                     raise
                 print(f"{case} {name}: doesn't compile or run: {str(problem)[-160:]!r}", flush=True)
                 continue
+            if isinstance(run, PyTorch):
+                run.check(out, last)
             off = [np.linalg.norm(a - b) / np.linalg.norm(b) for a, b in zip((out, last), right)]
             errors[name] = float(max(off))
             if errors[name] < 0.006:

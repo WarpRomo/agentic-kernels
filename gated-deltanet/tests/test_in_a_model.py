@@ -11,11 +11,13 @@ from gdn.reference import as_used, error, reference
 from tests.test_gated_deltanet import LIMIT, random_state
 
 pytestmark = pytest.mark.skipif(
-    os.environ.get("CHIP", "nvidia") != "nvidia", reason="only the NVIDIA kernels can do this"
+    os.environ.get("CHIP", "nvidia") not in ("nvidia", "npu"), reason="other kernels can't do this"
 )
 
 
 def check(run, inputs, state=None, limit=LIMIT):
+    if type(run).__name__ in ("Graph", "Kernel"):
+        pytest.skip("the graph alone can't do this, only the function for PyTorch")
     if getattr(getattr(run, "source", None), "stem", "").startswith(("v0", "v1", "v2", "v3", "v4")):
         pytest.skip("older than this way of calling")
     q, k, v, gate, beta = inputs
@@ -28,7 +30,9 @@ def check(run, inputs, state=None, limit=LIMIT):
 
 def any_length(x, powers=3):
     """Lengths from 10^-powers to 10^powers."""
-    return (x.float() * 10 ** ((torch.rand(*x.shape[:3], 1, device=DEVICE) * 2 - 1) * powers)).bfloat16()
+    return (
+        x.float() * 10 ** ((torch.rand(*x.shape[:3], 1, device=DEVICE) * 2 - 1) * powers)
+    ).bfloat16()
 
 
 @pytest.mark.parametrize("batch, heads", [(1, 4), (2, 8), (2, 32)])

@@ -70,6 +70,15 @@ def package(q, k, v, gate, beta, state=None, **more):
     return gated_deltanet(q, k, v, gate, beta, initial_state=state, output_final_state=True, **more)
 
 
+def package_npu(q, k, v, gate, beta, state=None, **more):
+    """The NPU's graph, called the same way. In a Python on Windows, with CHIP=npu."""
+    if str(ROOT.parent) not in sys.path:
+        sys.path.insert(0, str(ROOT.parent))
+    from agentic_kernels import gated_deltanet_npu as function
+
+    return function(q, k, v, gate, beta, initial_state=state, output_final_state=True, **more)
+
+
 def fla(q, k, v, gate, beta, state=None, **more):
     """flash-linear-attention's own Triton kernels, without its FlashQLA backend."""
     os.environ["FLA_FLASH_QLA"] = "0"
@@ -90,6 +99,7 @@ def flashqla(q, k, v, gate, beta, state=None, **more):
 
 
 IMPLEMENTATIONS = {"naive": reference, "fla": fla, "flashqla": flashqla, "package": package}
+IMPLEMENTATIONS["package-npu"] = package_npu
 for path in sorted(KERNELS.glob("v*.cu")):
     IMPLEMENTATIONS[path.stem.split("_")[0]] = compiled(path)
 

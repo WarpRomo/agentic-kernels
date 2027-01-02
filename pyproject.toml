@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "torch>=2.4"]
 
 [project.optional-dependencies]
+npu = ["openvino==2026.5.1"]
 nvidia = ["nvidia-cuda-nvcc==13.2.*", "nvidia-nvvm==13.2.*"]
 
 [tool.hatch.build.targets.wheel]
@@ -21,6 +22,7 @@ packages = ["agentic_kernels"]
 "flash-attention/kernels/intel/v3_agent_loop.cl" = "agentic_kernels/files/flash-attention/kernels/intel/v3_agent_loop.cl"
 "flash-attention/kernels/intel/v4_long_run.cl" = "agentic_kernels/files/flash-attention/kernels/intel/v4_long_run.cl"
 "flash-attention/kernels/cpu/v1_agents.cpp" = "agentic_kernels/files/flash-attention/kernels/cpu/v1_agents.cpp"
+"gated-deltanet/kernels/npu-graph/v1_blocks.py" = "agentic_kernels/files/gated-deltanet/kernels/npu-graph/v1_blocks.py"
 "gated-deltanet/kernels/nvidia/tensor_core.h" = "agentic_kernels/files/gated-deltanet/kernels/nvidia/tensor_core.h"
 "gated-deltanet/kernels/nvidia/v5_agent_loop.cu" = "agentic_kernels/files/gated-deltanet/kernels/nvidia/v5_agent_loop.cu"
 "gated-deltanet/kernels/nvidia/v6_one_launch.cu" = "agentic_kernels/files/gated-deltanet/kernels/nvidia/v6_one_launch.cu"

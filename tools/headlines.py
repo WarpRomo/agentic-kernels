@@ -114,6 +114,21 @@ RACES = {
             ),
         ],
     ),
+    "npu-pytorch": (
+        "gated-deltanet",
+        {},
+        [
+            "windows bench/npu/race_chips.py --rounds 9 --case 128,4 256,8 384,1 512,32 1024,4 1024,16 2048,12 "
+            "--run npu:pytorch npu:ours cpu:pytorch"
+        ],
+        [
+            (
+                "The same, called from PyTorch, compared with a plain PyTorch loop on the CPU",
+                "npu:pytorch",
+                ["cpu:pytorch"],
+            ),
+        ],
+    ),
     "npu-energy": (
         "gated-deltanet",
         {},
