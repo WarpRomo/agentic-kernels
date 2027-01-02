@@ -106,18 +106,19 @@ stopped after seeing these results. Our own best graph, written by Claude Code d
 - Known faults of a chip's tools are in `chips.toml`, and every agent gets them, whatever else a comparison gives or holds back.
 - **For the next comparison:** both sides know the faults, and get enough tries that one crash doesn't decide a run.
 
-## The search for a wrong step on the NPU was too slow (January 1, 2027)
+## The search for a wrong step on the NPU ran out of time (January 1, 2027)
 
 When an NPU graph gives wrong answers, the loop looks for the step where that starts. It compiled the graph again for every step, in order. On the seven wrong graphs of our first runs it named a step in five, and ran out of time in the other two, at step 74 of 352 and 48 of 258.
-**Changed:** it now halves the steps first, tries 2 heads and 1 as well, and then goes back to look for an earlier step. It names a step in six of the seven, in 3 to 87 seconds. The seventh is 0.66% off where we allow 0.6%, which is rounding.
+**Changed:** it now halves the steps first, tries 2 heads and 1 as well, and then goes back to look for an earlier step. It names a step in six of the seven, in 3 to 87 seconds. The seventh is 0.66% off where we allow 0.6%, which is rounding, and there it now finishes in 24 seconds without naming one.
+**It isn't faster on the easy ones:** the five graphs that the old search could name took 4 to 6 seconds with both, one run each. The commit that brought this in says "10 times faster", and that's wrong. The gain is that the long graphs finish.
 
 ## A plain sweep beat the agents' tile (January 1, 2027)
 
 **The question:** v4 for the Intel GPU works on 10 rows of Q per thread for 64 channels and 6 for 128. Did the agents choose well?
 
-- **For 64 channels, no.** We timed 4 to 14 rows with everything else the same. 12 rows are 10 to 12% faster than 10, in all three starts and at all four sizes. An exact copy was off by at most 0.5%. All heights pass every test.
+- **For 64 channels, no.** We timed 4 to 14 rows with everything else the same. 12 rows are 9 to 12% faster than 10 at all four sizes, and an exact copy was off by at most 0.1%. All heights pass every test. **That's from one start.** We ran two more with about the same result, but a game was running on the laptop, so they don't count and we'll repeat them.
 - **Why the agents missed it:** of their 11 tries, ten had 10 rows for 64 channels and one had 9. They tuned the number for 128 channels and left the other one alone.
-- **For 128 channels with a causal mask, the agents win.** They let a thread read Q again for every block. That's about 5% faster than the best height of the sweep, and no sweep over one number finds it.
+- **For 128 channels with a causal mask, the agents win.** They let a thread read Q again for every block. In the same one start, that's about 5% faster than the best height of the sweep, and no sweep over one number finds it.
 
 **So:** agents find new structures, and a sweep finds the best number in them. **Changed:** a quick look can now time up to six values of one number at once, and the prompt tells agents to do that before their last try. No agent has used it yet.
 
