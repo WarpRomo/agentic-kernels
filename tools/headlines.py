@@ -88,6 +88,41 @@ RACES = {
             )
         ],
     ),
+    "npu": (
+        "gated-deltanet",
+        {},
+        [
+            "windows bench/npu/race_chips.py --case 128,4 256,8 384,1 512,32 1024,4 1024,16 2048,12 "
+            "--run npu:ours npu:llamacpp@16 npu:llamacpp@64 npu:llamacpp@128 cpu:op cpu:ours "
+            "cpu:llamacpp@128 gpu:op gpu:ours gpu:llamacpp@128"
+        ],
+        [
+            (
+                "Gated DeltaNet, Intel NPU, compared with llama.cpp's graph",
+                "npu:ours",
+                "npu:llamacpp@16 npu:llamacpp@64 npu:llamacpp@128".split(),
+            ),
+            (
+                "The same, compared with the processor's CPU cores",
+                "npu:ours",
+                "cpu:op cpu:ours cpu:llamacpp@128".split(),
+            ),
+            (
+                "The same, compared with the processor's built-in GPU",
+                "npu:ours",
+                "gpu:op gpu:ours gpu:llamacpp@128".split(),
+            ),
+        ],
+    ),
+    "npu-energy": (
+        "gated-deltanet",
+        {},
+        [
+            "windows bench/npu/race_chips.py --rounds 5 --seconds 8 --turns 1 --case 1024,4 1024,16 "
+            "--run npu:ours npu:llamacpp@64 cpu:op cpu:ours gpu:op gpu:ours"
+        ],
+        [],
+    ),
     "sampler": (
         "sampler",
         {"CHIP": "nvidia"},
@@ -114,24 +149,24 @@ def run(name, starts):
             parts = []
             for words in programs:
                 with tempfile.TemporaryDirectory() as spare:
-                    out = Path(spare) / "out.json"
-                    words_ = [
-                        sys.executable,
-                        "-W",
-                        "ignore",
-                        "-m",
-                        *words.split(),
-                        "--output",
-                        str(out),
-                    ]
+                    python, out = [sys.executable, "-W", "ignore", "-m"], Path(spare) / "out.json"
+                    if words.startswith(
+                        "windows "
+                    ):  # from WSL, the NPU is only on the Windows side
+                        python, words = (
+                            [os.environ["OPENVINO_PYTHON"]],
+                            words.removeprefix("windows "),
+                        )
+                        out = Path("build") / f"{name}.json"
+                        (ROOT / folder / "build").mkdir(exist_ok=True)
                     subprocess.run(
-                        words_,
+                        [*python, *words.split(), "--output", str(out)],
                         cwd=ROOT / folder,
                         env=os.environ | env,
                         check=True,
                         stdout=subprocess.DEVNULL,
                     )
-                    parts.append(json.loads(out.read_text()))
+                    parts.append(json.loads((ROOT / folder / out).read_text()))
             return parts
 
         with attempt.alone():
@@ -148,7 +183,10 @@ def times(start):
     found = {}
     for part in start:
         for x in part["results"]:
-            size = x.get("case") or f"{x['scenario']}, {x['rows']} rows"
+            if "scenario" in x:
+                size = f"{x['scenario']}, {x['rows']} rows"
+            else:
+                size = x.get("case") or f"{x['tokens']} tokens, {x['heads']} heads"
             values = x.get("milliseconds") or x["microseconds"]
             found.setdefault(size, {}).update({n: median(v) for n, v in values.items()})
     return found
@@ -159,7 +197,7 @@ def compared(starts, ours, others, only=None):
     sizes, averages = {}, []
     for start in map(times, starts):
         ratios = {
-            size: min(x[o] for o in others) / x[ours]
+            size: min(x[o] for o in others if o in x) / x[ours]
             for size, x in start.items()
             if not only or size.startswith(tuple(f"{o}," for o in only))
         }
