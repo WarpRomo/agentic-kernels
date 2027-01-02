@@ -5,6 +5,7 @@ from pathlib import Path
 from statistics import geometric_mean, median
 
 import look
+from headlines import FEW, MANY, compared
 
 ROOT = Path(__file__).parent.parent
 
@@ -61,14 +62,16 @@ def chart(path, title, rows, end):
 
 def results():
     """The picture at the top of the main README: one bar per kernel and chip."""
-    flash, sampler = "flash-attention/results/", "sampler/results/"
-    nvidia, vllm = flash + "rtx5060-laptop.json", sampler + "rtx5060-laptop.json"
+    flash = "flash-attention/results/"
+    nvidia = flash + "rtx5060-laptop.json"
+    starts = json.loads((ROOT / "docs/claims/sampler.json").read_text())  # five fresh starts
+    vllm = lambda which: [median(compared(starts, "v2", ["vllm"], which)[0])]  # noqa: E731
     rows = [
         ("Flash Attention, Intel GPU", "compared with PyTorch", speeds(flash + "intel-laptop-gpu-v4.json", "v4", "pytorch-onednn")),
         ("Flash Attention, NVIDIA GPU", "compared with PyTorch", fastest(nvidia, "v3", ["pytorch-flash", "pytorch-cudnn"])),
         ("Gated DeltaNet, NVIDIA GPU", "compared with FlashQLA", speeds("gated-deltanet/results/rtx5060-laptop-v6.json", "v6", "flashqla")),
-        ("Sampler, NVIDIA GPU", "vLLM, many tokens kept", speeds(vllm, "v2", "vllm", lambda case: case["median_tokens_kept"] > 1000)),
-        ("Sampler, NVIDIA GPU", "vLLM, few tokens kept", speeds(vllm, "v2", "vllm", lambda case: case["median_tokens_kept"] <= 1000)),
+        ("Sampler, NVIDIA GPU", "vLLM, many tokens kept", vllm(MANY)),
+        ("Sampler, NVIDIA GPU", "vLLM, few tokens kept", vllm(FEW)),
     ]
     cpu = flash + "core-ultra-7-cpu.json"
     if (ROOT / cpu).exists():

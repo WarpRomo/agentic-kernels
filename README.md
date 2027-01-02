@@ -46,7 +46,7 @@ All on one laptop, with an RTX 5060 and a Core Ultra 7 255HX that has its own GP
 | | CPU | **1.7x** PyTorch |
 | | NVIDIA GPU | Level with PyTorch |
 | [Gated DeltaNet](gated-deltanet/), attention with a memory of fixed size, used in Qwen3.5 | NVIDIA GPU | **1.23x** FlashQLA, the fastest public one we found |
-| | Intel NPU | **1.3x** [the graph llama.cpp builds for newer Intel NPUs](gated-deltanet/bench/npu/rivals/llamacpp.py), rewritten by us in Python. But the same laptop's CPU and built-in GPU are faster still: on average the NPU reaches 0.62x and 0.71x of their speed |
+| | Intel NPU | **1.3x** [the graph llama.cpp builds for newer Intel NPUs](gated-deltanet/bench/npu/rivals/llamacpp.py), rewritten by us in Python. Slower than the same laptop's CPU (0.62x) and built-in GPU (0.71x) |
 | [Sampler](sampler/), picks which words a model may say next | NVIDIA GPU | **1.44x** vLLM when many words are possible, 0.93x when few are, and 4 to 9x slower when one is forced |
 
 The loop's agents wrote the winners for Flash Attention on the Intel GPU and the CPU, and for Gated DeltaNet on the NVIDIA GPU, where we changed one part by hand. Claude Code wrote the others directly. Each kernel's page has every size and how

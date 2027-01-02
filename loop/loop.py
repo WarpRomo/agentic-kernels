@@ -339,6 +339,7 @@ def close(folder, tokens, transcript=None):
     record |= dict(gained=any(x >= knowledge.NOTICEABLE for x in gains))
     if transcript:
         steps = read_transcript(transcript)
+        record["made_with"] = made_with(transcript)
         record["transcript"] = dict(
             total=spent(steps), per_try={a["number"]: spent(steps, a["ended"]) for a in mine}
         )
@@ -364,11 +365,17 @@ def hidden_words(run):
     return text + "No new best passed them, so the start stays."
 
 
-def status(run):
+def status(run, transcript=None):
     """One line on how far a run is. An agent can hang on a command of its own, and then nothing
-    else would show it."""
+    else would show it. With the agent's log it also says how many tokens it has used."""
     about, (speed, _) = read(run / "run.json"), best(run)
-    text = f"{len(rounds_done(run))} of {about['rounds']} rounds done, best {speed:.2f}x the start."
+    text = ""
+    if transcript:
+        total = spent(read_transcript(transcript))
+        text = f"{total['new'] + total['written']:,} new tokens used by this agent. "
+    text += (
+        f"{len(rounds_done(run))} of {about['rounds']} rounds done, best {speed:.2f}x the start."
+    )
     for folder in folders(run):
         if (folder / "round.json").exists() or not (folder / "job.json").exists():
             continue
@@ -414,6 +421,20 @@ def read_transcript(path):
     return list(messages.values())
 
 
+def made_with(path):
+    """The models and the version of Claude Code in an agent's log, by their full names."""
+    found = dict(model=set(), version=set())
+    for text in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            line = json.loads(text)
+            if line["type"] == "assistant":
+                found["model"].add(line["message"].get("model"))
+                found["version"].add(line.get("version"))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return {name: sorted(x for x in values if x) for name, values in found.items()}
+
+
 def spent(steps, until=None):
     """New text read, text written, and text read again from the cache, up to a moment."""
     total = dict(new=0, written=0, again=0)
@@ -441,9 +462,9 @@ ONLINE = re.compile(  # in a shell command
 
 # Ways out of a folder that don't name a place: a home folder, a folder's parent, the whole disk
 AWAY = re.compile(
-    r"\$\{?(?:env:)?(?:home|userprofile|oldpwd)\b|expanduser|path\.home|\bdirname\b|os\.pardir"
-    r"|\.parents?\b|\bcd\s*(?:-|~)?\s*(?:$|[;&|\n])"
-    r"|\b(?:ls|find|cd|grep|rg|du|tree|cat)\b[^|;&\n]*\s[/~](?=\s|\*|$)"
+    r"\$\{?(?:env:)?(?:home|userprofile|oldpwd)\b|expanduser|path\.home|\bdirname\b[^\n]*\b(?:pwd|dirname)\b|os\.pardir"
+    r"|\.parent\.parent\b|\.parents\[|\bcd\s*(?:-|~)?\s*(?:$|[;&|\n])"
+    r"|\b(?:ls|find|cd|grep|rg|du|tree|cat)\b[^|;&\n'\"]*\s[/~](?=\s|\*|$)"
 )
 
 
@@ -599,6 +620,7 @@ def main():
         c.add_argument("--agent", help="a command that starts agents, instead of your coding agent")
     c = commands.add_parser("status", help="how far a run is, and if it's stuck")
     c.add_argument("run", type=Path, help="the run's folder")
+    c.add_argument("--transcript", type=Path, help="its agent's log, to see the tokens so far")
     for name in ("try", "finish", "look"):
         c = commands.add_parser(name)
         c.add_argument("folder", type=Path)
@@ -622,7 +644,7 @@ def main():
     if args.command == "setup":
         return not setup.setup(args.project, args.chip)
     if args.command == "status":
-        return print(status(args.run.resolve()))
+        return print(status(args.run.resolve(), args.transcript))
     if args.command == "finish":
         return print(finish(args.folder.resolve()))
     if args.command == "used":

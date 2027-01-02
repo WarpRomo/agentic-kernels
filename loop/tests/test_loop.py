@@ -269,6 +269,14 @@ def test_transcript(work):
     assert rounds[0]["tokens"] == 330
     per_try = rounds[0]["transcript"]["per_try"]
     assert [per_try[str(a["number"])]["new"] for a in log[:2]] == [200, 300]
+    said = call("status", work / "a", "--transcript", work / "a" / "round-1" / "transcript.jsonl")
+    assert said.startswith("330 new tokens")
+
+
+def test_which_model_an_agent_was(tmp_path):
+    line = dict(type="assistant", version="2.1.358", message=dict(model="claude-opus-5-6"))
+    (tmp_path / "log").write_text(json.dumps(line) + "\nno json\n" + json.dumps(line))
+    assert loop.made_with(tmp_path / "log") == dict(model=["claude-opus-5-6"], version=["2.1.358"])
 
 
 def test_lessons_on_another_chip(work, monkeypatch):
@@ -420,6 +428,7 @@ def test_a_broken_start_is_refused(work, monkeypatch):
         ("Bash", {"command": "cat $HOME/notes.md"}, True),
         ("Bash", {"command": 'cd "$(dirname "$PWD")" && ls'}, True),
         ("Bash", {"command": "find / -name '*.cu'"}, True),
+        ("Write", {"file_path": "/w/run/round-1/a.py", "content": "Path(__file__).parent"}, False),
         ("Bash", {"command": "cd && ls"}, True),
         ("Bash", {"command": "cd /w/run/round-1 && grep -n 'a / b' kernel.cpp"}, False),
         ("Write", {"file_path": "/w/run/round-1/a.py", "content": "open('/home/x/k.cu')"}, True),
