@@ -9,6 +9,7 @@ Each race needs its own setup, see the project's README. Run it with the Python 
 import argparse
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -49,6 +50,26 @@ RACES = {
                 "package-model",
                 ["pytorch-call-model"],
             ),
+        ],
+    ),
+    "intel-gpu-openvino": (  # up to 2,048 tokens, see bench_intel.py
+        "flash-attention",
+        {"CHIP": "intel"},
+        [
+            "bench.bench_intel --rounds 12 --impl v4 v4:again pytorch-onednn openvino --case "
+            + " ".join(
+                f"'{n} x{d}{mask}'"
+                for d in (64, 128)
+                for mask in ("", " causal")
+                for n in (512, 1024, 2048)
+            )
+        ],
+        [
+            (
+                "Flash Attention, Intel GPU, compared with PyTorch or OpenVINO, whichever is faster",
+                "v4",
+                ["pytorch-onednn", "openvino"],
+            )
         ],
     ),
     "cpu": (
@@ -175,7 +196,7 @@ def run(name, starts):
                         out = Path("build") / f"{name}.json"
                         (ROOT / folder / "build").mkdir(exist_ok=True)
                     subprocess.run(
-                        [*python, *words.split(), "--output", str(out)],
+                        [*python, *shlex.split(words), "--output", str(out)],
                         cwd=ROOT / folder,
                         env=os.environ | env,
                         check=True,

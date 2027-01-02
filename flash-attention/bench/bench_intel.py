@@ -8,6 +8,10 @@ that includes packing K.
 Python, with the whole call, until a value of the answer has been read back. With -model at the end
 of a name, the inputs lie in memory the way a model has them, as [batch, length, heads, D] turned
 around. Our kernel has to copy those first, on the GPU.
+
+`openvino` is the attention in Intel's own OpenVINO, on the same GPU in 16 bits (pip install openvino).
+Its time is what OpenVINO's profile reports for the steps on the GPU. Only up to 2,048 tokens: we don't
+know if it copies more than 32 MB at once, and under WSL2 that crashes the driver.
 """
 
 import sys
@@ -59,6 +63,27 @@ def pytorch(name, inputs, causal):
     return run, lambda: attention().cpu()
 
 
+def openvino(inputs, causal):
+    import openvino
+    from openvino import opset13
+
+    assert max(x.nbytes for x in inputs) < 32e6, "see the top of this file"
+    places = [opset13.parameter(list(x.shape), openvino.Type.f16) for x in inputs]
+    graph = openvino.Model([opset13.scaled_dot_product_attention(*places, causal=causal)], places)
+    exact = {"INFERENCE_PRECISION_HINT": "f16", "PERF_COUNT": True}
+    request = openvino.Core().compile_model(graph, "GPU", exact).create_infer_request()
+    inputs = [x.contiguous().numpy() for x in inputs]
+
+    def answer():
+        return torch.from_numpy(next(iter(request.infer(inputs).values())).copy())
+
+    def run():
+        request.infer(inputs)
+        return sum(step.real_time.total_seconds() for step in request.profiling_info) * 1e3
+
+    return run, answer
+
+
 def called(name, inputs, causal):
     sys.path.append(str(ROOT.parent))
     from agentic_kernels import flash_attention
@@ -80,6 +105,8 @@ def called(name, inputs, causal):
 def make(name, inputs, causal):
     if name.startswith(("package", "pytorch-call")):
         return called(name, inputs, causal)
+    if name == "openvino":
+        return openvino(inputs, causal)
     return (pytorch if name in BACKENDS else ours)(name, inputs, causal)
 
 

@@ -80,7 +80,8 @@ def race(make, about, default, description):
         times = {name: [] for name in args.impl}
         for names in groups({name: turn(runs[name]) for name in args.impl}):
             for round_ in range(args.rounds + 2):
-                order.shuffle(names)
+                if not os.environ.get("FIXED_ORDER"):  # only to show what a random order is for
+                    order.shuffle(names)
                 for name in names:
                     value = turn(runs[name])
                     if round_ >= 2:

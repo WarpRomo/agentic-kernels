@@ -10,7 +10,7 @@ All of it is from one laptop with an RTX 5060 and a Core Ultra 7 255HX, with ran
 | The sampler is 1.44x vLLM's Triton kernel with many tokens kept, 0.93x with few | Five starts, all within 0.01x. 4 and 12 cases. [Data](claims/sampler.json) | Sure for these inputs. "Many" is one pattern at four batch sizes. FlashInfer, which vLLM prefers on NVIDIA, wasn't raced | Real model outputs, or FlashInfer |
 | Gated DeltaNet on the Intel NPU is 1.31x llama.cpp's graph for newer NPUs, and slower than the same laptop's CPU (0.62x) and built-in GPU (0.71x) | Three of five planned starts, 7 sizes. [Data](claims/npu.json) | Fairly. We rewrote llama.cpp's graph in Python, and never compared it with the original | The original graph, or Intel's own operation on an NPU where it runs |
 | Gated DeltaNet on the NVIDIA GPU is 1.23x FlashQLA | Three starts. [Data](../gated-deltanet/results/rtx5060-laptop-v6.json) | Fairly. FlashQLA ran as its authors set it up for other GPUs | FlashQLA tuned for this GPU |
-| Flash Attention on the Intel GPU is 1.7x PyTorch by the GPU's clock, 1.53x called from PyTorch | One start for 1.7x, [data](../flash-attention/results/intel-laptop-gpu-v4.json). Three for 1.53x, [data](../flash-attention/results/intel-laptop-gpu-from-pytorch.json) | Fairly. OpenVINO wasn't raced | Five starts that reach 1x, or a faster OpenVINO |
+| Flash Attention on the Intel GPU is 1.7x PyTorch by the GPU's clock, 1.53x called from PyTorch | One start for 1.7x, [data](../flash-attention/results/intel-laptop-gpu-v4.json). Three for 1.53x, [data](../flash-attention/results/intel-laptop-gpu-from-pytorch.json) | Fairly. PyTorch isn't on a slow path here: oneDNN's own log shows its fused attention with tuned micro-kernels (`sdpa,ocl:micro:reusable`). In a first look at three sizes, OpenVINO's attention was 1.8 to 2x slower than ours. Its full race is planned | Five starts that reach 1x, or a faster OpenVINO |
 | Flash Attention on the CPU is 1.7x PyTorch | Three starts, and whole starts differ by up to 35%. [Data](../flash-attention/results/core-ultra-7-cpu.json) | The direction yes, the size less so. OpenVINO wasn't raced | Five starts that reach 1x, or a faster OpenVINO |
 
 ## Right answers
@@ -43,6 +43,11 @@ Most speeds in the README come from one to three starts of the program. That's t
 - **Stop** after five starts, whatever comes out.
 - **We expect** about what the README says: Flash Attention 1.7x on the Intel GPU and the CPU and 1.0x on the NVIDIA GPU, Gated DeltaNet 1.23x FlashQLA, the sampler about 1.45x with many tokens kept and 0.93x with few.
 - **Same sizes, inputs and kernels as on each project's page.** `tools/headlines.py` has the exact commands.
+
+### OpenVINO on the Intel GPU (added January 1, 2027, before its full race)
+
+A reviewer asked if PyTorch is a weak rival on this GPU. So OpenVINO's attention joins: five starts, 12 rounds, the 12 sizes up to 2,048 tokens, and the faster of the two counts at each size. Its time comes from its own profile of the GPU. Before this plan we saw three sizes with 3 rounds. OpenVINO
+was slightly faster than PyTorch at head size 64 and slower at 128, and ours was faster than both. We expect the average to stay near 1.7x.
 
 ### The Intel NPU, Gated DeltaNet (added January 1, 2027, before these runs)
 
