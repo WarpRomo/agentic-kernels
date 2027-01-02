@@ -1,9 +1,10 @@
 """Gated DeltaNet on Intel's NPU, called from WSL. A bad kernel can hang the NPU's driver, so every kernel
 is guarded:
 
-1. It may only use what the rehearsal can follow (no assembly, no preprocessor conditions).
-2. Every input is first given to the kernel on the processor, with checks for steps outside its memory,
-   a limit on the number of steps, and a limit on the stack. Only then does the NPU get that input.
+1. It may only use what the rehearsal can follow (no assembly, no preprocessor conditions, no pointer sizes).
+2. The input of every launch is first given to the kernel on the processor, with checks for steps outside
+   its memory, a limit on the number of steps, and a limit on the stack. Only then does the NPU get it.
+   That includes the memory the NPU itself left in the launch before.
 3. It runs in its own Windows process, one kernel per process, with a time limit.
 4. The NPU's health is checked before and after. After any error on the NPU, nothing runs again until
    someone has looked into it and deleted the note this leaves.
@@ -48,7 +49,15 @@ NEEDS_SOMEONE = 75  # tells the loop to stop, and not to blame the kernel
 
 def lint(text):
     """What would make the rehearsal differ from the real thing, or can't be checked by it."""
-    code = re.sub(r"//[^\n]*|/\*.*?\*/", " ", text, flags=re.S)
+    joined = re.sub(r"\\[ \t]*\r?\n", "", text)  # a line that ends in \ goes on, also in a comment
+    parts = re.compile(r"//[^\n]*|/\*.*?\*/|[\"']", re.S)
+    if any(part[0] in "\"'" for part in parts.findall(joined)):
+        raise NotAllowed(
+            "Text in quotes isn't allowed: a kernel doesn't need it, and it can hide code."
+        )
+    code = parts.sub(" ", joined)
+    if "%:" in code or "??" in code:
+        raise NotAllowed("%: and ?? aren't allowed: they are other ways to write #.")
     if text.lstrip()[:1] != "#" or re.findall(r"#\s*include\s*(\S+)", code) != [
         "<npunlock/npu3720_kernel.h>"
     ]:
@@ -67,6 +76,15 @@ def lint(text):
         code,
     ):
         raise NotAllowed(f"{found[0]} isn't allowed: it can't be checked on the processor first.")
+    # A pointer has 8 bytes on the processor and 4 on the NPU, so code that asks would differ
+    if found := re.search(
+        r"\b(sizeof|_Alignof|__alignof\w*|typeof|_Generic|_Pragma|long|goto|\w*(size|ptrdiff|intptr|intmax|fast\d+)_t"
+        r"|__(?!fp16\b|attribute__|builtin_shufflevector\b|builtin_convertvector\b)\w+)\b",
+        code,
+    ):
+        raise NotAllowed(
+            f"{found[0]} isn't allowed: it can mean something else on the NPU than on the processor."
+        )
     if len(re.findall(r"\blayerParams\b", code)) != 2:
         raise NotAllowed("Use layerParams only in ACT_ABI_LOAD_INVOCATION32_OR_RETURN.")
 
@@ -244,9 +262,12 @@ class Server:
             return said, blob
         return (said, b"") if size else said
 
-    def ask(self, job, states, qk, rest):
+    def ask(self, job, states, qk, rest, known=None):
+        """known: the memory after each chunk, as rehearsed. The NPU's process stops if it gets another."""
+        job = job | dict(known=known is not None)
+        arrays = [states, qk, rest] + ([known] if known is not None else [])
         self.process.stdin.write(
-            json.dumps(job).encode() + b"\n" + states.tobytes() + qk.tobytes() + rest.tobytes()
+            json.dumps(job).encode() + b"\n" + b"".join(x.tobytes() for x in arrays)
         )
         self.process.stdin.flush()
         groups, chunks = job["groups"], job["chunks"]
@@ -340,17 +361,29 @@ class Kernel:
             finals[g] = first[:, : WORDS // 2]
         return outs, finals
 
-    def __call__(self, q, k, v, gate, beta, state=None, repeats=1):
+    def __call__(self, q, k, v, gate, beta, state=None):
         blocks = pack(q, k, v, gate, beta, state)
         outs, finals = self.rehearse(*blocks)
         if self.on_npu:
             if self.server is None:
                 self.server = Server(self.source)
                 atexit.register(self.close)
-            job = dict(groups=len(blocks[0]), chunks=blocks[1].shape[1], repeats=repeats)
-            outs, finals, self.said = self.server.ask(job, *blocks)
-            self.last = job, blocks
+            outs, finals = self.step_by_step(*blocks)
         return unpack(outs, finals, v.shape, v.device)
+
+    def step_by_step(self, states, qk, rest):
+        """One chunk at a time on the NPU, each rehearsed with the memory the NPU left before it."""
+        groups, chunks = qk.shape[:2]
+        outs, known, memory = [], [], states
+        for c in range(chunks):
+            now = memory, qk[:, c : c + 1], rest[:, c : c + 1]
+            if c:  # the first one has just been rehearsed
+                self.rehearse(*now)
+            wrote, memory, _ = self.server.ask(dict(groups=groups, chunks=1, repeats=1), *now)
+            outs.append(wrote), known.append(memory)
+        known = np.stack(known, 1)
+        self.last = dict(groups=groups, chunks=chunks), (states, qk, rest, known)
+        return np.concatenate(outs, 1), memory
 
     def again(self, repeats=1):
         """Run the last inputs again, which have been rehearsed. Returns the milliseconds of each run,

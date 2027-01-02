@@ -75,23 +75,33 @@ def serve(program):
 
         states = array(groups, LANES, WORDS // 2)
         qk, rest = array(groups, chunks, LANES, WORDS // 2), array(groups, chunks, LANES, USED)
+        known = array(groups, chunks, LANES, WORDS // 2) if job["known"] else None
         outs = np.empty((groups, chunks, LANES, WORDS // 4), np.float32)
         finals, times, inside = np.empty_like(states), [], []
         for _ in range(repeats):
-            start, npu = time.perf_counter(), 0.0
+            start, npu, checks = time.perf_counter(), 0.0, 0.0
             for g in range(groups):
                 first[:, : WORDS // 2] = states[g]
                 for c in range(chunks):
                     first[:, WORDS // 2 :] = qk[g, c]
                     second[:, :USED] = rest[g, c]
+                    before = time.perf_counter()
+                    result.fill(np.nan)  # as in the rehearsal
                     begin = time.perf_counter()
                     program.run(given, outputs={"out": out})
-                    npu += time.perf_counter() - begin
+                    end = time.perf_counter()
+                    # Only a memory that was rehearsed may go into the next launch
+                    if known is not None and (
+                        result[:, : WORDS // 2].tobytes() != known[g, c].tobytes()
+                    ):
+                        raise RuntimeError("The same launch gave another memory than before.")
+                    npu += end - begin
+                    checks += time.perf_counter() - end + begin - before
                     outs[g, c] = result[:, WORDS // 2 : WORDS * 3 // 4]
                     if c + 1 < chunks:
                         first[:, : WORDS // 2] = result[:, : WORDS // 2]
                 finals[g] = result[:, : WORDS // 2]
-            times.append((time.perf_counter() - start) * 1e3)
+            times.append((time.perf_counter() - start - checks) * 1e3)
             inside.append(npu * 1e3)
         answer(dict(ok=True, milliseconds=times, npu=inside), outs.tobytes() + finals.tobytes())
 

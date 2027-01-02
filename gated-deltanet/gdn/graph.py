@@ -6,6 +6,7 @@ import atexit
 import json
 import os
 import subprocess
+import threading
 import sys
 from pathlib import Path
 
@@ -25,6 +26,9 @@ def server(source, *more):
     return [*words, windows(Path(source).resolve()), *more]
 
 
+SECONDS = 600  # for one request. Compiling a graph for a new size can take minutes
+
+
 class Graph:
     def __init__(self, source, device="NPU"):
         self.source, self.device, self.process = Path(source).resolve(), device, None
@@ -41,10 +45,20 @@ class Graph:
             self.start()
         heads, tokens = self.shape
         job = json.dumps(dict(heads=heads, tokens=tokens, repeats=repeats)).encode()
-        self.process.stdin.write(job + b"\n" + self.blob), self.process.stdin.flush()
-        line = self.process.stdout.readline()
+        limit = threading.Timer(SECONDS, self.process.kill)
+        limit.start()
+        try:
+            self.process.stdin.write(job + b"\n" + self.blob), self.process.stdin.flush()
+            line = self.process.stdout.readline()
+        finally:
+            late = limit.finished.is_set()
+            limit.cancel()
         if not line:
-            raise RuntimeError("OpenVINO's process ended, see above")
+            raise RuntimeError(
+                f"No answer after {SECONDS} seconds, so it was stopped"
+                if late
+                else "OpenVINO's process ended, see above"
+            )
 
         def array(*shape):
             data = self.process.stdout.read(2 * int(np.prod(shape)))
