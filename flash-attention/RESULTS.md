@@ -32,7 +32,7 @@ minus means ours was slower.
 | 8,192 | 128 | yes | 17.868 | 18.700 | 17.911 | +5% | 0% |
 
 - **Noise:** the same kernel timed under two names differed by at most 0.9%.
-- **Speed limit:** the matrix units alone reach 37.3 TFLOPS. Ours reaches 34.3 at 4,096 tokens
+- **Speed limit:** the matrix units alone reach 37.3 TFLOPS ([bench/speed_limit.py](bench/speed_limit.py), one run, output not saved). Ours reaches 34.3 at 4,096 tokens
   with head size 64.
 - **Accuracy:** checked against 64-bit math. Ours has 2 to 7% more rounding error than PyTorch's
   Flash backend, because the largest weight is no longer exactly 1. That's the typical error. The largest single error was up to 43% higher (4,096
@@ -148,9 +148,9 @@ separate programs that took turns. PyTorch got 32-bit inputs in one column and F
 | 2,048 | 128 | yes | 31.0 | 49.6 | 49.3 | 1.59x |
 | 4,096 | 128 | yes | 122.4 | 169.6 | 173.2 | 1.39x |
 
-- **On average 1.73x.** It's 21x as fast as our plain v0.
+- **On average 1.73x.**
 - **Noise:** the same kernel timed under two names differed by at most 2.9%. Whole starts differ more: PyTorch's times by up to 35%, ours by up to 19%.
-- **At PyTorch's best, the lead is smaller.** Over five sizes, comparing the fastest short run of each, ours was 1.2 to 2.4x as fast.
+- **Comparing the fastest round of each** instead of the medians gives 1.74x, from 1.29 to 3.46x. In an earlier look at five sizes, whose times we didn't save, it was less: 1.2 to 2.4x.
 - **The rival** is PyTorch 2.16.0's standard CPU build. Its build for Intel GPUs was about as fast on this processor, and 8, 12 or 18 threads didn't beat its best with 20.
 
 ### Called from PyTorch on the CPU
